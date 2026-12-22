@@ -42,18 +42,23 @@ app.use(cors({
 
 // Web Push is optional for local development and deployments that have not
 // configured VAPID keys yet. The rest of the API can still start without it.
-const vapidConfigured = Boolean(
+let vapidConfigured = Boolean(
   process.env.VAPID_SUBJECT &&
   process.env.VAPID_PUBLIC_KEY &&
   process.env.VAPID_PRIVATE_KEY
 );
 
 if (vapidConfigured) {
-  webpush.setVapidDetails(
-    process.env.VAPID_SUBJECT,
-    process.env.VAPID_PUBLIC_KEY,
-    process.env.VAPID_PRIVATE_KEY
-  );
+  try {
+    webpush.setVapidDetails(
+      process.env.VAPID_SUBJECT,
+      process.env.VAPID_PUBLIC_KEY,
+      process.env.VAPID_PRIVATE_KEY
+    );
+  } catch (error) {
+    vapidConfigured = false;
+    console.error("Web Push is disabled because the VAPID configuration is invalid:", error.message);
+  }
 } else {
   console.warn(
     "Web Push is disabled: configure VAPID_SUBJECT, VAPID_PUBLIC_KEY, and VAPID_PRIVATE_KEY."
