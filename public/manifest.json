@@ -1,0 +1,12 @@
+
+{
+  "name": "Dayflow",
+  "short_name": "Dayflow",
+  "description": "Your personal productivity and time management companion.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f7f8f5",
+  "theme_color": "#6f8f79",
+  "orientation": "portrait",
+  "icons": []
+}

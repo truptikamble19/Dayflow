@@ -1,0 +1,337 @@
+
+const express = require("express");
+const jwt = require("jsonwebtoken");
+const User = require("../models/User");
+const authMiddleware = require("../middleware/authMiddleware");
+
+const router = express.Router();
+
+// Generate authentication token
+const generateToken = (userId) => {
+  return jwt.sign(
+    { id: userId },
+    process.env.JWT_SECRET,
+    { expiresIn: "7d" }
+  );
+};
+
+// REGISTER
+router.post("/register", async (req, res) => {
+  try {
+    const { name, email, password } = req.body;
+
+    if (!name || !email || !password) {
+      return res.status(400).json({
+        message: "Please fill in all fields.",
+      });
+    }
+
+    if (password.length < 8) {
+      return res.status(400).json({
+        message: "Password must contain at least 8 characters.",
+      });
+    }
+
+    const normalizedEmail = email.trim().toLowerCase();
+
+    const existingUser = await User.findOne({
+      email: normalizedEmail,
+    });
+
+    if (existingUser) {
+      return res.status(409).json({
+        message: "An account with this email already exists.",
+      });
+    }
+
+    const user = await User.create({
+      name: name.trim(),
+      email: normalizedEmail,
+      password,
+    });
+
+    const token = generateToken(user._id);
+
+    res.status(201).json({
+      message: "Account created successfully!",
+      token,
+      user: {
+        id: user._id,
+        name: user.name,
+        email: user.email,
+      },
+    });
+  } catch (error) {
+    console.error("Registration error:", error);
+
+    res.status(500).json({
+      message: "Registration failed.",
+    });
+  }
+});
+
+// LOGIN
+
+router.post("/login", async (req, res) => {
+  try {
+    console.log("1. Login route reached");
+
+    const { email, password } = req.body;
+
+    if (!email || !password) {
+      return res.status(400).json({
+        message: "Email and password are required.",
+      });
+    }
+
+    console.log("2. Request data received");
+
+    const user = await User.findOne({
+      email: email.trim().toLowerCase(),
+    }).select("+password");
+
+    console.log("3. Database query completed");
+    console.log("User found:", !!user);
+    console.log("Password field loaded:", !!user?.password);
+
+    if (!user || !(await user.comparePassword(password))) {
+      return res.status(401).json({
+        message: "Invalid email or password.",
+      });
+    }
+
+    console.log("4. Password verified");
+
+    const token = generateToken(user._id);
+
+    console.log("5. JWT generated");
+
+    return res.json({
+      message: "Login successful!",
+      token,
+      user: {
+        id: user._id,
+        name: user.name,
+        email: user.email,
+      },
+    });
+
+  } catch (error) {
+    console.error("LOGIN ERROR DETAILS:", error.stack || error);
+
+    return res.status(500).json({
+      message: "Login failed.",
+    });
+  }
+});
+
+
+// VERIFY EXISTING LOGIN SESSION
+router.get("/me", authMiddleware, async (req, res) => {
+  try {
+    const user = await User.findById(req.userId);
+
+    if (!user) {
+      return res.status(404).json({
+        message: "User not found.",
+      });
+    }
+
+    res.json({
+      success: true,
+      user: {
+        id: user._id,
+        name: user.name,
+        email: user.email,
+      },
+    });
+  } catch (error) {
+    console.error("Session verification error:", error);
+
+    res.status(500).json({
+      message: "Unable to verify session.",
+    });
+  }
+});
+
+
+// GET EDUCATION PROFILE
+router.get("/education-profile", authMiddleware, async (req, res) => {
+  try {
+    const user = await User.findById(req.userId).select(
+      "educationProfile"
+    );
+
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: "User not found.",
+      });
+    }
+
+    res.json({
+      success: true,
+      educationProfile: user.educationProfile,
+    });
+  } catch (error) {
+    console.error("Education profile fetch error:", error);
+
+    res.status(500).json({
+      success: false,
+      message: "Unable to fetch education profile.",
+    });
+  }
+});
+
+
+// UPDATE EDUCATION PROFILE
+router.put("/education-profile", authMiddleware, async (req, res) => {
+  try {
+    const {
+      educationLevel,
+      stream,
+      specialization,
+      preferredCategories,
+      preferredRegion,
+    } = req.body;
+
+    const allowedLevels = [
+      "School",
+      "Undergraduate",
+      "Postgraduate",
+      "Doctoral",
+      "Other",
+    ];
+
+    const allowedStreams = [
+      "Engineering & Technology",
+      "Medical & Healthcare",
+      "Business & Commerce",
+      "Law & Political Science",
+      "Science & Research",
+      "Arts & Humanities",
+      "Education",
+      "Other",
+    ];
+
+    const allowedCategories = [
+      "Industry News",
+      "Research & Innovation",
+      "Student Opportunities",
+      "Education Updates",
+      "Career Radar",
+    ];
+
+    if (
+      educationLevel !== undefined &&
+      !allowedLevels.includes(educationLevel)
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid education level.",
+      });
+    }
+
+    if (
+      stream !== undefined &&
+      !allowedStreams.includes(stream)
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid education stream.",
+      });
+    }
+
+    if (
+      specialization !== undefined &&
+      typeof specialization !== "string"
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid specialization.",
+      });
+    }
+
+    if (
+      preferredRegion !== undefined &&
+      typeof preferredRegion !== "string"
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid preferred region.",
+      });
+    }
+
+    if (
+      preferredCategories !== undefined &&
+      (
+        !Array.isArray(preferredCategories) ||
+        !preferredCategories.every((category) =>
+          allowedCategories.includes(category)
+        )
+      )
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid preferred categories.",
+      });
+    }
+
+    const updates = {};
+
+    if (educationLevel !== undefined) {
+      updates["educationProfile.educationLevel"] = educationLevel;
+    }
+
+    if (stream !== undefined) {
+      updates["educationProfile.stream"] = stream;
+    }
+
+    if (specialization !== undefined) {
+      updates["educationProfile.specialization"] =
+        specialization.trim();
+    }
+
+    if (preferredCategories !== undefined) {
+      updates["educationProfile.preferredCategories"] =
+        preferredCategories;
+    }
+
+    if (preferredRegion !== undefined) {
+      updates["educationProfile.preferredRegion"] =
+        preferredRegion.trim();
+    }
+
+    const user = await User.findByIdAndUpdate(
+      req.userId,
+      { $set: updates },
+      {
+        new: true,
+        runValidators: true,
+      }
+    ).select("educationProfile");
+
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: "User not found.",
+      });
+    }
+
+    res.json({
+      success: true,
+      message: "Education profile updated successfully.",
+      educationProfile: user.educationProfile,
+    });
+  } catch (error) {
+    console.error("Education profile update error:", error);
+
+    res.status(500).json({
+      success: false,
+      message: "Unable to update education profile.",
+    });
+  }
+});
+
+
+module.exports = router;

@@ -1,0 +1,102 @@
+
+const mongoose = require("mongoose");
+const bcrypt = require("bcryptjs");
+
+const educationProfileSchema = new mongoose.Schema(
+  {
+    educationLevel: {
+      type: String,
+      enum: [
+        "School",
+        "Undergraduate",
+        "Postgraduate",
+        "Doctoral",
+        "Other",
+      ],
+      default: "Undergraduate",
+    },
+
+    stream: {
+      type: String,
+      enum: [
+        "Engineering & Technology",
+        "Medical & Healthcare",
+        "Business & Commerce",
+        "Law & Political Science",
+        "Science & Research",
+        "Arts & Humanities",
+        "Education",
+        "Other",
+      ],
+      default: "Other",
+    },
+
+    specialization: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+
+    preferredCategories: {
+      type: [String],
+      default: ["Industry News", "Student Opportunities"],
+    },
+
+    preferredRegion: {
+      type: String,
+      default: "India",
+      trim: true,
+    },
+  },
+  {
+    _id: false,
+  }
+);
+
+const userSchema = new mongoose.Schema(
+  {
+    name: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+
+    email: {
+      type: String,
+      required: true,
+      unique: true,
+      lowercase: true,
+      trim: true,
+    },
+
+    password: {
+      type: String,
+      required: true,
+      minlength: 8,
+      select: false,
+    },
+
+    educationProfile: {
+      type: educationProfileSchema,
+      default: () => ({}),
+    },
+  },
+  {
+    timestamps: true,
+  }
+);
+
+// Hash password before saving
+userSchema.pre("save", async function () {
+  if (!this.isModified("password")) return;
+
+  const salt = await bcrypt.genSalt(12);
+  this.password = await bcrypt.hash(this.password, salt);
+});
+
+// Compare entered password with hashed password
+userSchema.methods.comparePassword = async function (enteredPassword) {
+  return bcrypt.compare(enteredPassword, this.password);
+};
+
+module.exports = mongoose.model("User", userSchema);

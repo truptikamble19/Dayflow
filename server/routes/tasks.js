@@ -1,0 +1,417 @@
+
+const express = require("express");
+const mongoose = require("mongoose");
+const Task = require("../models/Task");
+const protect = require("../middleware/authMiddleware");
+
+const router = express.Router();
+
+// Helper: Find a task belonging to the logged-in user
+async function getUserTask(taskId, userId) {
+  if (!mongoose.Types.ObjectId.isValid(taskId)) {
+    return null;
+  }
+
+  return Task.findOne({
+    _id: taskId,
+    user: userId
+  });
+}
+
+// Helper: Close the current timer session
+function closeCurrentSession(task) {
+  const now = new Date();
+
+  const session = task.timeSessions[task.timeSessions.length - 1];
+
+  if (!session || session.endedAt) {
+    throw new Error("No active timer session found.");
+  }
+
+  const elapsedSeconds = Math.max(
+    0,
+    Math.floor((now - session.startedAt) / 1000)
+  );
+
+  session.endedAt = now;
+  session.durationSeconds = elapsedSeconds;
+
+  task.totalTimeSpentSeconds += elapsedSeconds;
+  task.lastTimerStartedAt = null;
+
+  return elapsedSeconds;
+}
+
+// GET all tasks for the logged-in user
+router.get("/", protect, async (req, res) => {
+  try {
+    const tasks = await Task.find({
+      user: req.userId
+    }).sort({ dueDate: 1, createdAt: -1 });
+
+    res.json({
+      success: true,
+      tasks
+    });
+  } catch (error) {
+    console.error("Fetch tasks error:", error);
+    res.status(500).json({
+      message: "Failed to fetch tasks."
+    });
+  }
+});
+
+// CREATE a new task
+router.post("/", protect, async (req, res) => {
+  try {
+    const {
+      title,
+      description,
+      category,
+      dueDate,
+      time,
+      priority,
+      estimatedDuration
+    } = req.body;
+
+    if (!title || !title.trim() || !dueDate) {
+      return res.status(400).json({
+        message: "Task title and due date are required."
+      });
+    }
+
+    if (
+      estimatedDuration !== undefined &&
+      estimatedDuration !== null &&
+      (!Number.isFinite(Number(estimatedDuration)) ||
+        Number(estimatedDuration) < 1)
+    ) {
+      return res.status(400).json({
+        message: "Estimated duration must be at least 1 minute."
+      });
+    }
+
+    const task = await Task.create({
+      user: req.userId,
+      title: title.trim(),
+      description,
+      category,
+      dueDate,
+      time,
+      priority,
+      estimatedDuration:
+        estimatedDuration === undefined || estimatedDuration === null
+          ? null
+          : Number(estimatedDuration)
+    });
+
+    res.status(201).json({
+      success: true,
+      message: "Task created successfully.",
+      task
+    });
+  } catch (error) {
+    console.error("Create task error:", error);
+    res.status(500).json({
+      message: "Failed to create task."
+    });
+  }
+});
+
+// UPDATE a task
+router.put("/:id", protect, async (req, res) => {
+  try {
+    const allowedFields = [
+      "title",
+      "description",
+      "category",
+      "dueDate",
+      "time",
+      "priority",
+      "completed",
+      "estimatedDuration"
+    ];
+
+    const updates = {};
+
+    for (const field of allowedFields) {
+      if (req.body[field] !== undefined) {
+        updates[field] = req.body[field];
+      }
+    }
+
+    if (
+      updates.title !== undefined &&
+      (typeof updates.title !== "string" || !updates.title.trim())
+    ) {
+      return res.status(400).json({
+        message: "Task title cannot be empty."
+      });
+    }
+
+    if (
+      updates.estimatedDuration !== undefined &&
+      updates.estimatedDuration !== null
+    ) {
+      if (
+        !Number.isFinite(Number(updates.estimatedDuration)) ||
+        Number(updates.estimatedDuration) < 1
+      ) {
+        return res.status(400).json({
+          message: "Estimated duration must be at least 1 minute."
+        });
+      }
+
+      updates.estimatedDuration = Number(updates.estimatedDuration);
+    }
+
+    if (updates.completed !== undefined &&
+        typeof updates.completed !== "boolean") {
+      return res.status(400).json({
+        message: "Invalid completion status."
+      });
+    }
+
+    const task = await getUserTask(req.params.id, req.userId);
+
+    if (!task) {
+      return res.status(404).json({
+        message: "Task not found."
+      });
+    }
+
+    // Do not complete a task while its timer is active
+    if (
+      updates.completed === true &&
+      task.timerStatus !== "idle"
+    ) {
+      return res.status(400).json({
+        message: "Stop the task timer before completing this task."
+      });
+    }
+
+    if (updates.completed === true) {
+      updates.completedAt = new Date();
+    } else if (updates.completed === false) {
+      updates.completedAt = null;
+    }
+
+    Object.assign(task, updates);
+
+    await task.save();
+
+    res.json({
+      success: true,
+      message: "Task updated successfully.",
+      task
+    });
+  } catch (error) {
+    console.error("Update task error:", error);
+    res.status(500).json({
+      message: "Failed to update task."
+    });
+  }
+});
+
+// START TIMER
+router.post("/:id/timer/start", protect, async (req, res) => {
+  try {
+    const task = await getUserTask(req.params.id, req.userId);
+
+    if (!task) {
+      return res.status(404).json({
+        message: "Task not found."
+      });
+    }
+
+    if (task.completed) {
+      return res.status(400).json({
+        message: "Cannot start a completed task."
+      });
+    }
+
+    if (task.timerStatus !== "idle") {
+      return res.status(400).json({
+        message: "Timer is already started or paused. Use resume if paused."
+      });
+    }
+
+    const now = new Date();
+
+    
+
+    task.timeSessions.push({
+      startedAt: now,
+      endedAt: null,
+      durationSeconds: 0
+    });
+
+    task.timerStatus = "running";
+    task.lastTimerStartedAt = now;
+
+    await task.save();
+
+    res.json({
+      success: true,
+      message: "Timer started successfully.",
+      task
+    });
+  } catch (error) {
+    console.error("Start timer error:", error);
+    res.status(500).json({
+      message: "Failed to start timer."
+    });
+  }
+});
+
+// PAUSE TIMER
+router.post("/:id/timer/pause", protect, async (req, res) => {
+  try {
+    const task = await getUserTask(req.params.id, req.userId);
+
+    if (!task) {
+      return res.status(404).json({
+        message: "Task not found."
+      });
+    }
+
+    if (task.timerStatus !== "running") {
+      return res.status(400).json({
+        message: "Timer is not running."
+      });
+    }
+
+    closeCurrentSession(task);
+
+    task.timerStatus = "paused";
+
+    await task.save();
+
+    res.json({
+      success: true,
+      message: "Timer paused successfully.",
+      task
+    });
+  } catch (error) {
+    console.error("Pause timer error:", error);
+    res.status(500).json({
+      message: "Failed to pause timer."
+    });
+  }
+});
+
+// RESUME TIMER
+router.post("/:id/timer/resume", protect, async (req, res) => {
+  try {
+    const task = await getUserTask(req.params.id, req.userId);
+
+    if (!task) {
+      return res.status(404).json({
+        message: "Task not found."
+      });
+    }
+
+    if (task.completed) {
+      return res.status(400).json({
+        message: "Cannot resume a completed task."
+      });
+    }
+
+    if (task.timerStatus !== "paused") {
+      return res.status(400).json({
+        message: "Only a paused timer can be resumed."
+      });
+    }
+
+    const now = new Date();
+
+    task.timeSessions.push({
+      startedAt: now,
+      endedAt: null,
+      durationSeconds: 0
+    });
+
+    task.timerStatus = "running";
+    task.lastTimerStartedAt = now;
+
+    await task.save();
+
+    res.json({
+      success: true,
+      message: "Timer resumed successfully.",
+      task
+    });
+  } catch (error) {
+    console.error("Resume timer error:", error);
+    res.status(500).json({
+      message: "Failed to resume timer."
+    });
+  }
+});
+
+// STOP TIMER
+router.post("/:id/timer/stop", protect, async (req, res) => {
+  try {
+    const task = await getUserTask(req.params.id, req.userId);
+
+    if (!task) {
+      return res.status(404).json({
+        message: "Task not found."
+      });
+    }
+
+    if (task.timerStatus === "idle") {
+      return res.status(400).json({
+        message: "Timer is already stopped."
+      });
+    }
+
+    if (task.timerStatus === "running") {
+      closeCurrentSession(task);
+    }
+
+    task.timerStatus = "idle";
+    task.lastTimerStartedAt = null;
+
+    await task.save();
+
+    res.json({
+      success: true,
+      message: "Timer stopped successfully.",
+      task
+    });
+  } catch (error) {
+    console.error("Stop timer error:", error);
+    res.status(500).json({
+      message: "Failed to stop timer."
+    });
+  }
+});
+
+// DELETE a task
+router.delete("/:id", protect, async (req, res) => {
+  try {
+    const task = await Task.findOneAndDelete({
+      _id: req.params.id,
+      user: req.userId
+    });
+
+    if (!task) {
+      return res.status(404).json({
+        message: "Task not found."
+      });
+    }
+
+    res.json({
+      success: true,
+      message: "Task deleted successfully."
+    });
+  } catch (error) {
+    console.error("Delete task error:", error);
+    res.status(500).json({
+      message: "Failed to delete task."
+    });
+  }
+});
+
+module.exports = router;

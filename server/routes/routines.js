@@ -1,0 +1,149 @@
+
+const express = require("express");
+const router = express.Router();
+
+const Routine = require("../models/Routine");
+const authMiddleware = require("../middleware/authMiddleware");
+
+// GET: Fetch all routines belonging to the logged-in user
+router.get("/", authMiddleware, async (req, res) => {
+  try {
+    const routines = await Routine.find({
+      user: req.userId,
+    }).sort({ createdAt: 1 });
+
+    res.json({
+      success: true,
+      routines,
+    });
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: "Failed to fetch routines.",
+    });
+  }
+});
+
+// POST: Create a new routine activity
+router.post("/", authMiddleware, async (req, res) => {
+  try {
+    const { title, time } = req.body;
+
+    if (!title || !title.trim()) {
+      return res.status(400).json({
+        success: false,
+        message: "Routine title is required.",
+      });
+    }
+
+    const routine = await Routine.create({
+      user: req.userId,
+      title: title.trim(),
+      time: time || "",
+    });
+
+    res.status(201).json({
+      success: true,
+      routine,
+    });
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: "Failed to create routine.",
+    });
+  }
+});
+
+// PUT: Update a routine or its completion for a particular date
+router.put("/:id", authMiddleware, async (req, res) => {
+  try {
+    const routine = await Routine.findOne({
+      _id: req.params.id,
+      user: req.userId,
+    });
+
+    if (!routine) {
+      return res.status(404).json({
+        success: false,
+        message: "Routine not found.",
+      });
+    }
+
+    const { title, time, date, completed } = req.body;
+
+    if (title !== undefined) {
+      if (!title.trim()) {
+        return res.status(400).json({
+          success: false,
+          message: "Routine title cannot be empty.",
+        });
+      }
+
+      routine.title = title.trim();
+    }
+
+    if (time !== undefined) {
+      routine.time = time;
+    }
+
+    if (date !== undefined && completed !== undefined) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid date format. Use YYYY-MM-DD.",
+        });
+      }
+
+      if (completed && !routine.completedDates.includes(date)) {
+        routine.completedDates.push(date);
+      }
+
+      if (!completed) {
+        routine.completedDates = routine.completedDates.filter(
+          (completedDate) => completedDate !== date
+        );
+      }
+    }
+
+    await routine.save();
+
+    res.json({
+      success: true,
+      routine,
+    });
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: "Failed to update routine.",
+    });
+  }
+});
+
+// DELETE: Remove a routine
+router.delete("/:id", authMiddleware, async (req, res) => {
+  try {
+    const routine = await Routine.findOneAndDelete({
+      _id: req.params.id,
+      user: req.userId,
+    });
+
+    if (!routine) {
+      return res.status(404).json({
+        success: false,
+        message: "Routine not found.",
+      });
+    }
+
+    res.json({
+      success: true,
+      message: "Routine deleted successfully.",
+    });
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: "Failed to delete routine.",
+    });
+  }
+});
+
+module.exports = router;
