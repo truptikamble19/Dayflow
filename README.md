@@ -1,16 +1,108 @@
-# React + Vite
+# Dayflow
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+Dayflow is a full-stack productivity application for managing tasks, daily routines, calendars, time tracking, productivity insights, AI-assisted planning, and personalized student/career updates.
 
-Currently, two official plugins are available:
+## Main features
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- **Authentication:** account registration, login, and JWT-protected API routes.
+- **Tasks:** create, update, complete, delete, prioritize, and schedule tasks.
+- **Time tracking:** start, pause, resume, and stop task timers; retain time-session history.
+- **Daily routines:** manage recurring activities and record completion by date.
+- **Calendar and analytics:** review scheduled work and productivity activity.
+- **Smart Time Coach:** optional Gemini-generated suggestions. Suggestions are advisory; the user remains in control of task changes.
+- **Dayflow Pulse:** personalized news and opportunity feed based on the saved education profile.
+- **Push reminders:** Web Push notifications for supported browsers when service-worker and VAPID configuration are available.
 
-## React Compiler
+## Technology
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+- Frontend: React, Vite, JavaScript, and Lucide icons.
+- Backend: Node.js, Express, and CommonJS.
+- Database: MongoDB with Mongoose.
+- Authentication: JSON Web Tokens and bcryptjs.
+- AI: Google Gemini via `@google/genai`.
+- Notifications: `web-push` and a browser service worker.
 
-## Expanding the Oxlint configuration
+## Requirements
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and Oxlint's TypeScript related rules in your project.
+- Node.js (use a current LTS release).
+- npm.
+- A MongoDB connection string.
+- Optional: Gemini API key for Smart Time Coach.
+- Optional: VAPID key pair for server-originated push notifications.
+
+## Local development
+
+### 1. Clone the repository
+
+```powershell
+git clone https://github.com/truptikamble19/Dayflow.git
+cd Dayflow
+```
+
+### 2. Install frontend dependencies
+
+```powershell
+npm install
+```
+
+### 3. Configure the frontend
+
+Copy `.env.example` to `.env.local` in the repository root. Set the API URL and browser-facing VAPID public key:
+
+```env
+VITE_API_BASE_URL=http://localhost:5000/api
+VITE_VAPID_PUBLIC_KEY=
+```
+
+The VAPID public key is only needed when enabling browser push notifications.
+
+### 4. Configure the backend
+
+Open the `server` folder and copy `server/.env.example` to `server/.env`. Fill in your own values:
+
+```env
+PORT=5000
+MONGODB_URI=mongodb://127.0.0.1:27017/dayflow
+JWT_SECRET=replace-with-a-long-random-secret
+GEMINI_API_KEY=
+CLIENT_ORIGIN=http://localhost:5173
+VAPID_SUBJECT=mailto:you@example.com
+VAPID_PUBLIC_KEY=
+VAPID_PRIVATE_KEY=
+```
+
+Never commit real `.env` files or credentials. The example files contain placeholders only. For production, set these values in the hosting provider's environment-variable settings.
+
+### 5. Start the backend
+
+```powershell
+cd server
+npm install
+npm run dev
+```
+
+The API listens on port 5000 by default. A health check is available at:
+
+`http://localhost:5000/api/health`
+
+### 6. Start the frontend
+
+In a second terminal, from the repository root:
+
+```powershell
+npm run dev
+```
+
+Vite normally serves the app at `http://localhost:5173`.
+
+## Configuration notes
+
+- `VITE_API_BASE_URL` must contain the full backend API base URL, including `/api`.
+- `CLIENT_ORIGIN` is a comma-separated list of allowed frontend origins. Local Vite origins are allowed by default.
+- Web Push is optional. If VAPID values are absent, the backend starts with push disabled; push delivery requires all three backend VAPID values and the matching public key in the frontend.
+- Smart Time Coach requires `GEMINI_API_KEY`.
+- Keep production secrets in the hosting provider's secret/environment settings, never in source code.
+
+## Current development notes
+
+This repository is actively being developed. Automated backend tests and broader integration coverage are still being established. Features that depend on external services (MongoDB, Gemini, and Web Push) need to be verified with their respective credentials and runtime environment.

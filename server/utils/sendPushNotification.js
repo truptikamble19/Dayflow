@@ -3,6 +3,16 @@ const webpush = require("web-push");
 const PushSubscription = require("../models/PushSubscription");
 
 async function sendPushNotification(userId, payload) {
+  if (
+    !process.env.VAPID_SUBJECT ||
+    !process.env.VAPID_PUBLIC_KEY ||
+    !process.env.VAPID_PRIVATE_KEY
+  ) {
+    throw new Error(
+      "Web Push is not configured. Set VAPID_SUBJECT, VAPID_PUBLIC_KEY, and VAPID_PRIVATE_KEY."
+    );
+  }
+
   try {
     const subscriptions = await PushSubscription.find({ userId });
 
