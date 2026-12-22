@@ -81,8 +81,12 @@ const startServer = async () => {
   try {
     await connectDB();
 
-// Start automatic background reminders
-startReminderScheduler();
+// Run background reminders only when server-side Web Push is configured.
+if (vapidConfigured) {
+  startReminderScheduler();
+} else {
+  console.warn("Reminder scheduler was not started because Web Push is disabled.");
+}
 
 const PORT = process.env.PORT || 5000;
 
