@@ -6,6 +6,7 @@ const protect = require("../middleware/authMiddleware");
 const router = express.Router();
 
 const { createFeedCache } = require("../utils/pulseFeedCache");
+const { parseRSS } = require("../utils/pulseRSSParser");
 const categoryFeedCache = createFeedCache({ ttlMs: 10 * 60 * 1000, maxEntries: 100 });
 
 // Search topics based on the student's interests.
@@ -37,73 +38,6 @@ const STREAM_TOPICS = {
   "Education": "education teaching learning",
   "Other": "student opportunities"
 };
-
-// Decode named, decimal and hexadecimal XML entities.
-function decodeXML(value = "") {
-  return value
-    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
-    .replace(/&amp;/g, "&")
-    .replace(/&quot;/g, '"')
-    .replace(/&apos;/g, "'")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&#(\d+);/g, (_, code) => String.fromCodePoint(Number(code)))
-    .replace(/&#x([\da-f]+);/gi, (_, code) => String.fromCodePoint(parseInt(code, 16)));
-}
-
-function stripMarkup(value = "") {
-  return decodeXML(value)
-    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, " ")
-    .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, " ")
-    .replace(/<[^>]+>/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
-// Supports both RSS <item> records and Atom <entry> records.
-function parseRSS(xml, category) {
-  const records = [
-    ...xml.matchAll(/<(item|entry)\b[^>]*>([\s\S]*?)<\/\1>/gi)
-  ];
-
-  const readTag = (record, names) => {
-    for (const name of names) {
-      const match = record.match(
-        new RegExp("<(?:[\\w.-]+:)?" + name + "\\b[^>]*>([\\s\\S]*?)</(?:[\\w.-]+:)?" + name + "\\s*>", "i")
-      );
-      if (match) return match[1].trim();
-    }
-    return "";
-  };
-
-  return records.map(([, recordType, record]) => {
-    const title = stripMarkup(readTag(record, ["title"]));
-    const atomLink = record.match(/<(?:[\w.-]+:)?link\b([^>]*)\/?\s*>/i);
-    const href = atomLink?.[1]?.match(/\bhref=["']([^"']+)["']/i)?.[1];
-    const rel = atomLink?.[1]?.match(/\brel=["']([^"']+)["']/i)?.[1];
-    const rssLink = readTag(record, ["link"]);
-    const link = href && (!rel || rel === "alternate")
-      ? decodeXML(href)
-      : stripMarkup(rssLink);
-    const description = stripMarkup(
-      readTag(record, ["description", "summary", "content:encoded", "content"])
-    );
-    const publishedAt = stripMarkup(
-      readTag(record, ["pubDate", "published", "updated", "date", "dc:date"])
-    );
-    const source = stripMarkup(readTag(record, ["source", "author", "name"]));
-
-    if (!title || !link) return null;
-    return {
-      title,
-      link,
-      description: description.slice(0, 300),
-      publishedAt: publishedAt || null,
-      source: source || (recordType.toLowerCase() === "entry" ? "News source" : "Google News"),
-      category
-    };
-  }).filter(Boolean);
-}
 
 // Retrieve one category with bounded retries for temporary RSS throttling/outages.
 async function fetchCategoryNews(category, profile) {
