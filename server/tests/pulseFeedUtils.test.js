@@ -4,6 +4,7 @@ const {
   dedupeByLink,
   buildPulseSearchQuery,
   createConcurrencyLimiter,
+  getPulseRetryDelay,
   getEmptyFeedCategories
 } = require("../utils/pulseFeedUtils");
 
@@ -98,4 +99,19 @@ test("does not report a failed category as an empty successful feed", () => {
     ),
     []
   );
+});
+
+test("uses the upstream Retry-After delay when it is within the retry budget", () => {
+  assert.equal(getPulseRetryDelay("2", 0, 0), 2000);
+  assert.equal(getPulseRetryDelay(new Date(3000).toUTCString(), 0, 0), 3000);
+});
+
+test("does not retry before a long upstream Retry-After instruction", () => {
+  assert.equal(getPulseRetryDelay("60", 0, 0), null);
+});
+
+test("uses bounded backoff when Retry-After is missing or invalid", () => {
+  assert.equal(getPulseRetryDelay(null, 0, 0), 500);
+  assert.equal(getPulseRetryDelay(null, 1, 0), 1000);
+  assert.equal(getPulseRetryDelay("not-a-date", 1, 0), 1000);
 });
