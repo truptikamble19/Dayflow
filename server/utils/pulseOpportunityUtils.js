@@ -11,12 +11,12 @@ const ACTIONABLE_OPPORTUNITY_SIGNALS =
   /\b(?:apply now|applications? (?:are )?(?:now )?open|now accepting applications|register now|registration (?:is )?(?:now )?open|apply by|application deadline|last date to apply|invites? applications?|applications? invited|call for applications)\b/i;
 
 const NON_OPPORTUNITY_NEWS_CONTEXT =
-  /\\b(?:report|study|survey|analysis|trends?|statistics|fraud|scam|budget|spending|policy|market|history|research finds)\\b/i;
+  /\b(?:report|study|survey|analysis|trends?|statistics|fraud|scam|budget|spending|policy|market|history|research finds)\b/i;
 
 // Coverage of a completed event is not an application opportunity unless the
 // same item also contains an explicit application/registration action.
 const EVENT_COVERAGE_CONTEXT =
-  /\\b(?:hackathon|competition|contest)\\b.{0,100}\\b(?:winners? (?:to visit|will visit|announced|selected)|receives? over? \\d+ entries|receives? \\d+ entries|concludes?|concluded|wraps? up|wrapped up)\\b|\\b(?:winners? (?:to visit|will visit|announced|selected)|student wins?|wins? (?:an? )?(?:award|honou?r)|receives? (?:an? )?(?:award|honou?r))\\b/i;
+  /\b(?:hackathon|competition|contest)\b.{0,100}\b(?:winners? (?:to visit|will visit|announced|selected)|receives? over? \d+ entries|receives? \d+ entries|concludes?|concluded|wraps? up|wrapped up)\b|\b(?:winners? (?:to visit|will visit|announced|selected)|student wins?|wins? (?:an? )?(?:award|honou?r)|receives? (?:an? )?(?:award|honou?r))\b/i;
 
 const DUPLICATE_TITLE_STOP_WORDS = new Set([
   "a", "an", "and", "are", "for", "from", "in", "is", "of", "on", "the",
@@ -28,15 +28,15 @@ const DUPLICATE_TITLE_STOP_WORDS = new Set([
 
 function getOpportunityTitleFingerprint(item = {}) {
   const title = String(item.title || "")
-    .split(/\\s+[-|–—]\\s+/)[0]
+    .split(/\s+[-|–—]\s+/)[0]
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, " ");
-  const tokens = title.split(/\\s+/).filter((token) =>
+  const tokens = title.split(/\s+/).filter((token) =>
     token.length > 1 && !DUPLICATE_TITLE_STOP_WORDS.has(token)
   );
   return {
     tokens: new Set(tokens),
-    numbers: new Set(tokens.filter((token) => /^\\d+$/.test(token)))
+    numbers: new Set(tokens.filter((token) => /^\d+$/.test(token)))
   };
 }
 
