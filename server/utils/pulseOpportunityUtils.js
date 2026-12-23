@@ -1,5 +1,5 @@
 const OPPORTUNITY_KEYWORDS =
-  /\binternships?\b|\bscholarships?\b|\bfellowships?\b|\bgrants?\b|\bcompetitions?\b|\bhackathons?\b|\btraineeships?\b|\bapprenticeships?\b|\bcall for applications\b|\bapplications? open\b/i;
+  /\binternships?\b|\bscholarships?\b|\bfellowships?\b|\bgrants?\b|\bcompetitions?\b|\bhackathons?\b|\btraineeships?\b|\bapprenticeships?\b|\bcall for applications\b/i;
 
 const CLOSED_SIGNALS =
   /\b(?:applications? (?:are )?closed|no longer accepting applications|application period (?:has )?ended|registration (?:is )?closed|closed for applications|position (?:has been )?filled|(?:application|registration|opportunity|deadline) (?:has )?expired|expired (?:application|registration|opportunity|deadline))\b/i;
