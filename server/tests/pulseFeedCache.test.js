@@ -99,3 +99,26 @@ test("evicts the least recently used entry when the cache reaches its bound", as
   });
   assert.equal(callsForB, 1);
 });
+
+test("serves stale results after a network-level fetch failure", async () => {
+  let now = 0;
+  const cache = createFeedCache({ ttlMs: 10, clock: () => now });
+  await cache.get("network-feed", async () => ({
+    items: [{ title: "Previously fetched opportunity" }],
+    error: null
+  }));
+
+  now = 11;
+  const result = await cache.get("network-feed", async () => ({
+    items: [],
+    error: {
+      category: "Student Opportunities",
+      status: null,
+      message: "fetch failed"
+    }
+  }));
+
+  assert.equal(result.stale, true);
+  assert.equal(result.items[0].title, "Previously fetched opportunity");
+  assert.equal(result.error.message, "fetch failed");
+});
