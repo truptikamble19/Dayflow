@@ -122,6 +122,19 @@ test("keeps general reports about internships out of opportunity leads", () => {
   assert.equal(result.applicationStatus, null);
 });
 
+
+test("does not treat a report about internship programmes as an actionable opportunity", () => {
+  const result = getOpportunityMetadata(
+    {
+      title: "Report examines internship programme growth across India",
+      description: "A market analysis of trends in student placements."
+    },
+    "Undergraduate"
+  );
+  assert.equal(result.isOpportunity, false);
+  assert.equal(result.applicationStatus, null);
+});
+
 test("keeps actionable scholarship announcements despite news context words", () => {
   const result = getOpportunityMetadata(
     { title: "Scholarship programme opens applications for students", description: "Apply now before the deadline." },
