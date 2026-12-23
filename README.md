@@ -81,7 +81,7 @@ npm install
 npm run dev
 ```
 
-The API listens on port 5000 by default. A health check is available at:
+The API listens on port 5000 by default. Wait for the MongoDB connection success message and the server listening message. A health check is available at:
 
 `http://localhost:5000/api/health`
 
@@ -103,6 +103,23 @@ Vite normally serves the app at `http://localhost:5173`.
 - Smart Time Coach requires `GEMINI_API_KEY`.
 - Keep production secrets in the hosting provider's secret/environment settings, never in source code.
 
-## Current development notes
+## Testing and verification
 
-This repository is actively being developed. Automated backend tests and broader integration coverage are still being established. Features that depend on external services (MongoDB, Gemini, and Web Push) need to be verified with their respective credentials and runtime environment.
+Run the automated backend tests:
+
+```powershell
+npm test --prefix server
+```
+
+Run the frontend checks:
+
+```powershell
+npm run lint
+npm run build
+```
+
+The test suite covers Pulse RSS/Atom parsing, opportunity classification, cache behaviour, and authenticated HTTP route behaviour with controlled test doubles. To verify the real local MongoDB-backed API using your own signed-in browser session, follow [the local Pulse verification checklist](docs/pulse-local-verification.md).
+
+## Current verification boundaries
+
+Automated tests and a live Google News RSS smoke test run through GitHub Actions. The authenticated Pulse route tests use mocked database lookups; they do not replace a check against the actual MongoDB database configured on your machine. Production API, CORS, and deployment behaviour remain unverified until the backend is deployed and tested with production configuration.
