@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { dedupeByLink, buildPulseSearchQuery } = require("../utils/pulseFeedUtils");
+const { dedupeByLink, buildPulseSearchQuery, createConcurrencyLimiter } = require("../utils/pulseFeedUtils");
 
 test("keeps the first item for each unique article link", () => {
   const items = [
@@ -45,4 +45,21 @@ test("keeps a valid category and region query when specialization is blank", () 
   });
 
   assert.equal(query, "(research OR innovation) (science OR laboratory) Global when:3m");
+});
+
+test("limits simultaneous upstream requests and continues queued work", async () => {
+  const runWithLimit = createConcurrencyLimiter(2);
+  let active = 0;
+  let peakActive = 0;
+
+  const task = () => runWithLimit(async () => {
+    active += 1;
+    peakActive = Math.max(peakActive, active);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    active -= 1;
+  });
+
+  await Promise.all([task(), task(), task(), task(), task()]);
+  assert.equal(peakActive, 2);
+  assert.equal(active, 0);
 });
