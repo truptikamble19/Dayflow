@@ -144,9 +144,9 @@ router.get("/opportunities", protect, async (req, res) => {
       .filter((result) => result.stale)
       .map((result) => result.error?.category)
       .filter(Boolean);
-    const emptyCategories = feedResults
-      .filter((result) => !result.error && result.items.length === 0)
-      .map((result, index) => categories[index]);
+    const emptyCategories = feedResults.flatMap((result, index) =>
+      !result.error && result.items.length === 0 ? [categories[index]] : []
+    );
     const opportunities = dedupeByLink(feedResults
       .flatMap((result) => result.items))
       .sort((a, b) => {
