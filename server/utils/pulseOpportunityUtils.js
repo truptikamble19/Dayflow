@@ -22,6 +22,11 @@ const NON_OPPORTUNITY_NEWS_CONTEXT =
 const EVENT_COVERAGE_CONTEXT =
   /\b(?:hackathon|competition|contest)\b.{0,100}\b(?:winners? (?:to visit|will visit|announced|selected)|receives? over? \d+ entries|receives? \d+ entries|concludes?|concluded|wraps? up|wrapped up)\b|\b(?:winners? (?:to visit|will visit|announced|selected)|student wins?|wins? (?:an? )?(?:award|honou?r)|receives? (?:an? )?(?:award|honou?r))\b/i;
 
+// Retrospective coverage of completed programmes or announced recipients is
+// not an actionable opening unless the same item contains an application action.
+const COMPLETED_OPPORTUNITY_CONTEXT =
+  /\\b(?:internship|apprenticeship|fellowship|scholarship|grant|hackathon|competition)\\b.{0,100}\\b(?:completed|concluded|wrapped up|came to an end|ended|graduated)\\b|\\b(?:students?|interns?)\\b.{0,100}\\b(?:complete|completed|conclude|concluded|graduate|graduated)\\b.{0,80}\\b(?:internship|fellowship|programme|program)\\b|\\b(?:scholarship )?(?:recipients|awardees)\\b.{0,80}\\b(?:announced|selected|named)\\b/i;
+
 const DUPLICATE_TITLE_STOP_WORDS = new Set([
   "a", "an", "and", "are", "for", "from", "in", "is", "of", "on", "the",
   "to", "with", "how", "here", "what", "who", "when", "where", "why",
@@ -161,9 +166,11 @@ function getOpportunityMetadata(item, educationLevel = "Other", now = new Date()
   const isNonOpportunityNews = NON_OPPORTUNITY_NEWS_CONTEXT.test(text);
   const hasActionableSignal = ACTIONABLE_OPPORTUNITY_SIGNALS.test(text);
   const isEventCoverage = EVENT_COVERAGE_CONTEXT.test(text);
+  const isCompletedOpportunityCoverage = COMPLETED_OPPORTUNITY_CONTEXT.test(text);
   const isOpportunity = mentionsOpportunity &&
     (!isNonOpportunityNews || hasActionableSignal) &&
-    (!isEventCoverage || hasActionableSignal);
+    (!isEventCoverage || hasActionableSignal) &&
+    (!isCompletedOpportunityCoverage || hasActionableSignal);
   const deadline = extractApplicationDeadline(text);
   const deadlineDate = deadline ? new Date(deadline + "T23:59:59.999Z") : null;
   const deadlinePassed = deadlineDate && deadlineDate < now;
