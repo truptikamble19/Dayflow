@@ -131,3 +131,61 @@ test("Pulse opportunities uses the authenticated user's saved profile and report
     restoreUserLookup();
   }
 });
+
+test("Pulse opportunities rejects an invalid bearer token", async () => {
+  process.env.JWT_SECRET = JWT_SECRET;
+
+  await withPulseServer(async (url) => {
+    const response = await fetch(url, {
+      headers: { Authorization: "Bearer definitely-not-a-valid-jwt" }
+    });
+    const body = await response.json();
+
+    assert.equal(response.status, 401);
+    assert.equal(body.message, "Invalid or expired token. Please log in again.");
+  });
+});
+
+test("Pulse opportunities reports exhausted upstream retries without calling the feed empty", async () => {
+  process.env.JWT_SECRET = JWT_SECRET;
+  const profile = {
+    educationLevel: "Undergraduate",
+    stream: "Engineering & Technology",
+    specialization: "Pulse Upstream Failure Test",
+    preferredCategories: ["Industry News"],
+    preferredRegion: "India"
+  };
+  const restoreUserLookup = mockUserLookup({ educationProfile: profile });
+  const originalFetch = global.fetch;
+  const originalHttpFetch = global.fetch;
+  let upstreamCalls = 0;
+
+  global.fetch = async () => {
+    upstreamCalls += 1;
+    return { ok: false, status: 503 };
+  };
+
+  try {
+    await withPulseServer(async (url) => {
+      const response = await originalHttpFetch(url, {
+        headers: { Authorization: `Bearer ${tokenFor()}` }
+      });
+      const body = await response.json();
+
+      assert.equal(response.status, 200);
+      assert.equal(body.success, true);
+      assert.equal(upstreamCalls, 3);
+      assert.equal(body.feedStatus.requestedCategories, 1);
+      assert.equal(body.feedStatus.successfulCategories, 0);
+      assert.deepEqual(body.feedStatus.emptyCategories, []);
+      assert.equal(body.feedStatus.failedCategories.length, 1);
+      assert.equal(body.feedStatus.failedCategories[0].category, "Industry News");
+      assert.equal(body.feedStatus.failedCategories[0].status, 503);
+      assert.deepEqual(body.opportunities, []);
+      assert.deepEqual(body.news, []);
+    });
+  } finally {
+    global.fetch = originalFetch;
+    restoreUserLookup();
+  }
+});
