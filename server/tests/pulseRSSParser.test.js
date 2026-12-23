@@ -63,3 +63,28 @@ test("ignores malformed entries without a title or usable link", () => {
   assert.equal(items.length, 1);
   assert.equal(items[0].title, "Valid item");
 });
+
+test("decodes entities once and safely replaces invalid numeric code points", () => {
+  assert.equal(decodeXML("&amp;lt;"), "&lt;");
+  assert.equal(decodeXML("bad &#x110000; and &#55296; values"), "bad \uFFFD and \uFFFD values");
+});
+
+test("parses namespaced content and keeps missing publication dates unknown", () => {
+  const xml = `<rss xmlns:dc="http://purl.org/dc/elements/1.1/">
+    <channel><item>
+      <title>Namespaced research update</title>
+      <link>https://example.org/namespaced</link>
+      <content:encoded><![CDATA[<p>Research details</p>]]></content:encoded>
+      <dc:date>2026-12-22T10:00:00Z</dc:date>
+    </item><item>
+      <title>Undated update</title>
+      <link>https://example.org/undated</link>
+    </item></channel>
+  </rss>`;
+
+  const items = parseRSS(xml);
+  assert.equal(items.length, 2);
+  assert.equal(items[0].description, "Research details");
+  assert.equal(items[0].publishedAt, "2026-12-22T10:00:00Z");
+  assert.equal(items[1].publishedAt, null);
+});
