@@ -7,6 +7,12 @@ const CLOSED_SIGNALS =
 const OPEN_SIGNALS =
   /\b(?:apply now|applications? (?:are )?open|now accepting applications|register now|registration (?:is )?open)\b/i;
 
+const ACTIONABLE_OPPORTUNITY_SIGNALS =
+  /\b(?:apply now|applications? (?:are )?open|now accepting applications|register now|registration (?:is )?open|apply by|application deadline|last date to apply|invites? applications?|applications? invited|internship programme|scholarship programme|fellowship programme|internship opportunity|scholarship opportunity|fellowship opportunity|call for applications)\b/i;
+
+const NON_OPPORTUNITY_NEWS_CONTEXT =
+  /\b(?:report|study|survey|analysis|trends?|statistics|fraud|scam|budget|spending|policy|market|history|research finds)\b/i;
+
 const MONTHS = {
   jan: 0, january: 0, feb: 1, february: 1, mar: 2, march: 2,
   apr: 3, april: 3, may: 4, jun: 5, june: 5, jul: 6, july: 6,
