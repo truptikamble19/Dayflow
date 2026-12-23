@@ -29,6 +29,27 @@ function buildPulseSearchQuery({
   ].filter(Boolean).join(" ");
 }
 
+function getPulseRetryDelay(retryAfter, attempt = 0, now = Date.now()) {
+  const header = String(retryAfter || "").trim();
+  if (header) {
+    const seconds = Number(header);
+    const retryAt = Date.parse(header);
+    const requestedDelay = Number.isFinite(seconds)
+      ? seconds * 1000
+      : Number.isFinite(retryAt)
+        ? Math.max(0, retryAt - now)
+        : null;
+
+    // Do not retry earlier than the upstream asks. If its requested wait is
+    // longer than this request's retry budget, let the cache cooldown handle it.
+    if (requestedDelay !== null) {
+      return requestedDelay > 5000 ? null : requestedDelay;
+    }
+  }
+
+  return Math.min(5000, 500 * (Math.max(0, attempt) + 1));
+}
+
 function getEmptyFeedCategories(categories = [], feedResults = []) {
   return feedResults.flatMap((result, index) =>
     !result?.error && Array.isArray(result?.items) && result.items.length === 0
@@ -69,5 +90,6 @@ module.exports = {
   dedupeByLink,
   buildPulseSearchQuery,
   createConcurrencyLimiter,
+  getPulseRetryDelay,
   getEmptyFeedCategories
 };
