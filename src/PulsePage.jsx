@@ -476,7 +476,7 @@ setActiveCategory("All");
 
       {lastUpdated && (
         <small>
-          Last refreshed: {lastUpdated.toLocaleTimeString()}
+          Last checked: {lastUpdated.toLocaleTimeString()}
         </small>
       )}
     </div>
