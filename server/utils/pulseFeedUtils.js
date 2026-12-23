@@ -26,7 +26,6 @@ function buildPulseSearchQuery({
     categoryTopic,
     audienceTerms.length ? `(${audienceTerms.join(" OR ")})` : "",
     String(region || "India").trim(),
-    "when:3m"
   ].filter(Boolean).join(" ");
 }
 

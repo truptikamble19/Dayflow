@@ -1,0 +1,31 @@
+name: Pulse live Google News RSS smoke test
+
+on:
+  push:
+    branches:
+      - "test/pulse-authenticated-route-integration"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  google-news-rss:
+    name: Verify live Google News RSS and parser
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+
+      - name: Install backend dependencies
+        run: npm ci --prefix server
+
+      - name: Request a real Google News RSS feed and parse it
+        run: node server/scripts/pulse-live-smoke.js
