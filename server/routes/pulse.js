@@ -7,6 +7,7 @@ const router = express.Router();
 
 const { createFeedCache } = require("../utils/pulseFeedCache");
 const { parseRSS } = require("../utils/pulseRSSParser");
+const { dedupeByLink } = require("../utils/pulseFeedUtils");
 const categoryFeedCache = createFeedCache({ ttlMs: 10 * 60 * 1000, maxEntries: 100 });
 
 // Search topics based on the student's interests.
@@ -139,11 +140,8 @@ router.get("/opportunities", protect, async (req, res) => {
       .filter((result) => result.stale)
       .map((result) => result.error?.category)
       .filter(Boolean);
-    const opportunities = feedResults
-      .flatMap((result) => result.items)
-      .filter((item, index, array) =>
-        index === array.findIndex((other) => other.link === item.link)
-      )
+    const opportunities = dedupeByLink(feedResults
+      .flatMap((result) => result.items))
       .sort((a, b) => {
         const dateA = new Date(a.publishedAt || 0).getTime();
         const dateB = new Date(b.publishedAt || 0).getTime();
