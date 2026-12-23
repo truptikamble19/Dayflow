@@ -70,7 +70,7 @@ test("ignores malformed entries without a title or usable link", () => {
 
 test("decodes entities once and safely replaces invalid numeric code points", () => {
   assert.equal(decodeXML("&amp;lt;"), "&lt;");
-  assert.equal(decodeXML("bad &#x110000; and &#55296; values"), "bad \\uFFFD and \\uFFFD values");
+  assert.equal(decodeXML("bad &#x110000; and &#55296; values"), "bad \uFFFD and \uFFFD values");
 });
 
 test("parses namespaced content and keeps missing publication dates unknown", () => {
