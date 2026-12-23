@@ -31,9 +31,9 @@ function getOpportunityTitleFingerprint(item = {}) {
     .split(/\s+[-|–—]\s+/)[0]
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, " ");
-  const tokens = title.split(/\s+/).filter((token) =>
-    token.length > 1 && !DUPLICATE_TITLE_STOP_WORDS.has(token)
-  );
+  const tokens = title.split(/\s+/)
+    .filter((token) => token.length > 1 && !DUPLICATE_TITLE_STOP_WORDS.has(token))
+    .map((token) => token.length > 4 && token.endsWith("s") ? token.slice(0, -1) : token);
   return {
     tokens: new Set(tokens),
     numbers: new Set(tokens.filter((token) => /^\d+$/.test(token) && Number(token) < 1900))
