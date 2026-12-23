@@ -199,50 +199,32 @@ router.get("/opportunities", protect, async (req, res) => {
       });
 
       
-// Separate potential opportunity announcements from general news.
-const opportunityKeywords =
-  /\binternship(s)?\b|\bscholarship(s)?\b|\bfellowship(s)?\b|\bgrant(s)?\b|\bcompetition(s)?\b|\bhackathon(s)?\b|\bapply now\b|\bapplications? open\b|\bcall for applications\b|\btraineeship(s)?\b|\bapprenticeship(s)?\b|\bresearch programme(s)?\b/i;
+// Classify opportunity leads without claiming that every announcement is open.
+const {
+  getOpportunityMetadata
+} = require("../utils/pulseOpportunityUtils");
 
 const now = new Date();
 const currentYear = now.getFullYear();
-
-const cutoffDate = new Date(
-  now.getTime() - 90 * 24 * 60 * 60 * 1000
-);
+const cutoffDate = new Date(now.getTime() - 90 * 24 * 60 * 60 * 1000);
 
 // Shared freshness check for both feeds.
-
 function isRecentArticle(item, maxAgeDays = 90) {
   const publishedDate = new Date(item.publishedAt);
+  if (Number.isNaN(publishedDate.getTime())) return false;
 
-  if (Number.isNaN(publishedDate.getTime())) {
-    return false;
-  }
-
-  const cutoff = new Date(
-    now.getTime() - maxAgeDays * 24 * 60 * 60 * 1000
-  );
-
-  if (
-    publishedDate < cutoff ||
-    publishedDate > new Date(now.getTime() + 24 * 60 * 60 * 1000)
-  ) {
-    return false;
-  }
-
-  return true;
+  const cutoff = new Date(now.getTime() - maxAgeDays * 24 * 60 * 60 * 1000);
+  return publishedDate >= cutoff &&
+    publishedDate <= new Date(now.getTime() + 24 * 60 * 60 * 1000);
 }
-
 
 // Reject announcements explicitly referring only to previous years.
 function isCurrentOpportunity(item) {
   const text = `${item.title} ${item.description}`;
-  const years = text.match(/\b20\d{2}\b/g) || [];
-
+  const years = text.match(/\\b20\\d{2}\\b/g) || [];
   const hasOldYearWithoutCurrentYear = years.some(
     (year) => Number(year) < currentYear
   ) && !years.includes(String(currentYear));
-
   return !hasOldYearWithoutCurrentYear;
 }
 
@@ -252,36 +234,36 @@ console.log("[PULSE DEBUG] Before freshness filter:", {
   currentDate: now.toISOString()
 });
 
-// Genuine potential opportunity leads.
-const opportunityItems = opportunities
-  .filter((item) => {
-    const text = `${item.title} ${item.description}`;
+const classifiedItems = opportunities.map((item) => ({
+  ...item,
+  opportunityMeta: getOpportunityMetadata(item, profile.educationLevel, now)
+}));
 
-    return (
-      opportunityKeywords.test(text) &&
-      isRecentArticle(item) &&
-      isCurrentOpportunity(item)
-    );
-  })
+const opportunityItems = classifiedItems
+  .filter((item) =>
+    item.opportunityMeta.isOpportunity &&
+    isRecentArticle(item) &&
+    isCurrentOpportunity(item)
+  )
   .map((item) => ({
     ...item,
     type: "opportunity-lead",
-    freshness: "Recently published"
+    applicationStatus: item.opportunityMeta.applicationStatus,
+    deadline: item.opportunityMeta.deadline,
+    eligibilityStatus: item.opportunityMeta.eligibilityStatus,
+    freshness: "Recently published",
+    opportunityMeta: undefined
   }));
 
-// General news: exclude opportunity announcements and outdated articles.
-const newsItems = opportunities
-  .filter((item) => {
-    const text = `${item.title} ${item.description}`;
-
-    return (
-      !opportunityKeywords.test(text) &&
-isRecentArticle(item, 180)
-    );
-  })
+const newsItems = classifiedItems
+  .filter((item) =>
+    !item.opportunityMeta.isOpportunity &&
+    isRecentArticle(item, 180)
+  )
   .map((item) => ({
     ...item,
-    type: "news"
+    type: "news",
+    opportunityMeta: undefined
   }));
 
 console.log("[PULSE DEBUG] After classification:", {
@@ -290,7 +272,6 @@ console.log("[PULSE DEBUG] After classification:", {
   newsCount: newsItems.length
 });
 
-    
 // Official opportunity portals.
 const officialSources = [];
 

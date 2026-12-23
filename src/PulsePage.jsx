@@ -623,6 +623,26 @@ const filtered = currentItems
                   "Open the original article to explore this update."}
               </p>
 
+              {activeFeed === "opportunities" && (
+                <div className="pulse-opportunity-status" aria-label="Opportunity details">
+                  <span className={`pulse-status-chip ${item.applicationStatus === "Open" ? "is-open" : item.applicationStatus === "Closed" ? "is-closed" : "needs-check"}`}>
+                    {item.applicationStatus || "Check source"}
+                  </span>
+                  <span className="pulse-status-chip needs-check">
+                    {item.eligibilityStatus === "Potential match"
+                      ? "Potential level match"
+                      : item.eligibilityStatus === "May not match"
+                        ? "Check level eligibility"
+                        : "Eligibility not specified"}
+                  </span>
+                  {item.deadline && (
+                    <span className="pulse-deadline">
+                      Apply by {new Date(`${item.deadline}T00:00:00`).toLocaleDateString()}
+                    </span>
+                  )}
+                </div>
+              )}
+
               <div className="pulse-opportunity-meta">
                 <span>{item.source || "News source"}</span>
 
