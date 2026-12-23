@@ -7,7 +7,7 @@ const router = express.Router();
 
 const { createFeedCache } = require("../utils/pulseFeedCache");
 const { parseRSS } = require("../utils/pulseRSSParser");
-const { dedupeByLink } = require("../utils/pulseFeedUtils");
+const { dedupeByLink, buildPulseSearchQuery } = require("../utils/pulseFeedUtils");
 const categoryFeedCache = createFeedCache({ ttlMs: 10 * 60 * 1000, maxEntries: 100 });
 
 // Search topics based on the student's interests.
@@ -19,7 +19,7 @@ const CATEGORY_TOPICS = {
     "(research OR innovation OR scientific discovery)",
 
   "Student Opportunities":
-  "internship scholarship fellowship hackathon competition",
+    "(internship OR scholarship OR fellowship OR hackathon OR competition OR apprenticeship)",
 
   "Education Updates":
     "(university OR college OR education OR admissions OR examinations)",
@@ -30,14 +30,14 @@ const CATEGORY_TOPICS = {
 
 // Add stream-specific search terms.
 const STREAM_TOPICS = {
-  "Engineering & Technology": "engineering technology",
-  "Medical & Healthcare": "medical healthcare life sciences",
-  "Business & Commerce": "business finance commerce economics",
-  "Law & Political Science": "law legal policy political science",
-  "Science & Research": "science research laboratory",
-  "Arts & Humanities": "arts humanities literature history",
-  "Education": "education teaching learning",
-  "Other": "student opportunities"
+  "Engineering & Technology": "engineering OR technology OR software OR computer science",
+  "Medical & Healthcare": "medical OR healthcare OR life sciences",
+  "Business & Commerce": "business OR finance OR commerce OR economics",
+  "Law & Political Science": "law OR legal OR policy OR political science",
+  "Science & Research": "science OR research OR laboratory",
+  "Arts & Humanities": "arts OR humanities OR literature OR history",
+  "Education": "education OR teaching OR learning",
+  "Other": "student OR opportunities"
 };
 
 // Retrieve one category with bounded retries for temporary RSS throttling/outages.
@@ -48,9 +48,12 @@ async function fetchCategoryNews(category, profile) {
   const streamTopic = STREAM_TOPICS[profile.stream] || "student opportunities";
   const specialization = profile.specialization || "";
   const region = profile.preferredRegion || "India";
-  const query = [categoryTopic, streamTopic, specialization, region, "when:3m"]
-    .filter(Boolean)
-    .join(" ");
+  const query = buildPulseSearchQuery({
+    categoryTopic,
+    streamTopic,
+    specialization,
+    region
+  });
   const rssURL =
     "https://news.google.com/rss/search?q=" +
     encodeURIComponent(query) +
