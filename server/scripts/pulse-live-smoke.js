@@ -19,7 +19,9 @@ async function main() {
 
   const xml = await response.text();
   if (!/<(?:rss|feed)\\b/i.test(xml)) {
-    throw new Error("Google News response was successful but did not contain an RSS/Atom document.");
+    const contentType = response.headers.get("content-type") || "unknown content type";
+    const preview = xml.slice(0, 600).replace(/\\s+/g, " ").trim();
+    throw new Error(`Google News returned HTTP ${response.status} with ${contentType}, not RSS/Atom. Response preview: ${preview}`);
   }
 
   const items = parseRSS(xml, "Student Opportunities");
