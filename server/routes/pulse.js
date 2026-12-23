@@ -35,118 +35,132 @@ const STREAM_TOPICS = {
   "Other": "student opportunities"
 };
 
-// Decode basic XML entities.
+// Decode named, decimal and hexadecimal XML entities.
 function decodeXML(value = "") {
   return value
-    .replace(/<!\[CDATA\[(.*?)\]\]>/gs, "$1")
+    .replace(/<!\\[CDATA\\[([\\s\\S]*?)\\]\\]>/g, "$1")
     .replace(/&amp;/g, "&")
     .replace(/&quot;/g, '"')
     .replace(/&apos;/g, "'")
     .replace(/&lt;/g, "<")
     .replace(/&gt;/g, ">")
-    .replace(/&#39;/g, "'");
+    .replace(/&#(\\d+);/g, (_, code) => String.fromCodePoint(Number(code)))
+    .replace(/&#x([\\da-f]+);/gi, (_, code) => String.fromCodePoint(parseInt(code, 16)));
 }
 
-// Read RSS items.
+function stripMarkup(value = "") {
+  return decodeXML(value)
+    .replace(/<script\\b[^>]*>[\\s\\S]*?<\\/script>/gi, " ")
+    .replace(/<style\\b[^>]*>[\\s\\S]*?<\\/style>/gi, " ")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/\\s+/g, " ")
+    .trim();
+}
+
+// Supports both RSS <item> records and Atom <entry> records.
 function parseRSS(xml, category) {
-  const items = xml.match(/<item[\s\S]*?<\/item>/g) || [];
+  const records = [
+    ...xml.matchAll(/<(item|entry)\\b[^>]*>([\\s\\S]*?)<\\/\\1>/gi)
+  ];
 
-  return items.map((item) => {
-    const getValue = (tag) => {
-      const match = item.match(
-        new RegExp(`<${tag}[^>]*>([\\s\\S]*?)<\\/${tag}>`)
+  const readTag = (record, names) => {
+    for (const name of names) {
+      const escapedName = name.replace(/[.*+?^\\$\u007b\u007d()|[\\]\\\\]/g, "\\\\$&");
+      const match = record.match(
+        new RegExp("<(?:[\\w.-]+:)?"+escapedName+"\\b[^>]*>([\\s\\S]*?)<\\/(?:[\\w.-]+:)?"+escapedName+"\\s*>", "i")
       );
+      if (match) return match[1].trim();
+    }
+    return "";
+  };
 
-      return match ? decodeXML(match[1].trim()) : "";
-    };
-
-    const title = getValue("title");
-    const link = getValue("link");
-    const description = getValue("description");
-    const pubDate = getValue("pubDate");
-    const source = getValue("source");
+  return records.map(([, recordType, record]) => {
+    const title = stripMarkup(readTag(record, ["title"]));
+    const linkTag = record.match(/<(?:[\\w.-]+:)?link\\b([^>]*)>([\\s\\S]*?)<\\/(?:[\\w.-]+:)?link\\s*>/i);
+    const atomLink = record.match(/<(?:[\\w.-]+:)?link\\b([^>]*)\\/?\\s*>/i);
+    const href = atomLink?.[1]?.match(/\\bhref=["']([^"']+)["']/i)?.[1];
+    const rel = atomLink?.[1]?.match(/\\brel=["']([^"']+)["']/i)?.[1];
+    const link = href && (!rel || rel === "alternate")
+      ? decodeXML(href)
+      : stripMarkup(linkTag?.[2] || readTag(record, ["link"]));
+    const description = stripMarkup(
+      readTag(record, ["description", "summary", "content:encoded", "content"])
+    );
+    const publishedAt = stripMarkup(
+      readTag(record, ["pubDate", "published", "updated", "date", "dc:date"])
+    );
+    const source = stripMarkup(
+      readTag(record, ["source", "author", "name"])
+    );
 
     if (!title || !link) return null;
-
     return {
       title,
       link,
-      description: description.replace(/<[^>]*>/g, "").slice(0, 300),
-      publishedAt: pubDate || null,
-      source: source || "Google News",
+      description: description.slice(0, 300),
+      publishedAt: publishedAt || null,
+      source: source || (recordType.toLowerCase() === "entry" ? "News source" : "Google News"),
       category
     };
   }).filter(Boolean);
 }
 
-// Retrieve news for one category.
+// Retrieve one category with bounded retries for temporary RSS throttling/outages.
 async function fetchCategoryNews(category, profile) {
   const categoryTopic = CATEGORY_TOPICS[category];
+  if (!categoryTopic) return { items: [], error: null };
 
-  if (!categoryTopic) return [];
-
-  const streamTopic =
-    STREAM_TOPICS[profile.stream] || "student opportunities";
-
+  const streamTopic = STREAM_TOPICS[profile.stream] || "student opportunities";
   const specialization = profile.specialization || "";
-
   const region = profile.preferredRegion || "India";
-
-  const query = [
-  categoryTopic,
-  streamTopic,
-  specialization,
-  region,
-  "when:3m"
-]
-  .filter(Boolean)
-  .join(" ");
-
+  const query = [categoryTopic, streamTopic, specialization, region, "when:3m"]
+    .filter(Boolean)
+    .join(" ");
   const rssURL =
     "https://news.google.com/rss/search?q=" +
     encodeURIComponent(query) +
     "&hl=en-IN&gl=IN&ceid=IN:en";
 
-  try {
-    const response = await fetch(rssURL, {
-      signal: AbortSignal.timeout(10000),
-      headers: {
-        "User-Agent": "Dayflow/1.0"
-      }
-    });
+  let lastError = null;
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    try {
+      const response = await fetch(rssURL, {
+        signal: AbortSignal.timeout(10000),
+        headers: { "User-Agent": "Dayflow/1.0" }
+      });
 
-    if (!response.ok) {
-      throw new Error(`RSS request failed: ${response.status}`);
+      if (!response.ok) {
+        const error = new Error(`RSS request failed with status ${response.status}`);
+        error.status = response.status;
+        if (response.status !== 429 && response.status < 500) throw error;
+        lastError = error;
+      } else {
+        const xml = await response.text();
+        const items = parseRSS(xml, category);
+        if (items.length === 0) {
+          console.warn(`[PULSE] ${category}: feed returned no parseable articles.`);
+        }
+        return { items, error: null };
+      }
+    } catch (error) {
+      lastError = error;
+      if (error.status && error.status !== 429 && error.status < 500) break;
     }
 
-    const xml = await response.text();
-    console.log(`[PULSE DEBUG] ${category} response:`, {
-  status: response.status,
-  contentType: response.headers.get("content-type"),
-  responsePreview: xml.slice(0, 1000)
-});
-
-const parsedItems = parseRSS(xml, category);
-
-console.log(
-  `[PULSE DEBUG] ${category}:`,
-  {
-    rssLength: xml.length,
-    parsedCount: parsedItems.length,
-    sampleDates: parsedItems.slice(0, 5).map(
-      item => ({
-        title: item.title,
-        publishedAt: item.publishedAt
-      })
-    )
+    if (attempt < 2) {
+      await new Promise((resolve) => setTimeout(resolve, 500 * (attempt + 1)));
+    }
   }
-);
 
-return parsedItems;
-  } catch (error) {
-    console.error(`Pulse feed error (${category}):`, error.message);
-    return [];
-  }
+  console.error(`[PULSE] Unable to load ${category} after retries:`, lastError?.message);
+  return {
+    items: [],
+    error: {
+      category,
+      status: lastError?.status || null,
+      message: lastError?.message || "Feed request failed"
+    }
+  };
 }
 
 // Get personalized opportunities and updates.
@@ -169,18 +183,16 @@ router.get("/opportunities", protect, async (req, res) => {
       ? profile.preferredCategories
       : ["Student Opportunities"];
 
-    const results = await Promise.all(
-      categories.map((category) =>
-        fetchCategoryNews(category, profile)
-      )
+    const feedResults = await Promise.all(
+      categories.map((category) => fetchCategoryNews(category, profile))
     );
-
-    const opportunities = results
-      .flat()
+    const failedCategories = feedResults
+      .filter((result) => result.error)
+      .map((result) => result.error);
+    const opportunities = feedResults
+      .flatMap((result) => result.items)
       .filter((item, index, array) =>
-        index === array.findIndex(
-          (other) => other.link === item.link
-        )
+        index === array.findIndex((other) => other.link === item.link)
       )
       .sort((a, b) => {
         const dateA = new Date(a.publishedAt || 0).getTime();
@@ -387,6 +399,12 @@ if (isGlobal && wantsOpportunities) {
   news: newsItems,
 
   officialSources,
+
+  feedStatus: {
+    requestedCategories: categories.length,
+    successfulCategories: categories.length - failedCategories.length,
+    failedCategories
+  },
 
   total: {
     opportunities: opportunityItems.length,

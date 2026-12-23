@@ -470,7 +470,10 @@ setActiveCategory("All");
         ? "pulse-feed-tab active"
         : "pulse-feed-tab"
     }
-    onClick={() => setActiveFeed("opportunities")}
+    onClick={() => {
+      setActiveFeed("opportunities");
+      setActiveCategory("All");
+    }}
   >
     <BriefcaseBusiness size={16} />
     Opportunities ({opportunities.length})
@@ -483,7 +486,10 @@ setActiveCategory("All");
         ? "pulse-feed-tab active"
         : "pulse-feed-tab"
     }
-    onClick={() => setActiveFeed("news")}
+    onClick={() => {
+      setActiveFeed("news");
+      setActiveCategory("All");
+    }}
   >
     <Newspaper size={16} />
     General News ({news.length})
