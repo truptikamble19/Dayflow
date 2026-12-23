@@ -103,3 +103,12 @@ test("requires an explicit application or registration opening signal", () => {
   );
   assert.equal(result.applicationStatus, "Open");
 });
+
+test("closed evidence overrides an otherwise explicit open signal", () => {
+  const result = getOpportunityMetadata(
+    { title: "Scholarship applications are open", description: "Registration is closed." },
+    "Undergraduate",
+    new Date("2026-12-23T00:00:00Z")
+  );
+  assert.equal(result.applicationStatus, "Closed");
+});
