@@ -260,3 +260,29 @@ test("does not merge different opportunities that merely share broad keywords", 
   ];
   assert.equal(dedupeSimilarOpportunities(items).length, 2);
 });
+
+
+test("does not mark an announcement with a future opening month as already open", () => {
+  const result = getOpportunityMetadata(
+    {
+      title: "Summer internship applications open in March 2027",
+      description: "The programme will accept applications from March."
+    },
+    "Undergraduate",
+    new Date("2026-12-23T00:00:00Z")
+  );
+  assert.equal(result.isOpportunity, true);
+  assert.equal(result.applicationStatus, "Check source");
+});
+
+test("does not mark an explicitly scheduled future registration as open", () => {
+  const result = getOpportunityMetadata(
+    {
+      title: "Research fellowship registration will open on 15 January 2027",
+      description: ""
+    },
+    "Undergraduate",
+    new Date("2026-12-23T00:00:00Z")
+  );
+  assert.equal(result.applicationStatus, "Check source");
+});
