@@ -164,7 +164,10 @@ function getOpportunityMetadata(item, educationLevel = "Other", now = new Date()
   const deadlineDate = deadline ? new Date(deadline + "T23:59:59.999Z") : null;
   const deadlinePassed = deadlineDate && deadlineDate < now;
   const closed = CLOSED_SIGNALS.test(text) || Boolean(deadlinePassed);
-  const explicitlyOpen = OPEN_SIGNALS.test(text) && !closed;
+  const explicitlyOpen =
+    OPEN_SIGNALS.test(text) &&
+    !FUTURE_OPENING_SIGNALS.test(text) &&
+    !closed;
 
   return {
     isOpportunity,
