@@ -7,6 +7,10 @@ const CLOSED_SIGNALS =
 const OPEN_SIGNALS =
   /\b(?:apply now|applications? (?:are )?(?:now )?open|now accepting applications|register now|registration (?:is )?(?:now )?open)\b/i;
 
+// A future scheduled opening is not evidence that applications are open today.
+const FUTURE_OPENING_SIGNALS =
+  /\b(?:applications?|registration)\s+(?:(?:are|will)\s+)?open\s+(?:on|from|in|starting|beginning|soon|shortly|next)\b|\b(?:applications?|registration)\s+will\s+open\b/i;
+
 const ACTIONABLE_OPPORTUNITY_SIGNALS =
   /\b(?:apply now|applications? (?:are )?(?:now )?open|now accepting applications|register now|registration (?:is )?(?:now )?open|apply by|application deadline|last date to apply|invites? applications?|applications? invited|call for applications)\b/i;
 
