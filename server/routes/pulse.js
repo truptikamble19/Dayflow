@@ -7,7 +7,12 @@ const router = express.Router();
 
 const { createFeedCache } = require("../utils/pulseFeedCache");
 const { parseRSS } = require("../utils/pulseRSSParser");
-const { dedupeByLink, buildPulseSearchQuery, createConcurrencyLimiter } = require("../utils/pulseFeedUtils");
+const {
+  dedupeByLink,
+  buildPulseSearchQuery,
+  createConcurrencyLimiter,
+  getEmptyFeedCategories
+} = require("../utils/pulseFeedUtils");
 const limitFeedFetch = createConcurrencyLimiter(2);
 const categoryFeedCache = createFeedCache({ ttlMs: 10 * 60 * 1000, maxEntries: 100 });
 
@@ -144,9 +149,7 @@ router.get("/opportunities", protect, async (req, res) => {
       .filter((result) => result.stale)
       .map((result) => result.error?.category)
       .filter(Boolean);
-    const emptyCategories = feedResults.flatMap((result, index) =>
-      !result.error && result.items.length === 0 ? [categories[index]] : []
-    );
+    const emptyCategories = getEmptyFeedCategories(categories, feedResults);
     const opportunities = dedupeByLink(feedResults
       .flatMap((result) => result.items))
       .sort((a, b) => {
