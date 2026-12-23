@@ -1,6 +1,12 @@
-function createFeedCache({ ttlMs = 10 * 60 * 1000, maxEntries = 100, clock = () => Date.now() } = {}) {
+function createFeedCache({
+  ttlMs = 10 * 60 * 1000,
+  maxEntries = 100,
+  retryAfterMs = 60 * 1000,
+  clock = () => Date.now()
+} = {}) {
   const entries = new Map();
   const inFlight = new Map();
+  const failures = new Map();
 
   async function get(key, fetcher) {
     const now = clock();
@@ -13,12 +19,28 @@ function createFeedCache({ ttlMs = 10 * 60 * 1000, maxEntries = 100, clock = () 
       return { ...cached.result, cached: true };
     }
 
+    const recentFailure = failures.get(key);
+    if (recentFailure && recentFailure.retryAt > now) {
+      // Avoid repeatedly hitting an unhealthy upstream while still serving
+      // the last successful response, when one exists.
+      return cached
+        ? {
+            ...recentFailure.result,
+            items: cached.result.items,
+            stale: true,
+            cached: true
+          }
+        : { ...recentFailure.result, cached: false };
+    }
+
+    if (recentFailure) failures.delete(key);
     if (inFlight.has(key)) return inFlight.get(key);
 
     const request = Promise.resolve()
       .then(fetcher)
       .then((result) => {
         if (!result.error) {
+          failures.delete(key);
           const entry = {
             result,
             expiresAt: clock() + ttlMs
@@ -27,17 +49,25 @@ function createFeedCache({ ttlMs = 10 * 60 * 1000, maxEntries = 100, clock = () 
           entries.set(key, entry);
 
           while (entries.size > maxEntries) {
-            entries.delete(entries.keys().next().value);
+            const oldestKey = entries.keys().next().value;
+            entries.delete(oldestKey);
+            failures.delete(oldestKey);
           }
           return { ...result, cached: false };
         }
+
+        failures.set(key, {
+          retryAt: clock() + retryAfterMs,
+          result
+        });
 
         // If a refresh fails, keep previously successful data visible.
         if (cached) {
           return {
             ...result,
             items: cached.result.items,
-            stale: true
+            stale: true,
+            cached: true
           };
         }
         return { ...result, cached: false };
@@ -55,6 +85,7 @@ function createFeedCache({ ttlMs = 10 * 60 * 1000, maxEntries = 100, clock = () 
     clear() {
       entries.clear();
       inFlight.clear();
+      failures.clear();
     },
     size() {
       return entries.size;
