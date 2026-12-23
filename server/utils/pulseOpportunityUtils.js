@@ -39,13 +39,14 @@ function getOpportunityTitleFingerprint(item = {}) {
   const title = String(item.title || "")
     .split(/\s+[-|–—]\s+/)[0]
     .toLowerCase()
+    .replace(/(\d),(?=\d{3}\b)/g, "$1")
     .replace(/[^a-z0-9]+/g, " ");
   const tokens = title.split(/\s+/)
     .filter((token) => token.length > 1 && !DUPLICATE_TITLE_STOP_WORDS.has(token))
     .map((token) => token.length > 4 && token.endsWith("s") ? token.slice(0, -1) : token);
   return {
     tokens: new Set(tokens),
-    numbers: new Set(tokens.filter((token) => /^\d+$/.test(token) && Number(token) < 1900))
+    numbers: new Set(tokens.filter((token) => /^\d+$/.test(token) && Number(token) >= 40 && Number(token) < 1900))
   };
 }
 
@@ -74,7 +75,7 @@ function dedupeSimilarOpportunities(items = []) {
       }
 
       const smallerSize = Math.min(candidate.tokens.size, existing.tokens.size);
-      return smallerSize >= 4 && shared >= 4 && shared / smallerSize >= 0.7;
+      return smallerSize >= 4 && shared >= 4 && shared / smallerSize >= 0.6;
     });
 
     if (!isDuplicate) {
