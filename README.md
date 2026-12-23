@@ -118,8 +118,8 @@ npm run lint
 npm run build
 ```
 
-The test suite covers Pulse RSS/Atom parsing, opportunity classification, cache behaviour, and authenticated HTTP route behaviour with controlled test doubles. To verify the real local MongoDB-backed API using your own signed-in browser session, follow [the local Pulse verification checklist](docs/pulse-local-verification.md).
+The test suite covers Pulse RSS/Atom parsing, opportunity classification, cache behaviour, and authenticated HTTP route behaviour with controlled test doubles. GitHub Actions also runs a separate authenticated Pulse integration test against a real MongoDB service container; only the external Google News response is stubbed in that test. To verify the real local MongoDB-backed API using your own signed-in browser session, follow [the local Pulse verification checklist](docs/pulse-local-verification.md).
 
 ## Current verification boundaries
 
-Automated tests and a live Google News RSS smoke test run through GitHub Actions. The authenticated Pulse route tests use mocked database lookups; they do not replace a check against the actual MongoDB database configured on your machine. Production API, CORS, and deployment behaviour remain unverified until the backend is deployed and tested with production configuration.
+GitHub Actions runs backend unit tests, a MongoDB-backed authenticated Pulse integration test, frontend lint/build checks, and a live Google News RSS smoke test. The local checklist verifies the MongoDB instance and browser session configured on your machine. Production API, CORS, and deployment behaviour remain unverified until the backend is deployed and tested with production configuration.
