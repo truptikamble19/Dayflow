@@ -27,7 +27,7 @@ test("parses Atom entries and chooses alternate link after self link", () => {
     <entry>
       <title>Research fellowship</title>
       <link rel="self" href="https://example.org/api/entry/1"/>
-      <link rel="alternate" type="text/html" href="https://example.org/fellowship?a=1&amp;amp;b=2"/>
+      <link rel="alternate" type="text/html" href="https://example.org/fellowship?a=1&amp;b=2"/>
       <summary>Applications are open for researchers.</summary>
       <updated>2026-12-22T10:00:00Z</updated>
       <author><name>Research Council</name></author>
