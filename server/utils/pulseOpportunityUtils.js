@@ -56,7 +56,7 @@ function parseDateCandidate(candidate) {
 }
 
 function extractApplicationDeadline(text = "") {
-  const marker = /\b(?:apply by|application deadline|applications? close on|applications? closing date|last date to apply|closing date|deadline)\b\s*[:：-]?\s*/i;
+  const marker = /\b(?:apply by|application deadline|applications? close on|applications? closing date|last date to apply|closing date|deadline)\b\s*(?:(?:is)\s+|[:：-]?\s*)/i;
   const match = marker.exec(text);
   if (!match) return null;
 
