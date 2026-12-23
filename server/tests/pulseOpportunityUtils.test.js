@@ -372,3 +372,31 @@ test("filters retrospective announcements naming selected interns", () => {
   assert.equal(result.isOpportunity, false);
   assert.equal(result.applicationStatus, null);
 });
+
+test("keeps general university admissions out of student opportunity leads", () => {
+  const result = getOpportunityMetadata(
+    {
+      title: "UWA Chennai campus announces 7 UG/PG programmes, applications open for 2027 intake",
+      description: "Admissions are open for undergraduate and postgraduate programmes."
+    },
+    "Undergraduate",
+    new Date("2026-12-23T00:00:00Z")
+  );
+
+  assert.equal(result.isOpportunity, false);
+  assert.equal(result.applicationStatus, null);
+});
+
+test("keeps explicit internship application openings as opportunities", () => {
+  const result = getOpportunityMetadata(
+    {
+      title: "Applications are now open for summer engineering internships",
+      description: "Undergraduate students may apply."
+    },
+    "Undergraduate",
+    new Date("2026-12-23T00:00:00Z")
+  );
+
+  assert.equal(result.isOpportunity, true);
+  assert.equal(result.applicationStatus, "Open");
+});
