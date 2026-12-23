@@ -3,10 +3,6 @@ const { parseRSS } = require("../utils/pulseRSSParser");
 const queries = [
   {
     label: "production-shaped student opportunity query",
-    query: "(internship OR scholarship OR fellowship OR hackathon) (engineering OR technology OR software OR computer science) India when:3m"
-  },
-  {
-    label: "same production-shaped query without time restriction",
     query: "(internship OR scholarship OR fellowship OR hackathon) (engineering OR technology OR software OR computer science) India"
   },
   {
