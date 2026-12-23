@@ -2,7 +2,7 @@ const OPPORTUNITY_KEYWORDS =
   /\binternships?\b|\bscholarships?\b|\bfellowships?\b|\bgrants?\b|\bcompetitions?\b|\bhackathons?\b|\btraineeships?\b|\bapprenticeships?\b|\bcall for applications\b|\bapplications? open\b/i;
 
 const CLOSED_SIGNALS =
-  /\b(?:applications? (?:are )?closed|no longer accepting applications|application period (?:has )?ended|registration (?:is )?closed|closed for applications|position (?:has been )?filled)\b/i;
+  /\b(?:applications? (?:are )?closed|no longer accepting applications|application period (?:has )?ended|registration (?:is )?closed|closed for applications|position (?:has been )?filled|(?:application|registration|opportunity|deadline) (?:has )?expired|expired (?:application|registration|opportunity|deadline))\b/i;
 
 const OPEN_SIGNALS =
   /\b(?:apply now|applications? (?:are )?open|now accepting applications|register now|registration (?:is )?open)\b/i;
