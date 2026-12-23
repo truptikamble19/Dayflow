@@ -24,14 +24,14 @@ async function fetchAndParse(query) {
   });
 
   if (!response.ok) {
-    throw new Error(\`Google News RSS returned HTTP \${response.status} for query: \${query}\`);
+    throw new Error("Google News RSS returned HTTP " + response.status + " for query: " + query);
   }
 
   const xml = await response.text();
   if (!/<(?:rss|feed)\b/i.test(xml)) {
     const contentType = response.headers.get("content-type") || "unknown content type";
     const preview = xml.slice(0, 600).replace(/\s+/g, " ").trim();
-    throw new Error(\`Google News returned HTTP \${response.status} with \${contentType}, not RSS/Atom. Response preview: \${preview}\`);
+    throw new Error("Google News returned HTTP " + response.status + " with " + contentType + ", not RSS/Atom. Response preview: " + preview);
   }
 
   return parseRSS(xml, "Student Opportunities");
@@ -43,7 +43,7 @@ async function main() {
   for (const candidate of queries) {
     const items = await fetchAndParse(candidate.query);
     results.push({ ...candidate, items });
-    console.log(\`\${candidate.label}: \${items.length} parsed articles.\`);
+    console.log(candidate.label + ": " + items.length + " parsed articles.");
   }
 
   const control = results.find((result) => result.label === "broad live-feed control query");
@@ -59,7 +59,7 @@ async function main() {
   console.log("Live Google News RSS and Dayflow parser smoke test passed.");
   console.log("Sample articles from the broad control query:");
   for (const item of control.items.slice(0, 5)) {
-    console.log(\`- \${item.title}\`);
+    console.log("- " + item.title);
   }
 }
 
