@@ -90,6 +90,16 @@ test("keeps an announcement mentioning both a previous and current year", () => 
   );
 });
 
+test("keeps future-year applications even when the article also mentions an older programme year", () => {
+  assert.equal(
+    isCurrentOpportunity({
+      title: "2025 programme report: 2027 applications are now open",
+      description: "Apply for the 2027 intake."
+    }, 2026),
+    true
+  );
+});
+
 test("does not label a deadline-only announcement as open", () => {
   const result = getOpportunityMetadata(
     { title: "Scholarship deadline: 31 January 2027", description: "Last date to apply." },
