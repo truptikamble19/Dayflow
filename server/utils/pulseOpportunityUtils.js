@@ -5,7 +5,7 @@ const CLOSED_SIGNALS =
   /\b(?:applications? (?:are )?closed|no longer accepting applications|application period (?:has )?ended|registration (?:is )?closed|closed for applications|position (?:has been )?filled)\b/i;
 
 const OPEN_SIGNALS =
-  /\b(?:apply now|applications? (?:are )?open|now accepting applications|register now|apply by|last date to apply|deadline (?:is|:)?)\b/i;
+  /\b(?:apply now|applications? (?:are )?open|now accepting applications|register now|registration (?:is )?open)\b/i;
 
 const MONTHS = {
   jan: 0, january: 0, feb: 1, february: 1, mar: 2, march: 2,
