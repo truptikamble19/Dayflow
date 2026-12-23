@@ -36,7 +36,7 @@ function getOpportunityTitleFingerprint(item = {}) {
   );
   return {
     tokens: new Set(tokens),
-    numbers: new Set(tokens.filter((token) => /^\d+$/.test(token)))
+    numbers: new Set(tokens.filter((token) => /^\d+$/.test(token) && Number(token) < 1900))
   };
 }
 
