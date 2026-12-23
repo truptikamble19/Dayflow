@@ -596,3 +596,44 @@
   color: #ffffff;
   border-color: #315b46;
 }
+
+
+/* Opportunity verification metadata */
+.pulse-opportunity-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+  margin: 0 0 13px;
+}
+
+.pulse-status-chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 23px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  font-size: 10px;
+  font-weight: 650;
+}
+
+.pulse-status-chip.is-open {
+  color: #245b38;
+  background: #eaf5ec;
+}
+
+.pulse-status-chip.is-closed {
+  color: #8d3e36;
+  background: #fbeeed;
+}
+
+.pulse-status-chip.needs-check {
+  color: #795d28;
+  background: #f8f2e5;
+}
+
+.pulse-deadline {
+  color: #59675d;
+  font-size: 10px;
+  font-weight: 650;
+}

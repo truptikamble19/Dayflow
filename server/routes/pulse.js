@@ -5,6 +5,10 @@ const protect = require("../middleware/authMiddleware");
 
 const router = express.Router();
 
+const { createFeedCache } = require("../utils/pulseFeedCache");
+const { parseRSS } = require("../utils/pulseRSSParser");
+const categoryFeedCache = createFeedCache({ ttlMs: 10 * 60 * 1000, maxEntries: 100 });
+
 // Search topics based on the student's interests.
 const CATEGORY_TOPICS = {
   "Industry News":
@@ -35,118 +39,62 @@ const STREAM_TOPICS = {
   "Other": "student opportunities"
 };
 
-// Decode basic XML entities.
-function decodeXML(value = "") {
-  return value
-    .replace(/<!\[CDATA\[(.*?)\]\]>/gs, "$1")
-    .replace(/&amp;/g, "&")
-    .replace(/&quot;/g, '"')
-    .replace(/&apos;/g, "'")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&#39;/g, "'");
-}
-
-// Read RSS items.
-function parseRSS(xml, category) {
-  const items = xml.match(/<item[\s\S]*?<\/item>/g) || [];
-
-  return items.map((item) => {
-    const getValue = (tag) => {
-      const match = item.match(
-        new RegExp(`<${tag}[^>]*>([\\s\\S]*?)<\\/${tag}>`)
-      );
-
-      return match ? decodeXML(match[1].trim()) : "";
-    };
-
-    const title = getValue("title");
-    const link = getValue("link");
-    const description = getValue("description");
-    const pubDate = getValue("pubDate");
-    const source = getValue("source");
-
-    if (!title || !link) return null;
-
-    return {
-      title,
-      link,
-      description: description.replace(/<[^>]*>/g, "").slice(0, 300),
-      publishedAt: pubDate || null,
-      source: source || "Google News",
-      category
-    };
-  }).filter(Boolean);
-}
-
-// Retrieve news for one category.
+// Retrieve one category with bounded retries for temporary RSS throttling/outages.
 async function fetchCategoryNews(category, profile) {
   const categoryTopic = CATEGORY_TOPICS[category];
+  if (!categoryTopic) return { items: [], error: null };
 
-  if (!categoryTopic) return [];
-
-  const streamTopic =
-    STREAM_TOPICS[profile.stream] || "student opportunities";
-
+  const streamTopic = STREAM_TOPICS[profile.stream] || "student opportunities";
   const specialization = profile.specialization || "";
-
   const region = profile.preferredRegion || "India";
-
-  const query = [
-  categoryTopic,
-  streamTopic,
-  specialization,
-  region,
-  "when:3m"
-]
-  .filter(Boolean)
-  .join(" ");
-
+  const query = [categoryTopic, streamTopic, specialization, region, "when:3m"]
+    .filter(Boolean)
+    .join(" ");
   const rssURL =
     "https://news.google.com/rss/search?q=" +
     encodeURIComponent(query) +
     "&hl=en-IN&gl=IN&ceid=IN:en";
 
-  try {
-    const response = await fetch(rssURL, {
-      signal: AbortSignal.timeout(10000),
-      headers: {
-        "User-Agent": "Dayflow/1.0"
-      }
-    });
+  let lastError = null;
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    try {
+      const response = await fetch(rssURL, {
+        signal: AbortSignal.timeout(10000),
+        headers: { "User-Agent": "Dayflow/1.0" }
+      });
 
-    if (!response.ok) {
-      throw new Error(`RSS request failed: ${response.status}`);
+      if (!response.ok) {
+        const error = new Error(`RSS request failed with status ${response.status}`);
+        error.status = response.status;
+        if (response.status !== 429 && response.status < 500) throw error;
+        lastError = error;
+      } else {
+        const xml = await response.text();
+        const items = parseRSS(xml, category);
+        if (items.length === 0) {
+          console.warn(`[PULSE] ${category}: feed returned no parseable articles.`);
+        }
+        return { items, error: null };
+      }
+    } catch (error) {
+      lastError = error;
+      if (error.status && error.status !== 429 && error.status < 500) break;
     }
 
-    const xml = await response.text();
-    console.log(`[PULSE DEBUG] ${category} response:`, {
-  status: response.status,
-  contentType: response.headers.get("content-type"),
-  responsePreview: xml.slice(0, 1000)
-});
-
-const parsedItems = parseRSS(xml, category);
-
-console.log(
-  `[PULSE DEBUG] ${category}:`,
-  {
-    rssLength: xml.length,
-    parsedCount: parsedItems.length,
-    sampleDates: parsedItems.slice(0, 5).map(
-      item => ({
-        title: item.title,
-        publishedAt: item.publishedAt
-      })
-    )
+    if (attempt < 2) {
+      await new Promise((resolve) => setTimeout(resolve, 500 * (attempt + 1)));
+    }
   }
-);
 
-return parsedItems;
-  } catch (error) {
-    console.error(`Pulse feed error (${category}):`, error.message);
-    return [];
-  }
+  console.error(`[PULSE] Unable to load ${category} after retries:`, lastError?.message);
+  return {
+    items: [],
+    error: {
+      category,
+      status: lastError?.status || null,
+      message: lastError?.message || "Feed request failed"
+    }
+  };
 }
 
 // Get personalized opportunities and updates.
@@ -169,18 +117,32 @@ router.get("/opportunities", protect, async (req, res) => {
       ? profile.preferredCategories
       : ["Student Opportunities"];
 
-    const results = await Promise.all(
-      categories.map((category) =>
-        fetchCategoryNews(category, profile)
-      )
-    );
+    const feedResults = await Promise.all(
+      categories.map((category) => {
+        const cacheKey = [
+          category,
+          profile.stream || "Other",
+          profile.specialization || "",
+          profile.preferredRegion || "India"
+        ].join("|");
 
-    const opportunities = results
-      .flat()
+        return categoryFeedCache.get(
+          cacheKey,
+          () => fetchCategoryNews(category, profile)
+        );
+      })
+    );
+    const failedCategories = feedResults
+      .filter((result) => result.error)
+      .map((result) => result.error);
+    const staleCategories = feedResults
+      .filter((result) => result.stale)
+      .map((result) => result.error?.category)
+      .filter(Boolean);
+    const opportunities = feedResults
+      .flatMap((result) => result.items)
       .filter((item, index, array) =>
-        index === array.findIndex(
-          (other) => other.link === item.link
-        )
+        index === array.findIndex((other) => other.link === item.link)
       )
       .sort((a, b) => {
         const dateA = new Date(a.publishedAt || 0).getTime();
@@ -190,51 +152,24 @@ router.get("/opportunities", protect, async (req, res) => {
       });
 
       
-// Separate potential opportunity announcements from general news.
-const opportunityKeywords =
-  /\binternship(s)?\b|\bscholarship(s)?\b|\bfellowship(s)?\b|\bgrant(s)?\b|\bcompetition(s)?\b|\bhackathon(s)?\b|\bapply now\b|\bapplications? open\b|\bcall for applications\b|\btraineeship(s)?\b|\bapprenticeship(s)?\b|\bresearch programme(s)?\b/i;
+// Classify opportunity leads without claiming that every announcement is open.
+const {
+  getOpportunityMetadata,
+  isCurrentOpportunity
+} = require("../utils/pulseOpportunityUtils");
 
 const now = new Date();
 const currentYear = now.getFullYear();
-
-const cutoffDate = new Date(
-  now.getTime() - 90 * 24 * 60 * 60 * 1000
-);
+const cutoffDate = new Date(now.getTime() - 90 * 24 * 60 * 60 * 1000);
 
 // Shared freshness check for both feeds.
-
 function isRecentArticle(item, maxAgeDays = 90) {
   const publishedDate = new Date(item.publishedAt);
+  if (Number.isNaN(publishedDate.getTime())) return false;
 
-  if (Number.isNaN(publishedDate.getTime())) {
-    return false;
-  }
-
-  const cutoff = new Date(
-    now.getTime() - maxAgeDays * 24 * 60 * 60 * 1000
-  );
-
-  if (
-    publishedDate < cutoff ||
-    publishedDate > new Date(now.getTime() + 24 * 60 * 60 * 1000)
-  ) {
-    return false;
-  }
-
-  return true;
-}
-
-
-// Reject announcements explicitly referring only to previous years.
-function isCurrentOpportunity(item) {
-  const text = `${item.title} ${item.description}`;
-  const years = text.match(/\b20\d{2}\b/g) || [];
-
-  const hasOldYearWithoutCurrentYear = years.some(
-    (year) => Number(year) < currentYear
-  ) && !years.includes(String(currentYear));
-
-  return !hasOldYearWithoutCurrentYear;
+  const cutoff = new Date(now.getTime() - maxAgeDays * 24 * 60 * 60 * 1000);
+  return publishedDate >= cutoff &&
+    publishedDate <= new Date(now.getTime() + 24 * 60 * 60 * 1000);
 }
 
 console.log("[PULSE DEBUG] Before freshness filter:", {
@@ -243,36 +178,36 @@ console.log("[PULSE DEBUG] Before freshness filter:", {
   currentDate: now.toISOString()
 });
 
-// Genuine potential opportunity leads.
-const opportunityItems = opportunities
-  .filter((item) => {
-    const text = `${item.title} ${item.description}`;
+const classifiedItems = opportunities.map((item) => ({
+  ...item,
+  opportunityMeta: getOpportunityMetadata(item, profile.educationLevel, now)
+}));
 
-    return (
-      opportunityKeywords.test(text) &&
-      isRecentArticle(item) &&
-      isCurrentOpportunity(item)
-    );
-  })
+const opportunityItems = classifiedItems
+  .filter((item) =>
+    item.opportunityMeta.isOpportunity &&
+    isRecentArticle(item) &&
+    isCurrentOpportunity(item, currentYear)
+  )
   .map((item) => ({
     ...item,
     type: "opportunity-lead",
-    freshness: "Recently published"
+    applicationStatus: item.opportunityMeta.applicationStatus,
+    deadline: item.opportunityMeta.deadline,
+    eligibilityStatus: item.opportunityMeta.eligibilityStatus,
+    freshness: "Recently published",
+    opportunityMeta: undefined
   }));
 
-// General news: exclude opportunity announcements and outdated articles.
-const newsItems = opportunities
-  .filter((item) => {
-    const text = `${item.title} ${item.description}`;
-
-    return (
-      !opportunityKeywords.test(text) &&
-isRecentArticle(item, 180)
-    );
-  })
+const newsItems = classifiedItems
+  .filter((item) =>
+    !item.opportunityMeta.isOpportunity &&
+    isRecentArticle(item, 180)
+  )
   .map((item) => ({
     ...item,
-    type: "news"
+    type: "news",
+    opportunityMeta: undefined
   }));
 
 console.log("[PULSE DEBUG] After classification:", {
@@ -281,7 +216,6 @@ console.log("[PULSE DEBUG] After classification:", {
   newsCount: newsItems.length
 });
 
-    
 // Official opportunity portals.
 const officialSources = [];
 
@@ -387,6 +321,13 @@ if (isGlobal && wantsOpportunities) {
   news: newsItems,
 
   officialSources,
+
+  feedStatus: {
+    requestedCategories: categories.length,
+    successfulCategories: categories.length - failedCategories.length,
+    failedCategories,
+    staleCategories
+  },
 
   total: {
     opportunities: opportunityItems.length,

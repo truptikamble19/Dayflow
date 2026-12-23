@@ -18,19 +18,52 @@ const app = express();
 // Middleware
 app.use(express.json());
 
+const configuredClientOrigins = (process.env.CLIENT_ORIGIN || "")
+  .split(",")
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+
+const allowedOrigins = new Set([
+  "http://localhost:5173",
+  "http://localhost:5174",
+  ...configuredClientOrigins,
+]);
+
 app.use(cors({
-  origin: [
-    "http://localhost:5173",
-    "http://localhost:5174"
-  ]
+  origin: (origin, callback) => {
+    // Allow tools and same-origin requests that do not send an Origin header.
+    if (!origin || allowedOrigins.has(origin)) {
+      return callback(null, true);
+    }
+
+    return callback(new Error(`Origin ${origin} is not allowed by CORS.`));
+  },
 }));
 
-// Web Push Configuration
-webpush.setVapidDetails(
-  process.env.VAPID_SUBJECT,
-  process.env.VAPID_PUBLIC_KEY,
+// Web Push is optional for local development and deployments that have not
+// configured VAPID keys yet. The rest of the API can still start without it.
+let vapidConfigured = Boolean(
+  process.env.VAPID_SUBJECT &&
+  process.env.VAPID_PUBLIC_KEY &&
   process.env.VAPID_PRIVATE_KEY
 );
+
+if (vapidConfigured) {
+  try {
+    webpush.setVapidDetails(
+      process.env.VAPID_SUBJECT,
+      process.env.VAPID_PUBLIC_KEY,
+      process.env.VAPID_PRIVATE_KEY
+    );
+  } catch (error) {
+    vapidConfigured = false;
+    console.error("Web Push is disabled because the VAPID configuration is invalid:", error.message);
+  }
+} else {
+  console.warn(
+    "Web Push is disabled: configure VAPID_SUBJECT, VAPID_PUBLIC_KEY, and VAPID_PRIVATE_KEY."
+  );
+}
 
 // Health Check
 app.get("/api/health", (req, res) => {
@@ -53,8 +86,12 @@ const startServer = async () => {
   try {
     await connectDB();
 
-// Start automatic background reminders
-startReminderScheduler();
+// Run background reminders only when server-side Web Push is configured.
+if (vapidConfigured) {
+  startReminderScheduler();
+} else {
+  console.warn("Reminder scheduler was not started because Web Push is disabled.");
+}
 
 const PORT = process.env.PORT || 5000;
 

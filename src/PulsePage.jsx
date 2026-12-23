@@ -65,6 +65,7 @@ export default function PulsePage({ API }) {
 const [officialSources, setOfficialSources] = useState([]);
 const [feedLoading, setFeedLoading] = useState(false);
 const [feedError, setFeedError] = useState("");
+const [feedWarning, setFeedWarning] = useState("");
 const [activeCategory, setActiveCategory] = useState("All");
 const [activeFeed, setActiveFeed] = useState("opportunities");
 const [lastUpdated, setLastUpdated] = useState(null);
@@ -110,8 +111,34 @@ const loadOpportunities = async () => {
         : []
     );
 
+    const failedCategories = data.feedStatus?.failedCategories || [];
+    const staleCategories = data.feedStatus?.staleCategories || [];
+    const warningParts = [];
+
+    if (staleCategories.length) {
+      warningParts.push(
+        "Showing previously saved results because these feeds could not be refreshed: " +
+          staleCategories.join(", ") + "."
+      );
+    }
+
+    const staleSet = new Set(staleCategories);
+    const unavailableCategories = failedCategories
+      .map((item) => item.category)
+      .filter((category) => category && !staleSet.has(category));
+
+    if (unavailableCategories.length) {
+      warningParts.push(
+        "No fresh or saved results are available for: " +
+          unavailableCategories.join(", ") + "."
+      );
+    }
+
+    setFeedWarning(warningParts.join(" "));
+
     setLastUpdated(new Date());
   } catch (err) {
+    setFeedWarning("");
     setFeedError(err.message);
   } finally {
     setFeedLoading(false);
@@ -470,7 +497,10 @@ setActiveCategory("All");
         ? "pulse-feed-tab active"
         : "pulse-feed-tab"
     }
-    onClick={() => setActiveFeed("opportunities")}
+    onClick={() => {
+      setActiveFeed("opportunities");
+      setActiveCategory("All");
+    }}
   >
     <BriefcaseBusiness size={16} />
     Opportunities ({opportunities.length})
@@ -483,7 +513,10 @@ setActiveCategory("All");
         ? "pulse-feed-tab active"
         : "pulse-feed-tab"
     }
-    onClick={() => setActiveFeed("news")}
+    onClick={() => {
+      setActiveFeed("news");
+      setActiveCategory("All");
+    }}
   >
     <Newspaper size={16} />
     General News ({news.length})
@@ -536,7 +569,13 @@ setActiveCategory("All");
   )}
 
   
-{/* FEED CARDS */}
+{feedWarning && !feedLoading && (
+    <div className="pulse-message pulse-error" role="status">
+      {feedWarning}
+    </div>
+  )}
+
+  {/* FEED CARDS */}
 {!feedLoading && !feedError && (
   <>
     {(() => {
@@ -599,6 +638,26 @@ const filtered = currentItems
                 {item.description ||
                   "Open the original article to explore this update."}
               </p>
+
+              {activeFeed === "opportunities" && (
+                <div className="pulse-opportunity-status" aria-label="Opportunity details">
+                  <span className={`pulse-status-chip ${item.applicationStatus === "Open" ? "is-open" : item.applicationStatus === "Closed" ? "is-closed" : "needs-check"}`}>
+                    {item.applicationStatus || "Check source"}
+                  </span>
+                  <span className="pulse-status-chip needs-check">
+                    {item.eligibilityStatus === "Potential match"
+                      ? "Potential level match"
+                      : item.eligibilityStatus === "May not match"
+                        ? "Check level eligibility"
+                        : "Eligibility not specified"}
+                  </span>
+                  {item.deadline && (
+                    <span className="pulse-deadline">
+                      Apply by {new Date(`${item.deadline}T00:00:00`).toLocaleDateString()}
+                    </span>
+                  )}
+                </div>
+              )}
 
               <div className="pulse-opportunity-meta">
                 <span>{item.source || "News source"}</span>

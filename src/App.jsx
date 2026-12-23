@@ -41,7 +41,7 @@
   import "./App.css";
   import Auth from "./Auth";
 
-  const API = "http://localhost:5000/api";
+  const API = (import.meta.env.VITE_API_BASE_URL || "http://localhost:5000/api").replace(/\/+$/, "");
 
   const navigation = [
   { label: "Overview", icon: LayoutDashboard },
@@ -707,7 +707,7 @@ async function enablePushNotifications() {
       });
     }
 
-    const response = await fetch("http://localhost:5000/api/push/subscribe", {
+    const response = await fetch(`${API}/push/subscribe`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
