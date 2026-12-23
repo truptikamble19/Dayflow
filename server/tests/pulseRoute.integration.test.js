@@ -157,7 +157,6 @@ test("Pulse opportunities reports exhausted upstream retries without calling the
   };
   const restoreUserLookup = mockUserLookup({ educationProfile: profile });
   const originalFetch = global.fetch;
-  const originalHttpFetch = global.fetch;
   let upstreamCalls = 0;
 
   global.fetch = async () => {
@@ -167,7 +166,7 @@ test("Pulse opportunities reports exhausted upstream retries without calling the
 
   try {
     await withPulseServer(async (url) => {
-      const response = await originalHttpFetch(url, {
+      const response = await originalFetch(url, {
         headers: { Authorization: `Bearer ${tokenFor()}` }
       });
       const body = await response.json();
