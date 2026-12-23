@@ -5,10 +5,10 @@ const CLOSED_SIGNALS =
   /\b(?:applications? (?:are )?closed|no longer accepting applications|application period (?:has )?ended|registration (?:is )?closed|closed for applications|position (?:has been )?filled|(?:application|registration|opportunity|deadline) (?:has )?expired|expired (?:application|registration|opportunity|deadline))\b/i;
 
 const OPEN_SIGNALS =
-  /\b(?:apply now|applications? (?:are )?open|now accepting applications|register now|registration (?:is )?open)\b/i;
+  /\b(?:apply now|applications? (?:are )?(?:now )?open|now accepting applications|register now|registration (?:is )?(?:now )?open)\b/i;
 
 const ACTIONABLE_OPPORTUNITY_SIGNALS =
-  /\b(?:apply now|applications? (?:are )?open|now accepting applications|register now|registration (?:is )?open|apply by|application deadline|last date to apply|invites? applications?|applications? invited|call for applications)\b/i;
+  /\b(?:apply now|applications? (?:are )?(?:now )?open|now accepting applications|register now|registration (?:is )?(?:now )?open|apply by|application deadline|last date to apply|invites? applications?|applications? invited|call for applications)\b/i;
 
 const NON_OPPORTUNITY_NEWS_CONTEXT =
   /\b(?:report|study|survey|analysis|trends?|statistics|fraud|scam|budget|spending|policy|market|history|research finds)\b/i;
