@@ -3,7 +3,9 @@ name: Pulse live Google News RSS smoke test
 on:
   push:
     branches:
-      - "test/pulse-authenticated-route-integration"
+      - main
+  schedule:
+    - cron: "17 6 * * 1"
   workflow_dispatch:
 
 permissions:
