@@ -65,6 +65,7 @@ export default function PulsePage({ API }) {
 const [officialSources, setOfficialSources] = useState([]);
 const [feedLoading, setFeedLoading] = useState(false);
 const [feedError, setFeedError] = useState("");
+const [feedWarning, setFeedWarning] = useState("");
 const [activeCategory, setActiveCategory] = useState("All");
 const [activeFeed, setActiveFeed] = useState("opportunities");
 const [lastUpdated, setLastUpdated] = useState(null);
@@ -110,8 +111,18 @@ const loadOpportunities = async () => {
         : []
     );
 
+    const failedCategories = data.feedStatus?.failedCategories || [];
+    setFeedWarning(
+      failedCategories.length
+        ? "Some feeds could not be refreshed: " +
+            failedCategories.map((item) => item.category).join(", ") +
+            ". Showing the results that were available."
+        : ""
+    );
+
     setLastUpdated(new Date());
   } catch (err) {
+    setFeedWarning("");
     setFeedError(err.message);
   } finally {
     setFeedLoading(false);
@@ -542,7 +553,13 @@ setActiveCategory("All");
   )}
 
   
-{/* FEED CARDS */}
+{feedWarning && !feedLoading && (
+    <div className="pulse-message pulse-error" role="status">
+      {feedWarning}
+    </div>
+  )}
+
+  {/* FEED CARDS */}
 {!feedLoading && !feedError && (
   <>
     {(() => {
