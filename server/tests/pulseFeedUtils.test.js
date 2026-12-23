@@ -72,9 +72,9 @@ test("reports an empty successful category separately from a failed request", ()
     { items: [{ title: "One result" }], error: null }
   ];
   const categories = ["Student Opportunities", "Research & Innovation", "Industry News"];
-  const emptyCategories = feedResults
-    .filter((result) => !result.error && result.items.length === 0)
-    .map((result, index) => categories[index]);
+  const emptyCategories = feedResults.flatMap((result, index) =>
+    !result.error && result.items.length === 0 ? [categories[index]] : []
+  );
 
   assert.deepEqual(emptyCategories, ["Student Opportunities"]);
 });
