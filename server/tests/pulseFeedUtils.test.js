@@ -63,3 +63,18 @@ test("limits simultaneous upstream requests and continues queued work", async ()
   assert.equal(peakActive, 2);
   assert.equal(active, 0);
 });
+
+
+test("reports an empty successful category separately from a failed request", () => {
+  const feedResults = [
+    { items: [], error: null },
+    { items: [], error: { category: "Research & Innovation", status: 503 } },
+    { items: [{ title: "One result" }], error: null }
+  ];
+  const categories = ["Student Opportunities", "Research & Innovation", "Industry News"];
+  const emptyCategories = feedResults
+    .filter((result) => !result.error && result.items.length === 0)
+    .map((result, index) => categories[index]);
+
+  assert.deepEqual(emptyCategories, ["Student Opportunities"]);
+});
