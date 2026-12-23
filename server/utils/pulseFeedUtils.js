@@ -30,4 +30,32 @@ function buildPulseSearchQuery({
   ].filter(Boolean).join(" ");
 }
 
-module.exports = { dedupeByLink, buildPulseSearchQuery };
+function createConcurrencyLimiter(limit = 2) {
+  const maxConcurrent = Math.max(1, Math.floor(Number(limit) || 1));
+  const queue = [];
+  let active = 0;
+
+  function startNext() {
+    if (active >= maxConcurrent || queue.length === 0) return;
+
+    const { task, resolve, reject } = queue.shift();
+    active += 1;
+
+    Promise.resolve()
+      .then(task)
+      .then(resolve, reject)
+      .finally(() => {
+        active -= 1;
+        startNext();
+      });
+  }
+
+  return function runWithLimit(task) {
+    return new Promise((resolve, reject) => {
+      queue.push({ task, resolve, reject });
+      startNext();
+    });
+  };
+}
+
+module.exports = { dedupeByLink, buildPulseSearchQuery, createConcurrencyLimiter };
