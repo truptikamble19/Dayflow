@@ -4,6 +4,7 @@ const {
   extractApplicationDeadline,
   getEducationLevelMatch,
   getOpportunityMetadata,
+  dedupeSimilarOpportunities,
   isCurrentOpportunity
 } = require("../utils/pulseOpportunityUtils");
 
@@ -196,4 +197,66 @@ test("explicit expiry overrides an otherwise open application signal", () => {
 
   assert.equal(result.isOpportunity, true);
   assert.equal(result.applicationStatus, "Closed");
+});
+
+
+test("filters event coverage about hackathon winners when no application action is present", () => {
+  const result = getOpportunityMetadata(
+    {
+      title: "IIT Bombay hackathon winners to visit Russia's top engineering centres",
+      description: "Winners will explore internships during the visit."
+    },
+    "Undergraduate"
+  );
+  assert.equal(result.isOpportunity, false);
+  assert.equal(result.applicationStatus, null);
+});
+
+test("filters completed competition coverage that reports entries rather than inviting them", () => {
+  const result = getOpportunityMetadata(
+    {
+      title: "IIT Indore hosts sustainability hackathon, receives over 350 entries",
+      description: "The event brought together student teams."
+    },
+    "Undergraduate"
+  );
+  assert.equal(result.isOpportunity, false);
+});
+
+test("keeps an event listing when it explicitly invites applications", () => {
+  const result = getOpportunityMetadata(
+    {
+      title: "National student hackathon invites applications",
+      description: "Register now before 31 January 2027."
+    },
+    "Undergraduate",
+    new Date("2026-12-23T00:00:00Z")
+  );
+  assert.equal(result.isOpportunity, true);
+  assert.equal(result.applicationStatus, "Open");
+});
+
+test("deduplicates near-identical DRDO recruitment headlines across publishers", () => {
+  const items = [
+    { title: "DRDO opens 144 paid internship, apprenticeship positions for engineering students" },
+    { title: "DRDO Recruitment 2027: 144 internship and apprenticeship positions, dates and application process" },
+    { title: "DRDO opens 144 paid internships for engineering and ITI students" }
+  ];
+  assert.deepEqual(dedupeSimilarOpportunities(items), [items[0]]);
+});
+
+test("does not merge distinct opportunities with different vacancy counts", () => {
+  const items = [
+    { title: "DRDO opens 144 paid internship and apprenticeship positions" },
+    { title: "DRDO opens 45 paid internship positions for engineering students" }
+  ];
+  assert.equal(dedupeSimilarOpportunities(items).length, 2);
+});
+
+test("does not merge different opportunities that merely share broad keywords", () => {
+  const items = [
+    { title: "Amazon software engineering internship for 2027 graduates" },
+    { title: "Army offers software developer internship with stipend" }
+  ];
+  assert.equal(dedupeSimilarOpportunities(items).length, 2);
 });
