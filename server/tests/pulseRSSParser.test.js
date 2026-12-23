@@ -1,4 +1,3 @@
-
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { decodeXML, parseRSS, stripMarkup } = require("../utils/pulseRSSParser");
@@ -14,7 +13,7 @@ test("parses RSS items, CDATA, HTML descriptions and source names", () => {
     </item></channel></rss>`;
 
   const [item] = parseRSS(xml, "Student Opportunities");
-  assert.equal(item.title, "AI & research internship");
+  assert.equal(item.title, "AI &amp; research internship");
   assert.equal(item.link, "https://example.org/internship");
   assert.equal(item.description, "Applications open now.");
   assert.equal(item.publishedAt, "Tue, 22 Dec 2026 10:00:00 GMT");
@@ -40,6 +39,11 @@ test("parses Atom entries and chooses alternate link after self link", () => {
   assert.equal(item.description, "Applications are open for researchers.");
   assert.equal(item.publishedAt, "2026-12-22T10:00:00Z");
   assert.equal(item.source, "Research Council");
+});
+
+test("decodes entities outside CDATA but preserves literal CDATA content", () => {
+  assert.equal(decodeXML("A &amp; <![CDATA[B &amp; C]]> &#169;"), "A & B &amp; C ©");
+  assert.equal(stripMarkup("<![CDATA[<p>R&D &amp; science</p>]]>"), "R&D &amp; science");
 });
 
 test("decodes named, decimal and hexadecimal XML entities", () => {

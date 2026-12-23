@@ -14,7 +14,7 @@ function decodeXML(value = "") {
 
     const decimal = entity.match(/^#(\d+)$/);
     const hexadecimal = entity.match(/^#x([\da-f]+)$/i);
-    if (!decimal && !hexadecimal) return `&${entity};`;
+    if (!decimal && !hexadecimal) return "&" + entity + ";";
 
     const codePoint = decimal
       ? Number(decimal[1])
@@ -30,9 +30,12 @@ function decodeXML(value = "") {
     return String.fromCodePoint(codePoint);
   };
 
-  return value
-    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
-    .replace(/&([^;\s]+);/g, (_, entity) => decodeEntity(entity));
+  // XML entities are not interpreted inside CDATA sections. Process both
+  // constructs in one pass so entity-like text in CDATA remains untouched.
+  return String(value).replace(
+    /<!\[CDATA\[([\s\S]*?)\]\]>|&([^;\s]+);/g,
+    (match, cdata, entity) => cdata !== undefined ? cdata : decodeEntity(entity)
+  );
 }
 
 function stripMarkup(value = "") {
