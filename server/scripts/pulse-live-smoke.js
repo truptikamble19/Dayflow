@@ -26,6 +26,9 @@ async function main() {
 
   const items = parseRSS(xml, "Student Opportunities");
   if (items.length === 0) {
+    const itemTags = [...xml.matchAll(/<item\b/gi)].length;
+    console.error(`Parser returned zero items; raw RSS item tags: ${itemTags}. Feed excerpt:`);
+    console.error(xml.slice(0, 5000));
     throw new Error("Google News returned a feed document, but Dayflow's parser found no usable linked articles.");
   }
 
