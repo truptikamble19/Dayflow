@@ -5,6 +5,9 @@ const protect = require("../middleware/authMiddleware");
 
 const router = express.Router();
 
+const { createFeedCache } = require("../utils/pulseFeedCache");
+const categoryFeedCache = createFeedCache({ ttlMs: 10 * 60 * 1000, maxEntries: 100 });
+
 // Search topics based on the student's interests.
 const CATEGORY_TOPICS = {
   "Industry News":
@@ -181,7 +184,19 @@ router.get("/opportunities", protect, async (req, res) => {
       : ["Student Opportunities"];
 
     const feedResults = await Promise.all(
-      categories.map((category) => fetchCategoryNews(category, profile))
+      categories.map((category) => {
+        const cacheKey = [
+          category,
+          profile.stream || "Other",
+          profile.specialization || "",
+          profile.preferredRegion || "India"
+        ].join("|");
+
+        return categoryFeedCache.get(
+          cacheKey,
+          () => fetchCategoryNews(category, profile)
+        );
+      })
     );
     const failedCategories = feedResults
       .filter((result) => result.error)
