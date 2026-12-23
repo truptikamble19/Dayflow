@@ -130,3 +130,14 @@ test("keeps actionable scholarship announcements despite news context words", ()
   assert.equal(result.isOpportunity, true);
   assert.equal(result.applicationStatus, "Open");
 });
+
+test("does not infer eligibility from a degree word in the headline alone", () => {
+  assert.equal(
+    getEducationLevelMatch("Undergraduate scholarship programme announced", "Undergraduate"),
+    "Not specified"
+  );
+  assert.equal(
+    getEducationLevelMatch("Open to undergraduate students", "Undergraduate"),
+    "Potential match"
+  );
+});
