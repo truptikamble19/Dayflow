@@ -129,8 +129,7 @@ module.exports = {
 function isCurrentOpportunity(item, currentYear = new Date().getFullYear()) {
   const text = `${item.title || ""} ${item.description || ""}`;
   const years = text.match(/\b20\d{2}\b/g) || [];
-  const hasOldYearWithoutCurrentYear = years.some(
-    (year) => Number(year) < currentYear
-  ) && !years.includes(String(currentYear));
-  return !hasOldYearWithoutCurrentYear;
+  const refersOnlyToPreviousYears =
+    years.length > 0 && years.every((year) => Number(year) < currentYear);
+  return !refersOnlyToPreviousYears;
 }
