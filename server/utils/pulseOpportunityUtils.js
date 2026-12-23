@@ -8,7 +8,7 @@ const OPEN_SIGNALS =
   /\b(?:apply now|applications? (?:are )?open|now accepting applications|register now|registration (?:is )?open)\b/i;
 
 const ACTIONABLE_OPPORTUNITY_SIGNALS =
-  /\b(?:apply now|applications? (?:are )?open|now accepting applications|register now|registration (?:is )?open|apply by|application deadline|last date to apply|invites? applications?|applications? invited|internship programme|scholarship programme|fellowship programme|internship opportunity|scholarship opportunity|fellowship opportunity|call for applications)\b/i;
+  /\b(?:apply now|applications? (?:are )?open|now accepting applications|register now|registration (?:is )?open|apply by|application deadline|last date to apply|invites? applications?|applications? invited|call for applications)\b/i;
 
 const NON_OPPORTUNITY_NEWS_CONTEXT =
   /\b(?:report|study|survey|analysis|trends?|statistics|fraud|scam|budget|spending|policy|market|history|research finds)\b/i;
