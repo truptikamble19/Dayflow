@@ -313,3 +313,40 @@ test("keeps explicitly open applications for a future intake year marked Open", 
   assert.equal(result.isOpportunity, true);
   assert.equal(result.applicationStatus, "Open");
 });
+
+test("filters retrospective coverage of completed student internships", () => {
+  const result = getOpportunityMetadata(
+    {
+      title: "Students complete summer internship programme at national laboratory",
+      description: "The programme concluded with a closing ceremony."
+    },
+    "Undergraduate"
+  );
+  assert.equal(result.isOpportunity, false);
+  assert.equal(result.applicationStatus, null);
+});
+
+test("filters announcements naming scholarship recipients instead of open applications", () => {
+  const result = getOpportunityMetadata(
+    {
+      title: "Scholarship recipients announced by the university",
+      description: "The selected awardees were recognised at a ceremony."
+    },
+    "Undergraduate"
+  );
+  assert.equal(result.isOpportunity, false);
+  assert.equal(result.applicationStatus, null);
+});
+
+test("keeps a new actionable opening when the article also mentions a completed programme", () => {
+  const result = getOpportunityMetadata(
+    {
+      title: "Students complete summer internship; applications are now open for 2027",
+      description: "Apply now for the next cohort."
+    },
+    "Undergraduate",
+    new Date("2026-12-23T00:00:00Z")
+  );
+  assert.equal(result.isOpportunity, true);
+  assert.equal(result.applicationStatus, "Open");
+});
