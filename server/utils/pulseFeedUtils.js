@@ -29,6 +29,31 @@ function buildPulseSearchQuery({
   ].filter(Boolean).join(" ");
 }
 
+function getPulseRetryAfterMs(retryAfter, now = Date.now()) {
+  const header = String(retryAfter || "").trim();
+  if (!header) return null;
+
+  const seconds = Number(header);
+  const retryAt = Date.parse(header);
+  const requestedDelay = Number.isFinite(seconds)
+    ? seconds * 1000
+    : Number.isFinite(retryAt)
+      ? Math.max(0, retryAt - now)
+      : null;
+
+  return requestedDelay === null ? null : Math.max(0, requestedDelay);
+}
+
+function getPulseRetryDelay(retryAfter, attempt = 0, now = Date.now()) {
+  const requestedDelay = getPulseRetryAfterMs(retryAfter, now);
+  if (requestedDelay !== null) {
+    // Do not retry before the upstream asks. Long waits are handled by cache cooldown.
+    return requestedDelay > 5000 ? null : requestedDelay;
+  }
+
+  return Math.min(5000, 500 * (Math.max(0, attempt) + 1));
+}
+
 function getEmptyFeedCategories(categories = [], feedResults = []) {
   return feedResults.flatMap((result, index) =>
     !result?.error && Array.isArray(result?.items) && result.items.length === 0
@@ -69,5 +94,7 @@ module.exports = {
   dedupeByLink,
   buildPulseSearchQuery,
   createConcurrencyLimiter,
+  getPulseRetryAfterMs,
+  getPulseRetryDelay,
   getEmptyFeedCategories
 };

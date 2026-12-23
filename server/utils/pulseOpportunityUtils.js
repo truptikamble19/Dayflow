@@ -7,6 +7,10 @@ const CLOSED_SIGNALS =
 const OPEN_SIGNALS =
   /\b(?:apply now|applications? (?:are )?(?:now )?open|now accepting applications|register now|registration (?:is )?(?:now )?open)\b/i;
 
+// A future scheduled opening is not evidence that applications are open today.
+const FUTURE_OPENING_SIGNALS =
+  /\b(?:applications?|registration)\s+(?:(?:are|will)\s+)?(?:now\s+)?open\s+(?:on|from|in|starting|beginning|soon|shortly|next)\b|\b(?:applications?|registration)\s+will\s+open\b/i;
+
 const ACTIONABLE_OPPORTUNITY_SIGNALS =
   /\b(?:apply now|applications? (?:are )?(?:now )?open|now accepting applications|register now|registration (?:is )?(?:now )?open|apply by|application deadline|last date to apply|invites? applications?|applications? invited|call for applications)\b/i;
 
@@ -17,6 +21,11 @@ const NON_OPPORTUNITY_NEWS_CONTEXT =
 // same item also contains an explicit application/registration action.
 const EVENT_COVERAGE_CONTEXT =
   /\b(?:hackathon|competition|contest)\b.{0,100}\b(?:winners? (?:to visit|will visit|announced|selected)|receives? over? \d+ entries|receives? \d+ entries|concludes?|concluded|wraps? up|wrapped up)\b|\b(?:winners? (?:to visit|will visit|announced|selected)|student wins?|wins? (?:an? )?(?:award|honou?r)|receives? (?:an? )?(?:award|honou?r))\b/i;
+
+// Retrospective coverage of completed programmes or announced recipients is
+// not an actionable opening unless the same item contains an application action.
+const COMPLETED_OPPORTUNITY_CONTEXT =
+  /\b(?:internship|apprenticeship|fellowship|scholarship|grant|hackathon|competition)\b.{0,100}\b(?:completed|concluded|wrapped up|came to an end|ended|graduated)\b|\b(?:students?|interns?)\b.{0,100}\b(?:complete|completed|conclude|concluded|graduate|graduated|selected|announced|named|awarded)\b.{0,80}\b(?:internship|fellowship|programme|program)\b|\b(?:scholarship )?(?:recipients|awardees)\b.{0,80}\b(?:announced|selected|named)\b/i;
 
 const DUPLICATE_TITLE_STOP_WORDS = new Set([
   "a", "an", "and", "are", "for", "from", "in", "is", "of", "on", "the",
@@ -157,14 +166,19 @@ function getOpportunityMetadata(item, educationLevel = "Other", now = new Date()
   const isNonOpportunityNews = NON_OPPORTUNITY_NEWS_CONTEXT.test(text);
   const hasActionableSignal = ACTIONABLE_OPPORTUNITY_SIGNALS.test(text);
   const isEventCoverage = EVENT_COVERAGE_CONTEXT.test(text);
+  const isCompletedOpportunityCoverage = COMPLETED_OPPORTUNITY_CONTEXT.test(text);
   const isOpportunity = mentionsOpportunity &&
     (!isNonOpportunityNews || hasActionableSignal) &&
-    (!isEventCoverage || hasActionableSignal);
+    (!isEventCoverage || hasActionableSignal) &&
+    (!isCompletedOpportunityCoverage || hasActionableSignal);
   const deadline = extractApplicationDeadline(text);
   const deadlineDate = deadline ? new Date(deadline + "T23:59:59.999Z") : null;
   const deadlinePassed = deadlineDate && deadlineDate < now;
   const closed = CLOSED_SIGNALS.test(text) || Boolean(deadlinePassed);
-  const explicitlyOpen = OPEN_SIGNALS.test(text) && !closed;
+  const explicitlyOpen =
+    OPEN_SIGNALS.test(text) &&
+    !FUTURE_OPENING_SIGNALS.test(text) &&
+    !closed;
 
   return {
     isOpportunity,

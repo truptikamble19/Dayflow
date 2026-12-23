@@ -188,3 +188,119 @@ test("Pulse opportunities reports exhausted upstream retries without calling the
     restoreUserLookup();
   }
 });
+
+test("Pulse stops retrying when Google News requests a cooldown beyond the retry budget", async () => {
+  process.env.JWT_SECRET = JWT_SECRET;
+  const profile = {
+    educationLevel: "Undergraduate",
+    stream: "Engineering & Technology",
+    specialization: "Pulse Retry-After Cooldown Test",
+    preferredCategories: ["Industry News"],
+    preferredRegion: "India"
+  };
+  const restoreUserLookup = mockUserLookup({ educationProfile: profile });
+  const originalFetch = global.fetch;
+  let upstreamCalls = 0;
+
+  global.fetch = async () => {
+    upstreamCalls += 1;
+    return {
+      ok: false,
+      status: 429,
+      headers: { get: (name) => name.toLowerCase() === "retry-after" ? "60" : null }
+    };
+  };
+
+  try {
+    await withPulseServer(async (url) => {
+      const response = await originalFetch(url, {
+        headers: { Authorization: `Bearer ${tokenFor()}` }
+      });
+      const body = await response.json();
+
+      assert.equal(response.status, 200);
+      assert.equal(body.success, true);
+      assert.equal(upstreamCalls, 1);
+      assert.equal(body.feedStatus.successfulCategories, 0);
+      assert.equal(body.feedStatus.failedCategories.length, 1);
+      assert.equal(body.feedStatus.failedCategories[0].status, 429);
+      assert.deepEqual(body.feedStatus.emptyCategories, []);
+    });
+  } finally {
+    global.fetch = originalFetch;
+    restoreUserLookup();
+  }
+});
+
+test("Pulse exposes stale cached articles and the upstream failure after a refresh fails", async () => {
+  process.env.JWT_SECRET = JWT_SECRET;
+  const profile = {
+    educationLevel: "Undergraduate",
+    stream: "Engineering & Technology",
+    specialization: "Pulse Stale Cache Route Test",
+    preferredCategories: ["Industry News"],
+    preferredRegion: "India"
+  };
+  const restoreUserLookup = mockUserLookup({ educationProfile: profile });
+  const originalFetch = global.fetch;
+  const originalNow = Date.now;
+  let fakeNow = originalNow();
+  let upstreamCalls = 0;
+  const publishedAt = new Date().toUTCString();
+
+  Date.now = () => fakeNow;
+  global.fetch = async () => {
+    upstreamCalls += 1;
+    return {
+      ok: true,
+      status: 200,
+      text: async () => `<rss version="2.0"><channel><item>
+        <title>Campus technology research update</title>
+        <link>https://example.org/pulse-stale-cache</link>
+        <description>A recent campus technology update.</description>
+        <pubDate>${publishedAt}</pubDate>
+      </item></channel></rss>`
+    };
+  };
+
+  try {
+    await withPulseServer(async (url) => {
+      const firstResponse = await originalFetch(url, {
+        headers: { Authorization: `Bearer ${tokenFor()}` }
+      });
+      const firstBody = await firstResponse.json();
+
+      assert.equal(firstResponse.status, 200);
+      assert.equal(firstBody.news.length, 1);
+      assert.deepEqual(firstBody.feedStatus.staleCategories, []);
+
+      fakeNow += 10 * 60 * 1000 + 1;
+      global.fetch = async () => {
+        upstreamCalls += 1;
+        return {
+          ok: false,
+          status: 503,
+          headers: { get: (name) => name.toLowerCase() === "retry-after" ? "60" : null }
+        };
+      };
+
+      const secondResponse = await originalFetch(url, {
+        headers: { Authorization: `Bearer ${tokenFor()}` }
+      });
+      const secondBody = await secondResponse.json();
+
+      assert.equal(secondResponse.status, 200);
+      assert.equal(upstreamCalls, 2);
+      assert.equal(secondBody.news.length, 1);
+      assert.equal(secondBody.news[0].link, "https://example.org/pulse-stale-cache");
+      assert.equal(secondBody.feedStatus.successfulCategories, 0);
+      assert.equal(secondBody.feedStatus.failedCategories[0].status, 503);
+      assert.deepEqual(secondBody.feedStatus.staleCategories, ["Industry News"]);
+      assert.deepEqual(secondBody.feedStatus.emptyCategories, []);
+    });
+  } finally {
+    Date.now = originalNow;
+    global.fetch = originalFetch;
+    restoreUserLookup();
+  }
+});

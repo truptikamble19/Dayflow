@@ -190,3 +190,34 @@ test("briefly suppresses repeated first-time failures when no stale data exists"
   await cache.get("first-failure", failingFetcher);
   assert.equal(calls, 2);
 });
+
+
+test("honors an upstream Retry-After cooldown longer than the default failure cooldown", async () => {
+  let now = 0;
+  let calls = 0;
+  const cache = createFeedCache({ retryAfterMs: 100, clock: () => now });
+  const failingFetcher = async () => {
+    calls += 1;
+    return {
+      items: [],
+      error: {
+        category: "Student Opportunities",
+        status: 429,
+        message: "HTTP 429",
+        retryAfterMs: 1000
+      }
+    };
+  };
+
+  const first = await cache.get("long-upstream-cooldown", failingFetcher);
+  now = 500;
+  const duringCooldown = await cache.get("long-upstream-cooldown", failingFetcher);
+
+  assert.equal(calls, 1);
+  assert.equal(first.error.status, 429);
+  assert.equal(duringCooldown.error.status, 429);
+
+  now = 1001;
+  await cache.get("long-upstream-cooldown", failingFetcher);
+  assert.equal(calls, 2);
+});
