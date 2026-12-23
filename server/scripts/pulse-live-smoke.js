@@ -6,6 +6,14 @@ const queries = [
     query: "(internship OR scholarship OR fellowship OR hackathon) (engineering OR technology OR software OR computer science) India when:3m"
   },
   {
+    label: "same production-shaped query without time restriction",
+    query: "(internship OR scholarship OR fellowship OR hackathon) (engineering OR technology OR software OR computer science) India"
+  },
+  {
+    label: "category and region query without stream restriction",
+    query: "(internship OR scholarship OR fellowship OR hackathon) India"
+  },
+  {
     label: "broad live-feed control query",
     query: "internship India"
   }
