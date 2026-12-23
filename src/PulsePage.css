@@ -206,6 +206,12 @@
   color: #315b46;
 }
 
+.pulse-warning {
+  background: #fff8e8;
+  color: #795b20;
+  border: 1px solid #f0dfb8;
+}
+
 .pulse-save-area {
   display: flex;
   align-items: center;
