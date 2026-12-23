@@ -18,9 +18,9 @@ async function main() {
   }
 
   const xml = await response.text();
-  if (!/<(?:rss|feed)\\b/i.test(xml)) {
+  if (!/<(?:rss|feed)\b/i.test(xml)) {
     const contentType = response.headers.get("content-type") || "unknown content type";
-    const preview = xml.slice(0, 600).replace(/\\s+/g, " ").trim();
+    const preview = xml.slice(0, 600).replace(/\s+/g, " ").trim();
     throw new Error(`Google News returned HTTP ${response.status} with ${contentType}, not RSS/Atom. Response preview: ${preview}`);
   }
 
