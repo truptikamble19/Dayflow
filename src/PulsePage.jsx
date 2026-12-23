@@ -578,7 +578,7 @@ setActiveCategory("All");
 
   
 {feedWarning && !feedLoading && (
-    <div className="pulse-message pulse-error" role="status">
+    <div className="pulse-message pulse-warning" role="status">
       {feedWarning}
     </div>
   )}
