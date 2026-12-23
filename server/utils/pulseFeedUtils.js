@@ -30,6 +30,14 @@ function buildPulseSearchQuery({
   ].filter(Boolean).join(" ");
 }
 
+function getEmptyFeedCategories(categories = [], feedResults = []) {
+  return feedResults.flatMap((result, index) =>
+    !result?.error && Array.isArray(result?.items) && result.items.length === 0
+      ? [categories[index]]
+      : []
+  );
+}
+
 function createConcurrencyLimiter(limit = 2) {
   const maxConcurrent = Math.max(1, Math.floor(Number(limit) || 1));
   const queue = [];
@@ -58,4 +66,9 @@ function createConcurrencyLimiter(limit = 2) {
   };
 }
 
-module.exports = { dedupeByLink, buildPulseSearchQuery, createConcurrencyLimiter };
+module.exports = {
+  dedupeByLink,
+  buildPulseSearchQuery,
+  createConcurrencyLimiter,
+  getEmptyFeedCategories
+};
