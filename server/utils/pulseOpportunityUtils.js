@@ -82,10 +82,10 @@ function getEducationLevelMatch(text = "", educationLevel = "") {
 }
 
 function getOpportunityMetadata(item, educationLevel = "Other", now = new Date()) {
-  const text = \`\${item.title || ""} \${item.description || ""}\`;
+  const text = String(item.title || "") + " " + String(item.description || "");
   const isOpportunity = OPPORTUNITY_KEYWORDS.test(text);
   const deadline = extractApplicationDeadline(text);
-  const deadlineDate = deadline ? new Date(\`\${deadline}T23:59:59.999Z\`) : null;
+  const deadlineDate = deadline ? new Date(deadline + "T23:59:59.999Z") : null;
   const deadlinePassed = deadlineDate && deadlineDate < now;
   const closed = CLOSED_SIGNALS.test(text) || Boolean(deadlinePassed);
   const explicitlyOpen = OPEN_SIGNALS.test(text) && !closed;
