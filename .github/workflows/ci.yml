@@ -33,8 +33,20 @@ jobs:
         run: npm run build
 
   backend:
-    name: Backend syntax and unit tests
+    name: Backend syntax and tests (MongoDB)
     runs-on: ubuntu-latest
+    services:
+      mongodb:
+        image: mongo:7
+        ports:
+          - 27017:27017
+        options: >-
+          --health-cmd "mongosh --quiet --eval 'db.adminCommand({ ping: 1 })'"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      PULSE_TEST_MONGODB_URI: mongodb://127.0.0.1:27017/dayflow_pulse_ci
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -56,5 +68,5 @@ jobs:
             node --check "$file"
           done < <(find server -path server/node_modules -prune -o -type f -name '*.js' -print0)
 
-      - name: Run backend unit tests
+      - name: Run backend unit and MongoDB integration tests
         run: npm test --prefix server
