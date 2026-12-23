@@ -110,7 +110,8 @@ async function fetchCategoryNews(category, profile) {
     error: {
       category,
       status: lastError?.status || null,
-      message: lastError?.message || "Feed request failed"
+      message: lastError?.message || "Feed request failed",
+      retryAfterMs: lastError?.retryAfterMs ?? null
     }
   };
 }
