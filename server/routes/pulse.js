@@ -7,7 +7,8 @@ const router = express.Router();
 
 const { createFeedCache } = require("../utils/pulseFeedCache");
 const { parseRSS } = require("../utils/pulseRSSParser");
-const { dedupeByLink, buildPulseSearchQuery } = require("../utils/pulseFeedUtils");
+const { dedupeByLink, buildPulseSearchQuery, createConcurrencyLimiter } = require("../utils/pulseFeedUtils");
+const limitFeedFetch = createConcurrencyLimiter(2);
 const categoryFeedCache = createFeedCache({ ttlMs: 10 * 60 * 1000, maxEntries: 100 });
 
 // Search topics based on the student's interests.
@@ -45,7 +46,7 @@ async function fetchCategoryNews(category, profile) {
   const categoryTopic = CATEGORY_TOPICS[category];
   if (!categoryTopic) return { items: [], error: null };
 
-  const streamTopic = STREAM_TOPICS[profile.stream] || "student opportunities";
+  const streamTopic = STREAM_TOPICS[profile.stream] || "student OR opportunities";
   const specialization = profile.specialization || "";
   const region = profile.preferredRegion || "India";
   const query = buildPulseSearchQuery({
@@ -132,7 +133,7 @@ router.get("/opportunities", protect, async (req, res) => {
 
         return categoryFeedCache.get(
           cacheKey,
-          () => fetchCategoryNews(category, profile)
+          () => limitFeedFetch(() => fetchCategoryNews(category, profile))
         );
       })
     );
