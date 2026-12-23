@@ -154,3 +154,18 @@ test("does not infer eligibility from a degree word in the headline alone", () =
     "Potential match"
   );
 });
+
+
+test("explicit expiry overrides an otherwise open application signal", () => {
+  const result = getOpportunityMetadata(
+    {
+      title: "Scholarship applications are open",
+      description: "The application deadline has expired."
+    },
+    "Undergraduate",
+    new Date("2026-12-23T00:00:00Z")
+  );
+
+  assert.equal(result.isOpportunity, true);
+  assert.equal(result.applicationStatus, "Closed");
+});
