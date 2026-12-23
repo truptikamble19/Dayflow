@@ -245,6 +245,15 @@ test("deduplicates near-identical DRDO recruitment headlines across publishers",
   assert.deepEqual(dedupeSimilarOpportunities(items), [items[0]]);
 });
 
+test("deduplicates the real DRDO 144-position headlines despite stipend and wording differences", () => {
+  const items = [
+    { title: "DRDO opens 144 paid internship, apprenticeship positions for engineering, science students - The Indian Express" },
+    { title: "DRDO Recruitment 2027: 144 internship and apprenticeship vacancies announced, stipend up to Rs 30,000; Check eligibility, dates and application process - Education Times" },
+    { title: "DRDO opens 144 paid internships for engineering, ITI students: Here's how to get in - India Today" }
+  ];
+  assert.deepEqual(dedupeSimilarOpportunities(items), [items[0]]);
+});
+
 test("does not merge distinct opportunities with different vacancy counts", () => {
   const items = [
     { title: "DRDO opens 144 paid internship and apprenticeship positions" },
