@@ -14,7 +14,7 @@ test("extracts an explicit day-first application deadline", () => {
   );
 });
 
-test("extracts an ISO deadline and rejects impossible dates", () => {
+test("extracts a deadline introduced with is as well as a colon", () => {\n  assert.equal(extractApplicationDeadline("Scholarship deadline is 31 January 2027."), "2027-01-31");\n  assert.equal(extractApplicationDeadline("Application deadline: 15 January 2027."), "2027-01-15");\n});\n\ntest("extracts an ISO deadline and rejects impossible dates", () => {
   assert.equal(extractApplicationDeadline("Apply by: 2027-02-28"), "2027-02-28");
   assert.equal(extractApplicationDeadline("Apply by 31 February 2027"), null);
 });
