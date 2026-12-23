@@ -38,7 +38,7 @@ test("uses OR groups for stream and specialization to avoid over-restricting Pul
     region: "India"
   });
 
-  assert.equal(query, '(internship OR scholarship OR fellowship) (engineering OR technology OR software OR "Computer Science Engineering") India when:3m');
+  assert.equal(query, '(internship OR scholarship OR fellowship) (engineering OR technology OR software OR "Computer Science Engineering") India');
 });
 
 test("keeps a valid category and region query when specialization is blank", () => {
@@ -49,7 +49,7 @@ test("keeps a valid category and region query when specialization is blank", () 
     region: "Global"
   });
 
-  assert.equal(query, "(research OR innovation) (science OR laboratory) Global when:3m");
+  assert.equal(query, "(research OR innovation) (science OR laboratory) Global");
 });
 
 test("limits simultaneous upstream requests and continues queued work", async () => {
