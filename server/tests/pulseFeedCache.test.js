@@ -122,3 +122,71 @@ test("serves stale results after a network-level fetch failure", async () => {
   assert.equal(result.items[0].title, "Previously fetched opportunity");
   assert.equal(result.error.message, "fetch failed");
 });
+
+
+test("does not repeat an upstream request during the stale-data retry cooldown", async () => {
+  let now = 0;
+  let calls = 0;
+  const cache = createFeedCache({
+    ttlMs: 10,
+    retryAfterMs: 100,
+    clock: () => now
+  });
+
+  await cache.get("cooldown-feed", async () => ({
+    items: [{ title: "Previously successful result" }],
+    error: null
+  }));
+
+  now = 11;
+  const failingFetcher = async () => {
+    calls += 1;
+    return {
+      items: [],
+      error: { category: "Student Opportunities", status: 429, message: "HTTP 429" }
+    };
+  };
+
+  const firstFailure = await cache.get("cooldown-feed", failingFetcher);
+  const duringCooldown = await cache.get("cooldown-feed", failingFetcher);
+
+  assert.equal(calls, 1);
+  assert.equal(firstFailure.stale, true);
+  assert.equal(duringCooldown.stale, true);
+  assert.equal(duringCooldown.cached, true);
+  assert.equal(duringCooldown.error.status, 429);
+  assert.deepEqual(duringCooldown.items, [{ title: "Previously successful result" }]);
+
+  now = 112;
+  await cache.get("cooldown-feed", failingFetcher);
+  assert.equal(calls, 2);
+});
+
+test("briefly suppresses repeated first-time failures when no stale data exists", async () => {
+  let now = 0;
+  let calls = 0;
+  const cache = createFeedCache({
+    retryAfterMs: 50,
+    clock: () => now
+  });
+  const failingFetcher = async () => {
+    calls += 1;
+    return {
+      items: [],
+      error: { category: "Industry News", status: 503, message: "HTTP 503" }
+    };
+  };
+
+  const first = await cache.get("first-failure", failingFetcher);
+  const second = await cache.get("first-failure", failingFetcher);
+
+  assert.equal(calls, 1);
+  assert.equal(first.cached, false);
+  assert.equal(second.cached, false);
+  assert.equal(second.stale, undefined);
+  assert.equal(second.error.status, 503);
+
+  now = 51;
+  await cache.get("first-failure", failingFetcher);
+  assert.equal(calls, 2);
+});
