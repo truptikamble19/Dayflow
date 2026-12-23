@@ -14,7 +14,7 @@ function decodeXML(value = "") {
 
     const decimal = entity.match(/^#(\d+)$/);
     const hexadecimal = entity.match(/^#x([\da-f]+)$/i);
-    if (!decimal && !hexadecimal) return \`&\${entity};\`;
+    if (!decimal && !hexadecimal) return "&" + entity + ";";
 
     const codePoint = decimal
       ? Number(decimal[1])
