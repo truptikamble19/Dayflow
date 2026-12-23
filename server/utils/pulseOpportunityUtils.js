@@ -75,7 +75,7 @@ function dedupeSimilarOpportunities(items = []) {
       }
 
       const smallerSize = Math.min(candidate.tokens.size, existing.tokens.size);
-      return smallerSize >= 4 && shared >= 4 && shared / smallerSize >= 0.6;
+      return smallerSize >= 4 && shared >= 4 && shared / smallerSize >= 0.4;
     });
 
     if (!isDuplicate) {
