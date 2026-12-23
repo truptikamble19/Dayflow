@@ -163,6 +163,7 @@ router.get("/opportunities", protect, async (req, res) => {
 // Classify opportunity leads without claiming that every announcement is open.
 const {
   getOpportunityMetadata,
+  dedupeSimilarOpportunities,
   isCurrentOpportunity
 } = require("../utils/pulseOpportunityUtils");
 
@@ -191,7 +192,7 @@ const classifiedItems = opportunities.map((item) => ({
   opportunityMeta: getOpportunityMetadata(item, profile.educationLevel, now)
 }));
 
-const opportunityItems = classifiedItems
+const opportunityItems = dedupeSimilarOpportunities(classifiedItems
   .filter((item) =>
     item.opportunityMeta.isOpportunity &&
     isRecentArticle(item) &&
@@ -205,7 +206,7 @@ const opportunityItems = classifiedItems
     eligibilityStatus: item.opportunityMeta.eligibilityStatus,
     freshness: "Recently published",
     opportunityMeta: undefined
-  }));
+  })));
 
 const newsItems = classifiedItems
   .filter((item) =>
