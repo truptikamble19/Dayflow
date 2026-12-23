@@ -84,3 +84,22 @@ test("keeps an announcement mentioning both a previous and current year", () => 
     true
   );
 });
+
+test("does not label a deadline-only announcement as open", () => {
+  const result = getOpportunityMetadata(
+    { title: "Scholarship deadline: 31 January 2027", description: "Last date to apply." },
+    "Undergraduate",
+    new Date("2026-12-23T00:00:00Z")
+  );
+  assert.equal(result.applicationStatus, "Check source");
+  assert.equal(result.deadline, "2027-01-31");
+});
+
+test("requires an explicit application or registration opening signal", () => {
+  const result = getOpportunityMetadata(
+    { title: "Research fellowship registration is open", description: "Deadline: 31 January 2027." },
+    "Undergraduate",
+    new Date("2026-12-23T00:00:00Z")
+  );
+  assert.equal(result.applicationStatus, "Open");
+});
