@@ -304,3 +304,62 @@ test("Pulse exposes stale cached articles and the upstream failure after a refre
     restoreUserLookup();
   }
 });
+
+
+test("Pulse cache honours an upstream Retry-After longer than its default cooldown", async () => {
+  process.env.JWT_SECRET = JWT_SECRET;
+  const profile = {
+    educationLevel: "Undergraduate",
+    stream: "Engineering & Technology",
+    specialization: "Pulse Long Retry-After Cache Test",
+    preferredCategories: ["Industry News"],
+    preferredRegion: "India"
+  };
+  const restoreUserLookup = mockUserLookup({ educationProfile: profile });
+  const originalFetch = global.fetch;
+  const originalNow = Date.now;
+  let fakeNow = originalNow();
+  let upstreamCalls = 0;
+
+  Date.now = () => fakeNow;
+  global.fetch = async () => {
+    upstreamCalls += 1;
+    return {
+      ok: false,
+      status: 429,
+      headers: {
+        get: (name) => name.toLowerCase() === "retry-after" ? "120" : null
+      }
+    };
+  };
+
+  try {
+    await withPulseServer(async (url) => {
+      const firstResponse = await originalFetch(url, {
+        headers: { Authorization: `Bearer ${tokenFor()}` }
+      });
+      const firstBody = await firstResponse.json();
+
+      assert.equal(firstResponse.status, 200);
+      assert.equal(firstBody.feedStatus.failedCategories[0].status, 429);
+      assert.equal(upstreamCalls, 1);
+
+      // Move beyond the cache's default 60-second cooldown but remain inside
+      // Google's requested 120-second Retry-After window.
+      fakeNow += 61 * 1000;
+
+      const secondResponse = await originalFetch(url, {
+        headers: { Authorization: `Bearer ${tokenFor()}` }
+      });
+      const secondBody = await secondResponse.json();
+
+      assert.equal(secondResponse.status, 200);
+      assert.equal(secondBody.feedStatus.failedCategories[0].status, 429);
+      assert.equal(upstreamCalls, 1);
+    });
+  } finally {
+    Date.now = originalNow;
+    global.fetch = originalFetch;
+    restoreUserLookup();
+  }
+});
