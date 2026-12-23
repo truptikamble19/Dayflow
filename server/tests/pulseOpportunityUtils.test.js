@@ -350,3 +350,16 @@ test("keeps a new actionable opening when the article also mentions a completed 
   assert.equal(result.isOpportunity, true);
   assert.equal(result.applicationStatus, "Open");
 });
+
+
+test("filters retrospective announcements naming selected interns", () => {
+  const result = getOpportunityMetadata(
+    {
+      title: "Company announces interns selected for its summer internship programme",
+      description: "The selected cohort will begin work next month."
+    },
+    "Undergraduate"
+  );
+  assert.equal(result.isOpportunity, false);
+  assert.equal(result.applicationStatus, null);
+});

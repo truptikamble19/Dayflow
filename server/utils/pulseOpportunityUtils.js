@@ -25,7 +25,7 @@ const EVENT_COVERAGE_CONTEXT =
 // Retrospective coverage of completed programmes or announced recipients is
 // not an actionable opening unless the same item contains an application action.
 const COMPLETED_OPPORTUNITY_CONTEXT =
-  /\b(?:internship|apprenticeship|fellowship|scholarship|grant|hackathon|competition)\b.{0,100}\b(?:completed|concluded|wrapped up|came to an end|ended|graduated)\b|\b(?:students?|interns?)\b.{0,100}\b(?:complete|completed|conclude|concluded|graduate|graduated)\b.{0,80}\b(?:internship|fellowship|programme|program)\b|\b(?:scholarship )?(?:recipients|awardees)\b.{0,80}\b(?:announced|selected|named)\b/i;
+  /\b(?:internship|apprenticeship|fellowship|scholarship|grant|hackathon|competition)\b.{0,100}\b(?:completed|concluded|wrapped up|came to an end|ended|graduated)\b|\b(?:students?|interns?)\b.{0,100}\b(?:complete|completed|conclude|concluded|graduate|graduated|selected|announced|named|awarded)\b.{0,80}\b(?:internship|fellowship|programme|program)\b|\b(?:scholarship )?(?:recipients|awardees)\b.{0,80}\b(?:announced|selected|named)\b/i;
 
 const DUPLICATE_TITLE_STOP_WORDS = new Set([
   "a", "an", "and", "are", "for", "from", "in", "is", "of", "on", "the",
