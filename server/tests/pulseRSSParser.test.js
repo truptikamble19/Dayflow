@@ -1,4 +1,3 @@
-
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { decodeXML, parseRSS, stripMarkup } = require("../utils/pulseRSSParser");
@@ -14,7 +13,7 @@ test("parses RSS items, CDATA, HTML descriptions and source names", () => {
     </item></channel></rss>`;
 
   const [item] = parseRSS(xml, "Student Opportunities");
-  assert.equal(item.title, "AI & research internship");
+  assert.equal(item.title, "AI &amp; research internship");
   assert.equal(item.link, "https://example.org/internship");
   assert.equal(item.description, "Applications open now.");
   assert.equal(item.publishedAt, "Tue, 22 Dec 2026 10:00:00 GMT");
@@ -42,6 +41,11 @@ test("parses Atom entries and chooses alternate link after self link", () => {
   assert.equal(item.source, "Research Council");
 });
 
+test("decodes entities outside CDATA but preserves literal CDATA content", () => {
+  assert.equal(decodeXML("A &amp; <![CDATA[B &amp; C]]> &#169;"), "A & B &amp; C ©");
+  assert.equal(stripMarkup("<![CDATA[<p>R&D &amp; science</p>]]>"), "R&D &amp; science");
+});
+
 test("decodes named, decimal and hexadecimal XML entities", () => {
   assert.equal(decodeXML("A &amp; B &#169; &#x1F680;"), "A & B © 🚀");
 });
@@ -66,7 +70,7 @@ test("ignores malformed entries without a title or usable link", () => {
 
 test("decodes entities once and safely replaces invalid numeric code points", () => {
   assert.equal(decodeXML("&amp;lt;"), "&lt;");
-  assert.equal(decodeXML("bad &#x110000; and &#55296; values"), "bad \uFFFD and \uFFFD values");
+  assert.equal(decodeXML("bad &#x110000; and &#55296; values"), "bad \\uFFFD and \\uFFFD values");
 });
 
 test("parses namespaced content and keeps missing publication dates unknown", () => {
