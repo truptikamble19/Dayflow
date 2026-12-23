@@ -11,7 +11,71 @@ const ACTIONABLE_OPPORTUNITY_SIGNALS =
   /\b(?:apply now|applications? (?:are )?(?:now )?open|now accepting applications|register now|registration (?:is )?(?:now )?open|apply by|application deadline|last date to apply|invites? applications?|applications? invited|call for applications)\b/i;
 
 const NON_OPPORTUNITY_NEWS_CONTEXT =
-  /\b(?:report|study|survey|analysis|trends?|statistics|fraud|scam|budget|spending|policy|market|history|research finds)\b/i;
+  /\\b(?:report|study|survey|analysis|trends?|statistics|fraud|scam|budget|spending|policy|market|history|research finds)\\b/i;
+
+// Coverage of a completed event is not an application opportunity unless the
+// same item also contains an explicit application/registration action.
+const EVENT_COVERAGE_CONTEXT =
+  /\\b(?:hackathon|competition|contest)\\b.{0,100}\\b(?:winners? (?:to visit|will visit|announced|selected)|receives? over? \\d+ entries|receives? \\d+ entries|concludes?|concluded|wraps? up|wrapped up)\\b|\\b(?:winners? (?:to visit|will visit|announced|selected)|student wins?|wins? (?:an? )?(?:award|honou?r)|receives? (?:an? )?(?:award|honou?r))\\b/i;
+
+const DUPLICATE_TITLE_STOP_WORDS = new Set([
+  "a", "an", "and", "are", "for", "from", "in", "is", "of", "on", "the",
+  "to", "with", "how", "here", "what", "who", "when", "where", "why",
+  "opens", "open", "offers", "offer", "announces", "announced", "invites",
+  "invite", "applications", "application", "apply", "students", "student",
+  "paid", "latest", "news", "update", "updates", "heres"
+]);
+
+function getOpportunityTitleFingerprint(item = {}) {
+  const title = String(item.title || "")
+    .split(/\\s+[-|–—]\\s+/)[0]
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ");
+  const tokens = title.split(/\\s+/).filter((token) =>
+    token.length > 1 && !DUPLICATE_TITLE_STOP_WORDS.has(token)
+  );
+  return {
+    tokens: new Set(tokens),
+    numbers: new Set(tokens.filter((token) => /^\\d+$/.test(token)))
+  };
+}
+
+/**
+ * Removes likely cross-publisher copies while retaining distinct listings.
+ * A match requires substantial title-token overlap and matching numeric
+ * identifiers whenever either headline contains a number.
+ */
+function dedupeSimilarOpportunities(items = []) {
+  const kept = [];
+  const fingerprints = [];
+
+  for (const item of items) {
+    const candidate = getOpportunityTitleFingerprint(item);
+    const isDuplicate = fingerprints.some((existing) => {
+      if (candidate.numbers.size || existing.numbers.size) {
+        if (
+          candidate.numbers.size !== existing.numbers.size ||
+          [...candidate.numbers].some((number) => !existing.numbers.has(number))
+        ) return false;
+      }
+
+      let shared = 0;
+      for (const token of candidate.tokens) {
+        if (existing.tokens.has(token)) shared += 1;
+      }
+
+      const smallerSize = Math.min(candidate.tokens.size, existing.tokens.size);
+      return smallerSize >= 4 && shared >= 4 && shared / smallerSize >= 0.7;
+    });
+
+    if (!isDuplicate) {
+      kept.push(item);
+      fingerprints.push(candidate);
+    }
+  }
+
+  return kept;
+}
 
 const MONTHS = {
   jan: 0, january: 0, feb: 1, february: 1, mar: 2, march: 2,
@@ -92,7 +156,10 @@ function getOpportunityMetadata(item, educationLevel = "Other", now = new Date()
   const mentionsOpportunity = OPPORTUNITY_KEYWORDS.test(text);
   const isNonOpportunityNews = NON_OPPORTUNITY_NEWS_CONTEXT.test(text);
   const hasActionableSignal = ACTIONABLE_OPPORTUNITY_SIGNALS.test(text);
-  const isOpportunity = mentionsOpportunity && (!isNonOpportunityNews || hasActionableSignal);
+  const isEventCoverage = EVENT_COVERAGE_CONTEXT.test(text);
+  const isOpportunity = mentionsOpportunity &&
+    (!isNonOpportunityNews || hasActionableSignal) &&
+    (!isEventCoverage || hasActionableSignal);
   const deadline = extractApplicationDeadline(text);
   const deadlineDate = deadline ? new Date(deadline + "T23:59:59.999Z") : null;
   const deadlinePassed = deadlineDate && deadlineDate < now;
@@ -119,6 +186,7 @@ module.exports = {
   extractApplicationDeadline,
   getEducationLevelMatch,
   getOpportunityMetadata,
+  dedupeSimilarOpportunities,
   isCurrentOpportunity
 };
 
