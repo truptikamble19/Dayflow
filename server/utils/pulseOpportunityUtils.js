@@ -7,6 +7,12 @@ const CLOSED_SIGNALS =
 const OPEN_SIGNALS =
   /\b(?:apply now|applications? (?:are )?open|now accepting applications|register now|registration (?:is )?open)\b/i;
 
+const ACTIONABLE_OPPORTUNITY_SIGNALS =
+  /\b(?:apply now|applications? (?:are )?open|now accepting applications|register now|registration (?:is )?open|apply by|application deadline|last date to apply|invites? applications?|applications? invited|internship programme|scholarship programme|fellowship programme|internship opportunity|scholarship opportunity|fellowship opportunity|call for applications)\b/i;
+
+const NON_OPPORTUNITY_NEWS_CONTEXT =
+  /\b(?:report|study|survey|analysis|trends?|statistics|fraud|scam|budget|spending|policy|market|history|research finds)\b/i;
+
 const MONTHS = {
   jan: 0, january: 0, feb: 1, february: 1, mar: 2, march: 2,
   apr: 3, april: 3, may: 4, jun: 5, june: 5, jul: 6, july: 6,
@@ -66,10 +72,10 @@ function extractApplicationDeadline(text = "") {
 function getEducationLevelMatch(text = "", educationLevel = "") {
   const normalized = text.toLowerCase();
   const levelSignals = {
-    School: /\b(?:school students?|high school|secondary school|class (?:10|11|12))\b/i,
-    Undergraduate: /\b(?:undergraduate|undergrad|bachelor'?s?|b\.?tech|b\.?e\.?|b\.?sc\.?|b\.?com|b\.?a\.?)\b/i,
-    Postgraduate: /\b(?:postgraduate|postgrad|master'?s?|m\.?tech|m\.?sc\.?|m\.?ba|m\.?com)\b/i,
-    Doctoral: /\b(?:doctoral|ph\.?d\.?|doctorate|research scholar)\b/i
+    School: /\b(?:open to|for|eligible for|available to|only for)\s+(?:high school|secondary school|school) students?\b|\bclass (?:10|11|12) students?\b|\bschool students? (?:are )?(?:eligible|can apply|may apply)\b/i,
+    Undergraduate: /\b(?:open to|for|eligible for|available to|only for)\s+(?:undergraduate|undergrad|bachelor'?s?|b\.?tech|b\.?e\.?|b\.?sc\.?|b\.?com|b\.?a\.?)(?: students?| candidates?| applicants?)?\b|\b(?:undergraduate|undergrad|bachelor'?s?|b\.?tech|b\.?e\.?|b\.?sc\.?|b\.?com|b\.?a\.?)(?: students?| candidates?| applicants?)\s+(?:are )?(?:eligible|can apply|may apply)\b/i,
+    Postgraduate: /\b(?:open to|for|eligible for|available to|only for)\s+(?:postgraduate|postgrad|master'?s?|m\.?tech|m\.?sc\.?|m\.?ba|m\.?com)(?: students?| candidates?| applicants?)?\b|\b(?:postgraduate|postgrad|master'?s?|m\.?tech|m\.?sc\.?|m\.?ba|m\.?com)(?: students?| candidates?| applicants?)\s+(?:are )?(?:eligible|can apply|may apply)\b/i,
+    Doctoral: /\b(?:open to|for|eligible for|available to|only for)\s+(?:doctoral|ph\.?d\.?|doctorate|research scholar)(?: students?| candidates?| applicants?)?\b|\b(?:doctoral|ph\.?d\.?|doctorate|research scholar)(?: students?| candidates?| applicants?)\s+(?:are )?(?:eligible|can apply|may apply)\b/i
   };
 
   const mentioned = Object.entries(levelSignals)
@@ -83,7 +89,10 @@ function getEducationLevelMatch(text = "", educationLevel = "") {
 
 function getOpportunityMetadata(item, educationLevel = "Other", now = new Date()) {
   const text = String(item.title || "") + " " + String(item.description || "");
-  const isOpportunity = OPPORTUNITY_KEYWORDS.test(text);
+  const mentionsOpportunity = OPPORTUNITY_KEYWORDS.test(text);
+  const isNonOpportunityNews = NON_OPPORTUNITY_NEWS_CONTEXT.test(text);
+  const hasActionableSignal = ACTIONABLE_OPPORTUNITY_SIGNALS.test(text);
+  const isOpportunity = mentionsOpportunity && (!isNonOpportunityNews || hasActionableSignal);
   const deadline = extractApplicationDeadline(text);
   const deadlineDate = deadline ? new Date(deadline + "T23:59:59.999Z") : null;
   const deadlinePassed = deadlineDate && deadlineDate < now;

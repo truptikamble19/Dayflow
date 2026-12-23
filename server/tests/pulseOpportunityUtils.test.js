@@ -112,3 +112,32 @@ test("closed evidence overrides an otherwise explicit open signal", () => {
   );
   assert.equal(result.applicationStatus, "Closed");
 });
+
+test("keeps general reports about internships out of opportunity leads", () => {
+  const result = getOpportunityMetadata(
+    { title: "Report finds internship hiring trends are changing", description: "A market analysis of student placements." },
+    "Undergraduate"
+  );
+  assert.equal(result.isOpportunity, false);
+  assert.equal(result.applicationStatus, null);
+});
+
+test("keeps actionable scholarship announcements despite news context words", () => {
+  const result = getOpportunityMetadata(
+    { title: "Scholarship programme opens applications for students", description: "Apply now before the deadline." },
+    "Undergraduate"
+  );
+  assert.equal(result.isOpportunity, true);
+  assert.equal(result.applicationStatus, "Open");
+});
+
+test("does not infer eligibility from a degree word in the headline alone", () => {
+  assert.equal(
+    getEducationLevelMatch("Undergraduate scholarship programme announced", "Undergraduate"),
+    "Not specified"
+  );
+  assert.equal(
+    getEducationLevelMatch("Open to undergraduate students", "Undergraduate"),
+    "Potential match"
+  );
+});

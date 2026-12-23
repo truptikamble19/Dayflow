@@ -2,72 +2,123 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { createFeedCache } = require("../utils/pulseFeedCache");
 
-test("reuses successful category results within the cache lifetime", async () => {
+test("serves fresh cached data without calling the fetcher again", async () => {
+  let now = 1_000;
   let calls = 0;
-  const cache = createFeedCache({ ttlMs: 1000, clock: () => 100 });
-  const fetcher = async () => {
+  const cache = createFeedCache({ ttlMs: 100, clock: () => now });
+
+  const first = await cache.get("student-opportunities", async () => {
     calls += 1;
-    return { items: [{ title: "Internship" }], error: null };
-  };
+    return { items: [{ title: "Research internship" }], error: null };
+  });
+  const second = await cache.get("student-opportunities", async () => {
+    calls += 1;
+    return { items: [], error: null };
+  });
 
-  const first = await cache.get("student-opportunities", fetcher);
-  const second = await cache.get("student-opportunities", fetcher);
-
-  assert.equal(calls, 1);
   assert.equal(first.cached, false);
   assert.equal(second.cached, true);
-  assert.equal(second.items.length, 1);
+  assert.deepEqual(second.items, [{ title: "Research internship" }]);
+  assert.equal(calls, 1);
 });
 
-test("deduplicates simultaneous requests for the same category query", async () => {
-  let calls = 0;
+test("serves stale successful data and preserves upstream failure details", async () => {
+  let now = 1_000;
+  const cache = createFeedCache({ ttlMs: 50, clock: () => now });
+  const originalItems = [{ title: "Scholarship applications" }];
+
+  await cache.get("education", async () => ({ items: originalItems, error: null }));
+  now = 1_051;
+
+  const refreshed = await cache.get("education", async () => ({
+    items: [],
+    error: { category: "Education Updates", status: 503, message: "HTTP 503" }
+  }));
+
+  assert.deepEqual(refreshed.items, originalItems);
+  assert.equal(refreshed.stale, true);
+  assert.equal(refreshed.error.category, "Education Updates");
+  assert.equal(refreshed.error.status, 503);
+});
+
+test("does not label a first-time feed failure as stale", async () => {
   const cache = createFeedCache();
-  let resolveFetch;
-  const fetcher = () => {
+  const result = await cache.get("new-category", async () => ({
+    items: [],
+    error: { category: "Student Opportunities", status: 429 }
+  }));
+
+  assert.deepEqual(result.items, []);
+  assert.equal(result.stale, undefined);
+  assert.equal(result.cached, false);
+});
+
+test("deduplicates concurrent requests for the same cache key", async () => {
+  const cache = createFeedCache();
+  let calls = 0;
+  let release;
+  const gate = new Promise((resolve) => { release = resolve; });
+  const fetcher = async () => {
     calls += 1;
-    return new Promise((resolve) => {
-      resolveFetch = resolve;
-    });
+    await gate;
+    return { items: [{ title: "One result" }], error: null };
   };
 
-  const first = cache.get("industry-news", fetcher);
-  const second = cache.get("industry-news", fetcher);
+  const first = cache.get("same-key", fetcher);
+  const second = cache.get("same-key", fetcher);
   await Promise.resolve();
-  resolveFetch({ items: [{ title: "AI update" }], error: null });
+  release();
 
   const [a, b] = await Promise.all([first, second]);
   assert.equal(calls, 1);
-  assert.equal(a.items[0].title, "AI update");
-  assert.equal(b.items[0].title, "AI update");
+  assert.deepEqual(a.items, b.items);
 });
 
-test("serves the last successful results when a refresh fails", async () => {
+test("evicts the least recently used entry when the cache reaches its bound", async () => {
+  const cache = createFeedCache({ maxEntries: 2 });
+  const fetch = (title) => async () => ({ items: [{ title }], error: null });
+
+  await cache.get("a", fetch("A"));
+  await cache.get("b", fetch("B"));
+  await cache.get("a", fetch("unused"));
+  await cache.get("c", fetch("C"));
+
+  assert.equal(cache.size(), 2);
+
+  let callsForA = 0;
+  await cache.get("a", async () => {
+    callsForA += 1;
+    return { items: [{ title: "A refreshed" }], error: null };
+  });
+  assert.equal(callsForA, 0);
+
+  let callsForB = 0;
+  await cache.get("b", async () => {
+    callsForB += 1;
+    return { items: [{ title: "B refreshed" }], error: null };
+  });
+  assert.equal(callsForB, 1);
+});
+
+test("serves stale results after a network-level fetch failure", async () => {
   let now = 0;
   const cache = createFeedCache({ ttlMs: 10, clock: () => now });
-  await cache.get("research", async () => ({
-    items: [{ title: "Research fellowship" }],
+  await cache.get("network-feed", async () => ({
+    items: [{ title: "Previously fetched opportunity" }],
     error: null
   }));
 
-  now = 20;
-  const refreshed = await cache.get("research", async () => ({
+  now = 11;
+  const result = await cache.get("network-feed", async () => ({
     items: [],
-    error: { category: "Research & Innovation", message: "HTTP 429" }
+    error: {
+      category: "Student Opportunities",
+      status: null,
+      message: "fetch failed"
+    }
   }));
 
-  assert.equal(refreshed.stale, true);
-  assert.equal(refreshed.items[0].title, "Research fellowship");
-  assert.equal(refreshed.error.message, "HTTP 429");
-});
-
-test("evicts the least recently used entry when the cache is full", async () => {
-  const cache = createFeedCache({ maxEntries: 2 });
-  const ok = async (title) => ({ items: [{ title }], error: null });
-
-  await cache.get("one", () => ok("one"));
-  await cache.get("two", () => ok("two"));
-  await cache.get("one", () => ok("one"));
-  await cache.get("three", () => ok("three"));
-
-  assert.equal(cache.size(), 2);
+  assert.equal(result.stale, true);
+  assert.equal(result.items[0].title, "Previously fetched opportunity");
+  assert.equal(result.error.message, "fetch failed");
 });

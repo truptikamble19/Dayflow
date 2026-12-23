@@ -1,14 +1,38 @@
-
 function decodeXML(value = "") {
+  const decodeEntity = (entity) => {
+    const namedEntities = {
+      amp: "&",
+      quot: '"',
+      apos: "'",
+      lt: "<",
+      gt: ">"
+    };
+
+    if (Object.prototype.hasOwnProperty.call(namedEntities, entity)) {
+      return namedEntities[entity];
+    }
+
+    const decimal = entity.match(/^#(\d+)$/);
+    const hexadecimal = entity.match(/^#x([\da-f]+)$/i);
+    if (!decimal && !hexadecimal) return `&${entity};`;
+
+    const codePoint = decimal
+      ? Number(decimal[1])
+      : parseInt(hexadecimal[1], 16);
+
+    if (
+      !Number.isInteger(codePoint) ||
+      codePoint < 0 ||
+      codePoint > 0x10FFFF ||
+      (codePoint >= 0xD800 && codePoint <= 0xDFFF)
+    ) return "\uFFFD";
+
+    return String.fromCodePoint(codePoint);
+  };
+
   return value
     .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
-    .replace(/&amp;/g, "&")
-    .replace(/&quot;/g, '"')
-    .replace(/&apos;/g, "'")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&#(\d+);/g, (_, code) => String.fromCodePoint(Number(code)))
-    .replace(/&#x([\da-f]+);/gi, (_, code) => String.fromCodePoint(parseInt(code, 16)));
+    .replace(/&([^;\s]+);/g, (_, entity) => decodeEntity(entity));
 }
 
 function stripMarkup(value = "") {
