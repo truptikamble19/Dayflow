@@ -113,6 +113,7 @@ const loadOpportunities = async () => {
 
     const failedCategories = data.feedStatus?.failedCategories || [];
     const staleCategories = data.feedStatus?.staleCategories || [];
+    const emptyCategories = data.feedStatus?.emptyCategories || [];
     const warningParts = [];
 
     if (staleCategories.length) {
@@ -131,6 +132,13 @@ const loadOpportunities = async () => {
       warningParts.push(
         "No fresh or saved results are available for: " +
           unavailableCategories.join(", ") + "."
+      );
+    }
+
+    if (emptyCategories.length) {
+      warningParts.push(
+        "These feeds loaded successfully but returned no matching articles: " +
+          emptyCategories.join(", ") + "."
       );
     }
 

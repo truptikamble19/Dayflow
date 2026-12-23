@@ -1,6 +1,11 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { dedupeByLink, buildPulseSearchQuery, createConcurrencyLimiter } = require("../utils/pulseFeedUtils");
+const {
+  dedupeByLink,
+  buildPulseSearchQuery,
+  createConcurrencyLimiter,
+  getEmptyFeedCategories
+} = require("../utils/pulseFeedUtils");
 
 test("keeps the first item for each unique article link", () => {
   const items = [
@@ -62,4 +67,35 @@ test("limits simultaneous upstream requests and continues queued work", async ()
   await Promise.all([task(), task(), task(), task(), task()]);
   assert.equal(peakActive, 2);
   assert.equal(active, 0);
+});
+
+
+test("reports empty successful feeds by their original category while excluding failures", () => {
+  const feedResults = [
+    { items: [], error: null },
+    { items: [], error: { category: "Research & Innovation", status: 503 } },
+    { items: [{ title: "One result" }], error: null },
+    { items: [], error: null }
+  ];
+  const categories = [
+    "Student Opportunities",
+    "Research & Innovation",
+    "Industry News",
+    "Education Updates"
+  ];
+
+  assert.deepEqual(getEmptyFeedCategories(categories, feedResults), [
+    "Student Opportunities",
+    "Education Updates"
+  ]);
+});
+
+test("does not report a failed category as an empty successful feed", () => {
+  assert.deepEqual(
+    getEmptyFeedCategories(
+      ["Student Opportunities"],
+      [{ items: [], error: { category: "Student Opportunities", status: 503 } }]
+    ),
+    []
+  );
 });
