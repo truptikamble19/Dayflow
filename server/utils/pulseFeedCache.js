@@ -56,10 +56,14 @@ function createFeedCache({
           return { ...result, cached: false };
         }
 
+        failures.delete(key);
         failures.set(key, {
           retryAt: clock() + retryAfterMs,
           result
         });
+        while (failures.size > maxEntries) {
+          failures.delete(failures.keys().next().value);
+        }
 
         // If a refresh fails, keep previously successful data visible.
         if (cached) {
