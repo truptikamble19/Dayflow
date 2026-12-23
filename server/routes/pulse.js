@@ -144,6 +144,9 @@ router.get("/opportunities", protect, async (req, res) => {
       .filter((result) => result.stale)
       .map((result) => result.error?.category)
       .filter(Boolean);
+    const emptyCategories = feedResults
+      .filter((result) => !result.error && result.items.length === 0)
+      .map((result, index) => categories[index]);
     const opportunities = dedupeByLink(feedResults
       .flatMap((result) => result.items))
       .sort((a, b) => {
@@ -328,7 +331,8 @@ if (isGlobal && wantsOpportunities) {
     requestedCategories: categories.length,
     successfulCategories: categories.length - failedCategories.length,
     failedCategories,
-    staleCategories
+    staleCategories,
+    emptyCategories
   },
 
   total: {
