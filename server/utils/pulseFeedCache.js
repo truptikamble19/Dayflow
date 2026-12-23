@@ -57,8 +57,13 @@ function createFeedCache({
         }
 
         failures.delete(key);
+        const upstreamRetryAfterMs = Number(result.error?.retryAfterMs);
+        const failureCooldownMs = Number.isFinite(upstreamRetryAfterMs) &&
+          upstreamRetryAfterMs >= 0
+          ? Math.max(retryAfterMs, upstreamRetryAfterMs)
+          : retryAfterMs;
         failures.set(key, {
-          retryAt: clock() + retryAfterMs,
+          retryAt: clock() + failureCooldownMs,
           result
         });
         while (failures.size > maxEntries) {

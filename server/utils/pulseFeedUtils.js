@@ -29,22 +29,26 @@ function buildPulseSearchQuery({
   ].filter(Boolean).join(" ");
 }
 
-function getPulseRetryDelay(retryAfter, attempt = 0, now = Date.now()) {
+function getPulseRetryAfterMs(retryAfter, now = Date.now()) {
   const header = String(retryAfter || "").trim();
-  if (header) {
-    const seconds = Number(header);
-    const retryAt = Date.parse(header);
-    const requestedDelay = Number.isFinite(seconds)
-      ? seconds * 1000
-      : Number.isFinite(retryAt)
-        ? Math.max(0, retryAt - now)
-        : null;
+  if (!header) return null;
 
-    // Do not retry earlier than the upstream asks. If its requested wait is
-    // longer than this request's retry budget, let the cache cooldown handle it.
-    if (requestedDelay !== null) {
-      return requestedDelay > 5000 ? null : requestedDelay;
-    }
+  const seconds = Number(header);
+  const retryAt = Date.parse(header);
+  const requestedDelay = Number.isFinite(seconds)
+    ? seconds * 1000
+    : Number.isFinite(retryAt)
+      ? Math.max(0, retryAt - now)
+      : null;
+
+  return requestedDelay === null ? null : Math.max(0, requestedDelay);
+}
+
+function getPulseRetryDelay(retryAfter, attempt = 0, now = Date.now()) {
+  const requestedDelay = getPulseRetryAfterMs(retryAfter, now);
+  if (requestedDelay !== null) {
+    // Do not retry before the upstream asks. Long waits are handled by cache cooldown.
+    return requestedDelay > 5000 ? null : requestedDelay;
   }
 
   return Math.min(5000, 500 * (Math.max(0, attempt) + 1));
@@ -90,6 +94,7 @@ module.exports = {
   dedupeByLink,
   buildPulseSearchQuery,
   createConcurrencyLimiter,
+  getPulseRetryAfterMs,
   getPulseRetryDelay,
   getEmptyFeedCategories
 };

@@ -4,6 +4,7 @@ const {
   dedupeByLink,
   buildPulseSearchQuery,
   createConcurrencyLimiter,
+  getPulseRetryAfterMs,
   getPulseRetryDelay,
   getEmptyFeedCategories
 } = require("../utils/pulseFeedUtils");
@@ -114,4 +115,11 @@ test("uses bounded backoff when Retry-After is missing or invalid", () => {
   assert.equal(getPulseRetryDelay(null, 0, 0), 500);
   assert.equal(getPulseRetryDelay(null, 1, 0), 1000);
   assert.equal(getPulseRetryDelay("not-a-date", 1, 0), 1000);
+});
+
+
+test("parses long Retry-After values for cache cooldowns", () => {
+  assert.equal(getPulseRetryAfterMs("120", 0), 120000);
+  assert.equal(getPulseRetryAfterMs(new Date(3000).toUTCString(), 0), 3000);
+  assert.equal(getPulseRetryAfterMs("not-a-date", 0), null);
 });

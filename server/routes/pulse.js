@@ -11,6 +11,7 @@ const {
   dedupeByLink,
   buildPulseSearchQuery,
   createConcurrencyLimiter,
+  getPulseRetryAfterMs,
   getPulseRetryDelay,
   getEmptyFeedCategories
 } = require("../utils/pulseFeedUtils");
@@ -78,6 +79,7 @@ async function fetchCategoryNews(category, profile) {
         const error = new Error(`RSS request failed with status ${response.status}`);
         error.status = response.status;
         error.retryAfter = response.headers?.get?.("retry-after") || null;
+        error.retryAfterMs = getPulseRetryAfterMs(error.retryAfter);
         if (response.status !== 429 && response.status < 500) throw error;
         lastError = error;
       } else {
