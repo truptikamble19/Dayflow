@@ -97,7 +97,7 @@ test("Pulse opportunities uses the authenticated user's saved profile and report
 
   try {
     await withPulseServer(async (url) => {
-      const response = await fetch(url, {
+      const response = await originalFetch(url, {
         headers: { Authorization: `Bearer ${tokenFor()}` }
       });
       const body = await response.json();
