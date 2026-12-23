@@ -287,6 +287,20 @@ test("does not mark an explicitly scheduled future registration as open", () => 
   assert.equal(result.applicationStatus, "Check source");
 });
 
+
+test("does not treat a future opening date as open after the phrase now open", () => {
+  const result = getOpportunityMetadata(
+    {
+      title: "Summer internship applications are now open from March 2027",
+      description: "The application window begins in March."
+    },
+    "Undergraduate",
+    new Date("2026-12-23T00:00:00Z")
+  );
+  assert.equal(result.isOpportunity, true);
+  assert.equal(result.applicationStatus, "Check source");
+});
+
 test("keeps explicitly open applications for a future intake year marked Open", () => {
   const result = getOpportunityMetadata(
     {
