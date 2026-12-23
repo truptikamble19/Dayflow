@@ -201,6 +201,10 @@ router.get("/opportunities", protect, async (req, res) => {
     const failedCategories = feedResults
       .filter((result) => result.error)
       .map((result) => result.error);
+    const staleCategories = feedResults
+      .filter((result) => result.stale)
+      .map((result) => result.error?.category)
+      .filter(Boolean);
     const opportunities = feedResults
       .flatMap((result) => result.items)
       .filter((item, index, array) =>
@@ -216,7 +220,8 @@ router.get("/opportunities", protect, async (req, res) => {
       
 // Classify opportunity leads without claiming that every announcement is open.
 const {
-  getOpportunityMetadata
+  getOpportunityMetadata,
+  isCurrentOpportunity
 } = require("../utils/pulseOpportunityUtils");
 
 const now = new Date();
@@ -231,16 +236,6 @@ function isRecentArticle(item, maxAgeDays = 90) {
   const cutoff = new Date(now.getTime() - maxAgeDays * 24 * 60 * 60 * 1000);
   return publishedDate >= cutoff &&
     publishedDate <= new Date(now.getTime() + 24 * 60 * 60 * 1000);
-}
-
-// Reject announcements explicitly referring only to previous years.
-function isCurrentOpportunity(item) {
-  const text = `${item.title} ${item.description}`;
-  const years = text.match(/\\b20\\d{2}\\b/g) || [];
-  const hasOldYearWithoutCurrentYear = years.some(
-    (year) => Number(year) < currentYear
-  ) && !years.includes(String(currentYear));
-  return !hasOldYearWithoutCurrentYear;
 }
 
 console.log("[PULSE DEBUG] Before freshness filter:", {
@@ -258,7 +253,7 @@ const opportunityItems = classifiedItems
   .filter((item) =>
     item.opportunityMeta.isOpportunity &&
     isRecentArticle(item) &&
-    isCurrentOpportunity(item)
+    isCurrentOpportunity(item, currentYear)
   )
   .map((item) => ({
     ...item,
@@ -396,7 +391,8 @@ if (isGlobal && wantsOpportunities) {
   feedStatus: {
     requestedCategories: categories.length,
     successfulCategories: categories.length - failedCategories.length,
-    failedCategories
+    failedCategories,
+    staleCategories
   },
 
   total: {

@@ -3,7 +3,8 @@ const assert = require("node:assert/strict");
 const {
   extractApplicationDeadline,
   getEducationLevelMatch,
-  getOpportunityMetadata
+  getOpportunityMetadata,
+  isCurrentOpportunity
 } = require("../utils/pulseOpportunityUtils");
 
 test("extracts an explicit day-first application deadline", () => {
@@ -57,4 +58,29 @@ test("only reports an education-level match when the article states a level", ()
   assert.equal(getEducationLevelMatch("Open to undergraduate and postgraduate students", "Undergraduate"), "Potential match");
   assert.equal(getEducationLevelMatch("For doctoral candidates only", "Undergraduate"), "May not match");
   assert.equal(getEducationLevelMatch("Students may apply", "Undergraduate"), "Not specified");
+});
+
+test("rejects opportunity announcements that only mention a previous year", () => {
+  assert.equal(
+    isCurrentOpportunity({ title: "2025 internship applications", description: "" }, 2026),
+    false
+  );
+});
+
+test("keeps current-year opportunities and announcements without a year", () => {
+  assert.equal(
+    isCurrentOpportunity({ title: "2026 scholarship applications", description: "Apply now" }, 2026),
+    true
+  );
+  assert.equal(
+    isCurrentOpportunity({ title: "Summer research internship", description: "" }, 2026),
+    true
+  );
+});
+
+test("keeps an announcement mentioning both a previous and current year", () => {
+  assert.equal(
+    isCurrentOpportunity({ title: "2025 programme report: 2026 applications open", description: "" }, 2026),
+    true
+  );
 });

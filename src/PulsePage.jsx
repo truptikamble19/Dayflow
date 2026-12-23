@@ -112,13 +112,29 @@ const loadOpportunities = async () => {
     );
 
     const failedCategories = data.feedStatus?.failedCategories || [];
-    setFeedWarning(
-      failedCategories.length
-        ? "Some feeds could not be refreshed: " +
-            failedCategories.map((item) => item.category).join(", ") +
-            ". Showing the results that were available."
-        : ""
-    );
+    const staleCategories = data.feedStatus?.staleCategories || [];
+    const warningParts = [];
+
+    if (staleCategories.length) {
+      warningParts.push(
+        "Showing previously saved results because these feeds could not be refreshed: " +
+          staleCategories.join(", ") + "."
+      );
+    }
+
+    const staleSet = new Set(staleCategories);
+    const unavailableCategories = failedCategories
+      .map((item) => item.category)
+      .filter((category) => category && !staleSet.has(category));
+
+    if (unavailableCategories.length) {
+      warningParts.push(
+        "No fresh or saved results are available for: " +
+          unavailableCategories.join(", ") + "."
+      );
+    }
+
+    setFeedWarning(warningParts.join(" "));
 
     setLastUpdated(new Date());
   } catch (err) {

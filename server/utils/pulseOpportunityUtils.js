@@ -109,5 +109,19 @@ function getOpportunityMetadata(item, educationLevel = "Other", now = new Date()
 module.exports = {
   extractApplicationDeadline,
   getEducationLevelMatch,
-  getOpportunityMetadata
+  getOpportunityMetadata,
+  isCurrentOpportunity
 };
+
+/**
+ * Excludes announcements that refer only to a previous calendar year.
+ * A current-year mention keeps an item eligible for further review.
+ */
+function isCurrentOpportunity(item, currentYear = new Date().getFullYear()) {
+  const text = `${item.title || ""} ${item.description || ""}`;
+  const years = text.match(/\b20\d{2}\b/g) || [];
+  const hasOldYearWithoutCurrentYear = years.some(
+    (year) => Number(year) < currentYear
+  ) && !years.includes(String(currentYear));
+  return !hasOldYearWithoutCurrentYear;
+}
