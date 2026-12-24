@@ -477,3 +477,18 @@ test("recognizes school-only eligibility stated with Arabic class numbers", () =
     "May not match"
   );
 });
+
+test("extracts day-first and month-first deadlines with ordinal suffixes", () => {
+  assert.equal(
+    extractApplicationDeadline("Apply by 15th January 2027."),
+    "2027-01-15"
+  );
+  assert.equal(
+    extractApplicationDeadline("Application deadline: January 15th, 2027."),
+    "2027-01-15"
+  );
+  assert.equal(
+    extractApplicationDeadline("Last date to apply: 2nd February 2027."),
+    "2027-02-02"
+  );
+});
