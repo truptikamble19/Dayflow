@@ -196,10 +196,15 @@ function getEducationLevelMatch(text = "", educationLevel = "") {
     Doctoral: /\b(?:not eligible for|ineligible for|not open to|closed to|excluding|except)\b[^.!?;]{0,80}\b(?:doctoral|ph\.?d\.?|doctorate|research scholar)\b|\b(?:doctoral|ph\.?d\.?|doctorate|research scholar)\b[^.!?;]{0,50}\b(?:students? )?(?:are )?(?:not eligible|cannot apply|may not apply|excluded)\b/i
   };
 
-  const mentioned = Object.entries(levelSignals)
-    .filter(([level, pattern]) => pattern.test(normalized) && !excludedLevelSignals[level].test(normalized))
+  const explicitlyExcluded = Object.entries(excludedLevelSignals)
+    .filter(([, pattern]) => pattern.test(normalized))
     .map(([level]) => level);
 
+  const mentioned = Object.entries(levelSignals)
+    .filter(([level, pattern]) => pattern.test(normalized) && !explicitlyExcluded.includes(level))
+    .map(([level]) => level);
+
+  if (explicitlyExcluded.includes(educationLevel)) return "May not match";
   if (mentioned.length === 0) return "Not specified";
   if (!levelSignals[educationLevel]) return "Check eligibility";
   return mentioned.includes(educationLevel) ? "Potential match" : "May not match";
