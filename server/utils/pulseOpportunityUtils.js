@@ -186,8 +186,18 @@ function getEducationLevelMatch(text = "", educationLevel = "") {
     Doctoral: /\b(?:open to|for|eligible for|available to|only for)\s+(?:doctoral|ph\.?d\.?|doctorate|research scholar)(?: students?| candidates?| applicants?)?\b|\b(?:doctoral|ph\.?d\.?|doctorate|research scholar)(?: students?| candidates?| applicants?)\s+(?:are )?(?:eligible|can apply|may apply)\b|\b(?:students?|candidates?|applicants?)\s+(?:currently\s+)?(?:pursuing|enrolled\s+in)\s+(?:a\s+)?(?:doctoral|ph\.?d\.?|doctorate|research scholar)\b/i
   };
 
+  // A level mentioned in an exclusion clause must not be treated as eligible.
+  // Keep this conservative: when an article explicitly says a level is not
+  // eligible, that negative evidence takes precedence over a generic mention.
+  const excludedLevelSignals = {
+    School: /\\b(?:not eligible for|ineligible for|not open to|closed to|excluding|except)\\b[^.!?;]{0,80}\\b(?:high school|secondary school|school) students?\\b|\\b(?:high school|secondary school|school) students?\\b[^.!?;]{0,50}\\b(?:are )?(?:not eligible|cannot apply|may not apply|excluded)\\b/i,
+    Undergraduate: /\\b(?:not eligible for|ineligible for|not open to|closed to|excluding|except)\\b[^.!?;]{0,80}\\b(?:undergraduate|undergrad|bachelor'?s?|b\\.?tech|b\\.?e\\.?|b\\.?sc\\.?|b\\.?com|b\\.?a\\.?)\\b|\\b(?:undergraduate|undergrad|bachelor'?s?|b\\.?tech|b\\.?e\\.?|b\\.?sc\\.?|b\\.?com|b\\.?a\\.?)\\b[^.!?;]{0,50}\\b(?:students? )?(?:are )?(?:not eligible|cannot apply|may not apply|excluded)\\b/i,
+    Postgraduate: /\\b(?:not eligible for|ineligible for|not open to|closed to|excluding|except)\\b[^.!?;]{0,80}\\b(?:postgraduate|postgrad|master'?s?|m\\.?tech|m\\.?sc\\.?|m\\.?ba|m\\.?com)\\b|\\b(?:postgraduate|postgrad|master'?s?|m\\.?tech|m\\.?sc\\.?|m\\.?ba|m\\.?com)\\b[^.!?;]{0,50}\\b(?:students? )?(?:are )?(?:not eligible|cannot apply|may not apply|excluded)\\b/i,
+    Doctoral: /\\b(?:not eligible for|ineligible for|not open to|closed to|excluding|except)\\b[^.!?;]{0,80}\\b(?:doctoral|ph\\.?d\\.?|doctorate|research scholar)\\b|\\b(?:doctoral|ph\\.?d\\.?|doctorate|research scholar)\\b[^.!?;]{0,50}\\b(?:students? )?(?:are )?(?:not eligible|cannot apply|may not apply|excluded)\\b/i
+  };
+
   const mentioned = Object.entries(levelSignals)
-    .filter(([, pattern]) => pattern.test(normalized))
+    .filter(([level, pattern]) => pattern.test(normalized) && !excludedLevelSignals[level].test(normalized))
     .map(([level]) => level);
 
   if (mentioned.length === 0) return "Not specified";
