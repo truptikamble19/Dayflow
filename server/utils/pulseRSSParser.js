@@ -68,7 +68,8 @@ function parseRSS(xml = "", category = "General News") {
     const linkElements = [...record.matchAll(/<(?:[\w.-]+:)?link\b([^>]*)\/?\s*>/gi)];
     const preferredLink = linkElements.find(([, attrs]) => {
       const rel = attrs.match(/\brel=["']([^"']+)["']/i)?.[1];
-      return !rel || rel === "alternate";
+      // Atom permits the registered relation IRI as well as the short token.
+      return !rel || /^(?:alternate|https?:\/\/www\.iana\.org\/assignments\/relation\/alternate)$/i.test(rel);
     });
     const href = preferredLink?.[1]?.match(/\bhref=["']([^"']+)["']/i)?.[1];
     const rssLink = readTag(record, ["link"]);
