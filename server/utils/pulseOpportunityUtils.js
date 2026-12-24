@@ -15,7 +15,10 @@ const ACTIONABLE_OPPORTUNITY_SIGNALS =
   /\b(?:apply now|applications? (?:are )?(?:now )?open|now accepting applications|register now|registration (?:is )?(?:now )?open|apply by|application deadline|last date to apply|invites? applications?|applications? invited|call for applications)\b/i;
 
 const NON_OPPORTUNITY_NEWS_CONTEXT =
-  /\b(?:report|study|survey|analysis|trends?|statistics|fraud|scam|budget|spending|policy|market|history|research finds)\b/i;
+  /\b(?:report|study|survey|analysis|trends?|statistics|fraud|scam|budget|spending|policy|market|history|research finds|roundup|list of scholarships|top \d+ .*scholarships?|records? \d|internship placement|placement rate|how .{0,80}(?:landed|secured|got) .{0,50}internship|profile of .{0,50}intern)\b/i;
+
+const GENERAL_FUNDING_NEWS_CONTEXT =
+  /\b(?:grants? to strengthen .{0,80}(?:ties|cooperation|collaboration)|funding awarded to .{0,80}(?:institutions?|universities?|research centres?)|awards? .*research ties)\b/i;
 
 // Coverage of a completed event is not an application opportunity unless the
 // same item also contains an explicit application/registration action.
@@ -104,7 +107,7 @@ function validUTCDate(year, month, day) {
   return date;
 }
 
-function parseDateCandidate(candidate) {
+function parseDateCandidate(candidate, now = new Date()) {
   const value = candidate.trim().replace(/[,\.]/g, " ").replace(/\s+/g, " ");
 
   let match = value.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
@@ -126,20 +129,51 @@ function parseDateCandidate(candidate) {
     return validUTCDate(Number(match[3]), MONTHS[match[1].toLowerCase()], Number(match[2]));
   }
 
+  // Headlines often omit the year ("Apply by December 11"). Use the current
+  // year unless that date is more than six months in the past, in which case
+  // it most likely refers to the next application cycle.
+  match = value.match(/^(\d{1,2})\s+([a-z]+)$/i);
+  if (match && MONTHS[match[2].toLowerCase()] !== undefined) {
+    const month = MONTHS[match[2].toLowerCase()];
+    const day = Number(match[1]);
+    let year = now.getUTCFullYear();
+    let date = validUTCDate(year, month, day);
+    if (!date) return null;
+    if (date.getTime() < now.getTime() - 183 * 24 * 60 * 60 * 1000) {
+      year += 1;
+      date = validUTCDate(year, month, day);
+    }
+    return date;
+  }
+
+  match = value.match(/^([a-z]+)\s+(\d{1,2})$/i);
+  if (match && MONTHS[match[1].toLowerCase()] !== undefined) {
+    const month = MONTHS[match[1].toLowerCase()];
+    const day = Number(match[2]);
+    let year = now.getUTCFullYear();
+    let date = validUTCDate(year, month, day);
+    if (!date) return null;
+    if (date.getTime() < now.getTime() - 183 * 24 * 60 * 60 * 1000) {
+      year += 1;
+      date = validUTCDate(year, month, day);
+    }
+    return date;
+  }
+
   return null;
 }
 
-function extractApplicationDeadline(text = "") {
+function extractApplicationDeadline(text = "", now = new Date()) {
   const marker = /\b(?:apply by|application deadline|applications? close on|applications? closing date|last date to apply|closing date|deadline)\b\s*(?:(?:is)\s+|[:：-]?\s*)/i;
   const match = marker.exec(text);
   if (!match) return null;
 
   const remainder = text.slice(match.index + match[0].length);
-  const datePattern = /\b(?:\d{4}-\d{1,2}-\d{1,2}|\d{1,2}[\/.-]\d{1,2}[\/.-]\d{4}|\d{1,2}\s+(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\s*,?\s*\d{4}|(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\s+\d{1,2},?\s+\d{4})\b/i;
+  const datePattern = /\b(?:\d{4}-\d{1,2}-\d{1,2}|\d{1,2}[\/.-]\d{1,2}[\/.-]\d{4}|\d{1,2}\s+(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)(?:\s*,?\s*\d{4})?|(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\s+\d{1,2}(?:,?\s+\d{4})?)\b/i;
   const dateMatch = remainder.match(datePattern);
   if (!dateMatch) return null;
 
-  const parsed = parseDateCandidate(dateMatch[0]);
+  const parsed = parseDateCandidate(dateMatch[0], now);
   return parsed ? parsed.toISOString().slice(0, 10) : null;
 }
 
@@ -164,7 +198,8 @@ function getEducationLevelMatch(text = "", educationLevel = "") {
 function getOpportunityMetadata(item, educationLevel = "Other", now = new Date()) {
   const text = String(item.title || "") + " " + String(item.description || "");
   const mentionsOpportunity = OPPORTUNITY_KEYWORDS.test(text);
-  const isNonOpportunityNews = NON_OPPORTUNITY_NEWS_CONTEXT.test(text);
+  const isNonOpportunityNews = NON_OPPORTUNITY_NEWS_CONTEXT.test(text) ||
+    GENERAL_FUNDING_NEWS_CONTEXT.test(text);
   const hasActionableSignal = ACTIONABLE_OPPORTUNITY_SIGNALS.test(text);
   const isEventCoverage = EVENT_COVERAGE_CONTEXT.test(text);
   const isCompletedOpportunityCoverage = COMPLETED_OPPORTUNITY_CONTEXT.test(text);
@@ -172,7 +207,7 @@ function getOpportunityMetadata(item, educationLevel = "Other", now = new Date()
     (!isNonOpportunityNews || hasActionableSignal) &&
     (!isEventCoverage || hasActionableSignal) &&
     (!isCompletedOpportunityCoverage || hasActionableSignal);
-  const deadline = extractApplicationDeadline(text);
+  const deadline = extractApplicationDeadline(text, now);
   const deadlineDate = deadline ? new Date(deadline + "T23:59:59.999Z") : null;
   const deadlinePassed = deadlineDate && deadlineDate < now;
   const closed = CLOSED_SIGNALS.test(text) || Boolean(deadlinePassed);
