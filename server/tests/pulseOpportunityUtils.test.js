@@ -455,3 +455,25 @@ test("filters institutional research funding news from student opportunity leads
   );
   assert.equal(result.isOpportunity, false);
 });
+
+
+test("recognizes school-only eligibility stated as Classes VI-VIII", () => {
+  const result = getOpportunityMetadata(
+    {
+      title: "SCIENCE NEXT Kal Ke Sapne Aaj Ki Khoj Poster Competition",
+      description: "A national poster-making competition inviting school students of Classes VI–VIII."
+    },
+    "Undergraduate",
+    new Date("2026-12-24T00:00:00Z")
+  );
+
+  assert.equal(result.isOpportunity, true);
+  assert.equal(result.eligibilityStatus, "May not match");
+});
+
+test("recognizes school-only eligibility stated with Arabic class numbers", () => {
+  assert.equal(
+    getEducationLevelMatch("Open to school students from Classes 6-8", "Undergraduate"),
+    "May not match"
+  );
+});
