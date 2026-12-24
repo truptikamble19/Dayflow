@@ -86,6 +86,26 @@ test("does not infer eligibility from explicitly excluded education levels", () 
   );
 });
 
+
+test("reports a mismatch when the user's education level is explicitly excluded", () => {
+  assert.equal(
+    getEducationLevelMatch("The programme is not open to undergraduate students.", "Undergraduate"),
+    "May not match"
+  );
+  assert.equal(
+    getEducationLevelMatch("Postgraduate applicants are not eligible.", "Postgraduate"),
+    "May not match"
+  );
+  assert.equal(
+    getEducationLevelMatch("Doctoral candidates cannot apply.", "Doctoral"),
+    "May not match"
+  );
+  assert.equal(
+    getEducationLevelMatch("The programme is not open to undergraduate students.", "Postgraduate"),
+    "Not specified"
+  );
+});
+
 test("recognizes degree programmes stated as currently pursuing or enrolled", () => {
   assert.equal(
     getEducationLevelMatch("Candidates currently pursuing B.Tech may apply", "Undergraduate"),
