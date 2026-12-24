@@ -8,11 +8,11 @@ function createFeedCache({
   const inFlight = new Map();
   const failures = new Map();
 
-  async function get(key, fetcher) {
+  async function get(key, fetcher, { forceRefresh = false } = {}) {
     const now = clock();
     const cached = entries.get(key);
 
-    if (cached && cached.expiresAt > now) {
+    if (cached && cached.expiresAt > now && !forceRefresh) {
       // Refresh insertion order so recently used entries survive eviction.
       entries.delete(key);
       entries.set(key, cached);
