@@ -66,6 +66,26 @@ test("only reports an education-level match when the article states a level", ()
   assert.equal(getEducationLevelMatch("Students may apply", "Undergraduate"), "Not specified");
 });
 
+
+test("recognizes degree programmes stated as currently pursuing or enrolled", () => {
+  assert.equal(
+    getEducationLevelMatch("Candidates currently pursuing B.Tech may apply", "Undergraduate"),
+    "Potential match"
+  );
+  assert.equal(
+    getEducationLevelMatch("Students enrolled in M.Tech are eligible", "Postgraduate"),
+    "Potential match"
+  );
+  assert.equal(
+    getEducationLevelMatch("Applicants pursuing Ph.D. may apply", "Doctoral"),
+    "Potential match"
+  );
+  assert.equal(
+    getEducationLevelMatch("Candidates currently pursuing M.Tech may apply", "Undergraduate"),
+    "May not match"
+  );
+});
+
 test("rejects opportunity announcements that only mention a previous year", () => {
   assert.equal(
     isCurrentOpportunity({ title: "2025 internship applications", description: "" }, 2026),
