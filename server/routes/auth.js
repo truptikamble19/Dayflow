@@ -277,6 +277,16 @@ router.put("/education-profile", authMiddleware, async (req, res) => {
       });
     }
 
+    if (
+      preferredCategories !== undefined &&
+      preferredCategories.length === 0
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Select at least one preferred category.",
+      });
+    }
+
     const updates = {};
 
     if (educationLevel !== undefined) {
