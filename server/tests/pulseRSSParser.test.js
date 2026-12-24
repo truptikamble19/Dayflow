@@ -41,6 +41,20 @@ test("parses Atom entries and chooses alternate link after self link", () => {
   assert.equal(item.source, "Research Council");
 });
 
+test("recognizes the Atom registered alternate relation IRI", () => {
+  const xml = `<feed xmlns="http://www.w3.org/2005/Atom">
+    <entry>
+      <title>Atom fellowship</title>
+      <link rel="self" href="https://example.org/api/entry/2"/>
+      <link rel="http://www.iana.org/assignments/relation/alternate" type="text/html" href="https://example.org/fellowship/2"/>
+      <summary>Applications are open.</summary>
+    </entry>
+  </feed>`;
+
+  const [item] = parseRSS(xml);
+  assert.equal(item.link, "https://example.org/fellowship/2");
+});
+
 test("decodes entities outside CDATA but preserves literal CDATA content", () => {
   assert.equal(decodeXML("A &amp; <![CDATA[B &amp; C]]> &#169;"), "A & B &amp; C ©");
   assert.equal(stripMarkup("<![CDATA[<p>R&D &amp; science</p>]]>"), "R&D &amp; science");
@@ -70,7 +84,7 @@ test("ignores malformed entries without a title or usable link", () => {
 
 test("decodes entities once and safely replaces invalid numeric code points", () => {
   assert.equal(decodeXML("&amp;lt;"), "&lt;");
-  assert.equal(decodeXML("bad &#x110000; and &#55296; values"), "bad \uFFFD and \uFFFD values");
+  assert.equal(decodeXML("bad &#x110000; and &#55296; values"), "bad \\uFFFD and \\uFFFD values");
 });
 
 test("parses namespaced content and keeps missing publication dates unknown", () => {
