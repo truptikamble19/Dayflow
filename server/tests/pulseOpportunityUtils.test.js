@@ -106,6 +106,40 @@ test("reports a mismatch when the user's education level is explicitly excluded"
   );
 });
 
+test("recognizes UG and PG abbreviations in positive eligibility wording", () => {
+  assert.equal(
+    getEducationLevelMatch("Open to UG students.", "Undergraduate"),
+    "Potential match"
+  );
+  assert.equal(
+    getEducationLevelMatch("PG applicants are eligible.", "Postgraduate"),
+    "Potential match"
+  );
+  assert.equal(
+    getEducationLevelMatch("Open to PG students.", "Undergraduate"),
+    "May not match"
+  );
+});
+
+test("recognizes UG and PG abbreviations in explicit exclusion wording", () => {
+  assert.equal(
+    getEducationLevelMatch("UG students are not eligible.", "Undergraduate"),
+    "May not match"
+  );
+  assert.equal(
+    getEducationLevelMatch("PG applicants are not eligible.", "Postgraduate"),
+    "May not match"
+  );
+  assert.equal(
+    getEducationLevelMatch("PG candidates cannot apply.", "Postgraduate"),
+    "May not match"
+  );
+  assert.equal(
+    getEducationLevelMatch("UG students are not eligible.", "Postgraduate"),
+    "Not specified"
+  );
+});
+
 test("recognizes degree programmes stated as currently pursuing or enrolled", () => {
   assert.equal(
     getEducationLevelMatch("Candidates currently pursuing B.Tech may apply", "Undergraduate"),
