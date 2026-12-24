@@ -204,7 +204,7 @@ const classifiedItems = opportunities.map((item) => ({
 const opportunityItems = dedupeSimilarOpportunities(classifiedItems
   .filter((item) =>
     item.opportunityMeta.isOpportunity &&
-    isRecentArticle(item) &&
+    isRecentArticle(item, 45) &&
     isCurrentOpportunity(item, currentYear)
   )
   .map((item) => ({
@@ -213,7 +213,10 @@ const opportunityItems = dedupeSimilarOpportunities(classifiedItems
     applicationStatus: item.opportunityMeta.applicationStatus,
     deadline: item.opportunityMeta.deadline,
     eligibilityStatus: item.opportunityMeta.eligibilityStatus,
-    freshness: "Recently published",
+    freshness: (() => {
+      const ageDays = Math.max(0, Math.floor((now.getTime() - new Date(item.publishedAt).getTime()) / (24 * 60 * 60 * 1000)));
+      return ageDays === 0 ? "Published today" : ageDays === 1 ? "Published 1 day ago" : `Published ${ageDays} days ago`;
+    })(),
     opportunityMeta: undefined
   })));
 
