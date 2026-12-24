@@ -585,3 +585,13 @@ test("extracts day-first and month-first deadlines with ordinal suffixes", () =>
     "2027-02-02"
   );
 });
+
+test("keeps separate annual editions while deduplicating copies of the same edition", () => {
+  const items = [
+    { title: "Google 2027 Summer Internship Programme for Engineering Students" },
+    { title: "Google 2028 Summer Internship Programme for Engineering Students" },
+    { title: "Google Summer Internship Programme 2027 for Engineering Students - Careers News" }
+  ];
+
+  assert.deepEqual(dedupeSimilarOpportunities(items), [items[0], items[1]]);
+});

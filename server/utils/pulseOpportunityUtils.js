@@ -49,7 +49,8 @@ function getOpportunityTitleFingerprint(item = {}) {
     .map((token) => token.length > 4 && token.endsWith("s") ? token.slice(0, -1) : token);
   return {
     tokens: new Set(tokens),
-    numbers: new Set(tokens.filter((token) => /^\d+$/.test(token) && Number(token) >= 40 && Number(token) < 1900))
+    numbers: new Set(tokens.filter((token) => /^\d+$/.test(token) && Number(token) >= 40 && Number(token) < 1900)),
+    years: new Set(tokens.filter((token) => /^\d{4}$/.test(token) && Number(token) >= 1900 && Number(token) <= 2199))
   };
 }
 
@@ -71,6 +72,15 @@ function dedupeSimilarOpportunities(items = []) {
           [...candidate.numbers].some((number) => !existing.numbers.has(number))
         ) return false;
       }
+
+      // If both headlines identify an edition year, different years mean
+      // different opportunities. A missing year alone must not block a
+      // match when the other numeric identifiers still agree.
+      if (
+        candidate.years.size &&
+        existing.years.size &&
+        ![...candidate.years].some((year) => existing.years.has(year))
+      ) return false;
 
       let shared = 0;
       for (const token of candidate.tokens) {
