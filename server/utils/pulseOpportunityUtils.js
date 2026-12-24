@@ -49,7 +49,7 @@ function getOpportunityTitleFingerprint(item = {}) {
     .map((token) => token.length > 4 && token.endsWith("s") ? token.slice(0, -1) : token);
   return {
     tokens: new Set(tokens),
-    numbers: new Set(tokens.filter((token) => /^\d+$/.test(token) && Number(token) >= 40 && Number(token) < 1900))
+    numbers: new Set(tokens.filter((token) => /^\d+$/.test(token) && Number(token) >= 40 && Number(token) < 10000))
   };
 }
 
