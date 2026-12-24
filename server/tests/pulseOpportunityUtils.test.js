@@ -74,7 +74,7 @@ test("does not infer eligibility from explicitly excluded education levels", () 
   );
   assert.equal(
     getEducationLevelMatch("The programme is not open to undergraduate students.", "Undergraduate"),
-    "Not specified"
+    "May not match"
   );
   assert.equal(
     getEducationLevelMatch("Doctoral students are not eligible; undergraduate students may apply.", "Doctoral"),
