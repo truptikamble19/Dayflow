@@ -1,4 +1,8 @@
 const { parseRSS } = require("../utils/pulseRSSParser");
+const {
+  getPulseRetryAfterMs,
+  getPulseRetryDelay
+} = require("../utils/pulseFeedUtils");
 
 const queries = [
   {
@@ -16,25 +20,6 @@ const queries = [
 ];
 
 const MAX_ATTEMPTS = 3;
-const MAX_RETRY_DELAY_MS = 5000;
-
-function getRetryDelay(retryAfter, attempt) {
-  if (retryAfter) {
-    const seconds = Number(retryAfter);
-    const retryAt = Date.parse(retryAfter);
-    const requestedDelay = Number.isFinite(seconds)
-      ? seconds * 1000
-      : Number.isFinite(retryAt)
-        ? retryAt - Date.now()
-        : null;
-
-    if (requestedDelay !== null) {
-      return Math.min(MAX_RETRY_DELAY_MS, Math.max(0, requestedDelay));
-    }
-  }
-
-  return Math.min(MAX_RETRY_DELAY_MS, 1000 * (attempt + 1));
-}
 
 function wait(milliseconds) {
   return new Promise((resolve) => setTimeout(resolve, milliseconds));
@@ -69,7 +54,14 @@ async function fetchAndParse(query) {
         lastError = error;
         await response.body?.cancel().catch(() => {});
         if (attempt < MAX_ATTEMPTS - 1) {
-          const delay = getRetryDelay(response.headers.get("retry-after"), attempt);
+          const retryAfter = response.headers.get("retry-after");
+          const delay = getPulseRetryDelay(retryAfter, attempt);
+          if (delay === null) {
+            error.retryAfterMs = getPulseRetryAfterMs(retryAfter);
+            error.deferRetry = true;
+            throw error;
+          }
+
           console.warn(
             "Google News returned HTTP " + response.status +
             "; retrying in " + delay + "ms (attempt " + (attempt + 2) +
@@ -95,11 +87,11 @@ async function fetchAndParse(query) {
     } catch (error) {
       lastError = error;
       const retryable = !error.status || error.status === 429 || error.status >= 500;
-      if (!retryable || attempt === MAX_ATTEMPTS - 1) {
+      if (error.deferRetry || !retryable || attempt === MAX_ATTEMPTS - 1) {
         throw error;
       }
 
-      const delay = getRetryDelay(null, attempt);
+      const delay = getPulseRetryDelay(null, attempt);
       console.warn(
         "Google News request failed: " + error.message +
         "; retrying in " + delay + "ms (attempt " + (attempt + 2) +
