@@ -132,6 +132,49 @@ test("Pulse opportunities uses the authenticated user's saved profile and report
   }
 });
 
+test("Pulse uses default categories when a saved profile has none selected", async () => {
+  process.env.JWT_SECRET = JWT_SECRET;
+  const profile = {
+    educationLevel: "Undergraduate",
+    stream: "Engineering & Technology",
+    specialization: "Pulse Empty Category Recovery Test",
+    preferredCategories: [],
+    preferredRegion: "India"
+  };
+  const restoreUserLookup = mockUserLookup({ educationProfile: profile });
+  const originalFetch = global.fetch;
+  const requestedUrls = [];
+
+  global.fetch = async (url) => {
+    requestedUrls.push(String(url));
+    return {
+      ok: true,
+      status: 200,
+      text: async () => "<rss version=\"2.0\"><channel></channel></rss>"
+    };
+  };
+
+  try {
+    await withPulseServer(async (url) => {
+      const response = await originalFetch(url, {
+        headers: { Authorization: `Bearer ${tokenFor()}` }
+      });
+      const body = await response.json();
+
+      assert.equal(response.status, 200);
+      assert.deepEqual(body.profile.preferredCategories, [
+        "Industry News",
+        "Student Opportunities"
+      ]);
+      assert.equal(body.feedStatus.requestedCategories, 2);
+      assert.equal(requestedUrls.length, 2);
+    });
+  } finally {
+    global.fetch = originalFetch;
+    restoreUserLookup();
+  }
+});
+
 test("Pulse opportunities rejects an invalid bearer token", async () => {
   process.env.JWT_SECRET = JWT_SECRET;
 
