@@ -108,7 +108,7 @@ function validUTCDate(year, month, day) {
 }
 
 function parseDateCandidate(candidate, now = new Date()) {
-  const value = candidate.trim().replace(/[,\.]/g, " ").replace(/\s+/g, " ");
+  const value = candidate.trim().replace(/\b(\d{1,2})(?:st|nd|rd|th)\b/gi, "$1").replace(/[,\.]/g, " ").replace(/\s+/g, " ");
 
   let match = value.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
   if (match) return validUTCDate(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
@@ -169,7 +169,7 @@ function extractApplicationDeadline(text = "", now = new Date()) {
   if (!match) return null;
 
   const remainder = text.slice(match.index + match[0].length);
-  const datePattern = /\b(?:\d{4}-\d{1,2}-\d{1,2}|\d{1,2}[\/.-]\d{1,2}[\/.-]\d{4}|\d{1,2}\s+(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)(?:\s*,?\s*\d{4})?|(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\s+\d{1,2}(?:,?\s+\d{4})?)\b/i;
+  const datePattern = /\b(?:\d{4}-\d{1,2}-\d{1,2}|\d{1,2}[\/.-]\d{1,2}[\/.-]\d{4}|\d{1,2}(?:st|nd|rd|th)?\s+(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)(?:\s*,?\s*\d{4})?|(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\s+\d{1,2}(?:st|nd|rd|th)?(?:,?\s+\d{4})?)\b/i;
   const dateMatch = remainder.match(datePattern);
   if (!dateMatch) return null;
 
