@@ -180,9 +180,10 @@ const loadOpportunities = async () => {
 };
 
 savedProfile.preferredCategories =
-  Array.isArray(savedProfile.preferredCategories)
+  Array.isArray(savedProfile.preferredCategories) &&
+  savedProfile.preferredCategories.length > 0
     ? savedProfile.preferredCategories
-    : [];
+    : DEFAULT_PROFILE.preferredCategories;
 
 setProfile(savedProfile);
 
@@ -208,23 +209,32 @@ await loadOpportunities();
   };
 
   const toggleCategory = (category) => {
-    setProfile((previous) => {
-      const selected = previous.preferredCategories || [];
+    const selected = profile.preferredCategories || [];
 
-      return {
-        ...previous,
-        preferredCategories: selected.includes(category)
-          ? selected.filter((item) => item !== category)
-          : [...selected, category],
-      };
-    });
+    if (selected.includes(category) && selected.length === 1) {
+      setError("Select at least one category to keep your Pulse feed active.");
+      return;
+    }
 
+    setProfile((previous) => ({
+      ...previous,
+      preferredCategories: selected.includes(category)
+        ? selected.filter((item) => item !== category)
+        : [...selected, category],
+    }));
+
+    setError("");
     setSuccess("");
   };
 
   // Save preferences to MongoDB.
   const saveProfile = async (event) => {
     event.preventDefault();
+
+    if (!profile.preferredCategories?.length) {
+      setError("Select at least one category to keep your Pulse feed active.");
+      return;
+    }
 
     setSaving(true);
     setError("");
