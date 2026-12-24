@@ -12,8 +12,8 @@ function decodeXML(value = "") {
       return namedEntities[entity];
     }
 
-    const decimal = entity.match(/^#(\\d+)$/);
-    const hexadecimal = entity.match(/^#x([\\da-f]+)$/i);
+    const decimal = entity.match(/^#(\d+)$/);
+    const hexadecimal = entity.match(/^#x([\da-f]+)$/i);
     if (!decimal && !hexadecimal) return "&" + entity + ";";
 
     const codePoint = decimal
@@ -25,7 +25,7 @@ function decodeXML(value = "") {
       codePoint < 0 ||
       codePoint > 0x10FFFF ||
       (codePoint >= 0xD800 && codePoint <= 0xDFFF)
-    ) return "\\uFFFD";
+    ) return "\uFFFD";
 
     return String.fromCodePoint(codePoint);
   };
@@ -33,30 +33,30 @@ function decodeXML(value = "") {
   // XML entities are not interpreted inside CDATA sections. Process both
   // constructs in one pass so entity-like text in CDATA remains untouched.
   return String(value).replace(
-    /<!\\[CDATA\\[([\\s\\S]*?)\\]\\]>|&([^;\\s]+);/g,
+    /<!\[CDATA\[([\s\S]*?)\]\]>|&([^;\s]+);/g,
     (match, cdata, entity) => cdata !== undefined ? cdata : decodeEntity(entity)
   );
 }
 
 function stripMarkup(value = "") {
   return decodeXML(value)
-    .replace(/<script\\b[^>]*>[\\s\\S]*?<\\/script>/gi, " ")
-    .replace(/<style\\b[^>]*>[\\s\\S]*?<\\/style>/gi, " ")
+    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, " ")
+    .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, " ")
     .replace(/<[^>]+>/g, " ")
-    .replace(/\\s+/g, " ")
+    .replace(/\s+/g, " ")
     .trim();
 }
 
 // Supports RSS item records and Atom entry records, including namespaced tags.
 function parseRSS(xml = "", category = "General News") {
   const records = [
-    ...String(xml).matchAll(/<(item|entry)\\b[^>]*>([\\s\\S]*?)<\\/\\1>/gi)
+    ...String(xml).matchAll(/<(item|entry)\b[^>]*>([\s\S]*?)<\/\1>/gi)
   ];
 
   const readTag = (record, names) => {
     for (const name of names) {
       const match = record.match(
-        new RegExp("<(?:[\\\\w.-]+:)?"+ name + "\\\\b[^>]*>([\\\\s\\\\S]*?)</(?:[\\\\w.-]+:)?"+ name + "\\\\s*>", "i")
+        new RegExp("<(?:[\\w.-]+:)?" + name + "\\b[^>]*>([\\s\\S]*?)</(?:[\\w.-]+:)?" + name + "\\s*>", "i")
       );
       if (match) return match[1].trim();
     }
@@ -65,13 +65,13 @@ function parseRSS(xml = "", category = "General News") {
 
   return records.map(([, recordType, record]) => {
     const title = stripMarkup(readTag(record, ["title"]));
-    const linkElements = [...record.matchAll(/<(?:[\\w.-]+:)?link\\b([^>]*)\\/?\\s*>/gi)];
+    const linkElements = [...record.matchAll(/<(?:[\w.-]+:)?link\b([^>]*)\/?\s*>/gi)];
     const preferredLink = linkElements.find(([, attrs]) => {
-      const rel = attrs.match(/\\brel=["']([^"']+)["']/i)?.[1];
+      const rel = attrs.match(/\brel=["']([^"']+)["']/i)?.[1];
       // Atom permits the registered relation IRI as well as the short token.
-      return !rel || /^(?:alternate|https?:\\/\\/www\\.iana\\.org\\/assignments\\/relation\\/alternate)$/i.test(rel);
+      return !rel || /^(?:alternate|https?:\/\/www\.iana\.org\/assignments\/relation\/alternate)$/i.test(rel);
     });
-    const href = preferredLink?.[1]?.match(/\\bhref=["']([^"']+)["']/i)?.[1];
+    const href = preferredLink?.[1]?.match(/\bhref=["']([^"']+)["']/i)?.[1];
     const rssLink = readTag(record, ["link"]);
     const link = href ? decodeXML(href) : stripMarkup(rssLink);
     const description = stripMarkup(
