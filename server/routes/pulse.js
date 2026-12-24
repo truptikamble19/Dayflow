@@ -132,9 +132,10 @@ router.get("/opportunities", protect, async (req, res) => {
 
     const profile = user.educationProfile || {};
 
-    const categories = Array.isArray(profile.preferredCategories)
+    const categories = Array.isArray(profile.preferredCategories) &&
+      profile.preferredCategories.length > 0
       ? profile.preferredCategories
-      : ["Student Opportunities"];
+      : ["Industry News", "Student Opportunities"];
 
     const feedResults = await Promise.all(
       categories.map((category) => {
