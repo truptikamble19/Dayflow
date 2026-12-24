@@ -606,3 +606,34 @@ test("keeps adjacent academic-year cycles separate during opportunity deduplicat
 
   assert.deepEqual(dedupeSimilarOpportunities(items), [items[0], items[1]]);
 });
+
+
+test("recognizes the common open for applications announcement wording", () => {
+  for (const title of [
+    "Summer internship now open for applications",
+    "Research fellowship open for applications"
+  ]) {
+    const result = getOpportunityMetadata(
+      { title, description: "" },
+      "Undergraduate",
+      new Date("2026-12-24T00:00:00Z")
+    );
+    assert.equal(result.isOpportunity, true);
+    assert.equal(result.applicationStatus, "Open");
+  }
+});
+
+test("does not mark a future open for applications announcement as already open", () => {
+  for (const title of [
+    "Summer internship will open for applications in January 2027",
+    "Research fellowship will be open for applications next month"
+  ]) {
+    const result = getOpportunityMetadata(
+      { title, description: "" },
+      "Undergraduate",
+      new Date("2026-12-24T00:00:00Z")
+    );
+    assert.equal(result.isOpportunity, true);
+    assert.equal(result.applicationStatus, "Check source");
+  }
+});

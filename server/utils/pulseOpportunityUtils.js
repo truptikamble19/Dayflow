@@ -5,14 +5,14 @@ const CLOSED_SIGNALS =
   /\b(?:applications? (?:are )?closed|no longer accepting applications|application period (?:has )?ended|registration (?:is )?closed|closed for applications|position (?:has been )?filled|(?:application|registration|opportunity|deadline) (?:has )?expired|expired (?:application|registration|opportunity|deadline))\b/i;
 
 const OPEN_SIGNALS =
-  /\b(?:apply now|applications? (?:are )?(?:now )?open|now accepting applications|register now|registration (?:is )?(?:now )?open)\b/i;
+  /\b(?:apply now|applications? (?:are )?(?:now )?open|(?:now )?open for applications|now accepting applications|register now|registration (?:is )?(?:now )?open)\b/i;
 
 // A future scheduled opening is not evidence that applications are open today.
 const FUTURE_OPENING_SIGNALS =
-  /\b(?:applications?|registration)\s+(?:(?:are|will)\s+)?(?:now\s+)?open\s+(?:on|from|in|starting|beginning|soon|shortly|next)\b|\b(?:applications?|registration)\s+will\s+open\b/i;
+  /\b(?:applications?|registration)\s+(?:(?:are|will)\s+)?(?:now\s+)?open\s+(?:on|from|in|starting|beginning|soon|shortly|next)\b|\b(?:applications?|registration)\s+will\s+open\b|\bwill\s+(?:soon\s+)?open\s+for\s+applications\b|\bwill\s+be\s+open\s+for\s+applications\b/i;
 
 const ACTIONABLE_OPPORTUNITY_SIGNALS =
-  /\b(?:apply now|applications? (?:are )?(?:now )?open|now accepting applications|register now|registration (?:is )?(?:now )?open|apply by|application deadline|last date to apply|invites? applications?|applications? invited|call for applications)\b/i;
+  /\b(?:apply now|applications? (?:are )?(?:now )?open|(?:now )?open for applications|now accepting applications|register now|registration (?:is )?(?:now )?open|apply by|application deadline|last date to apply|invites? applications?|applications? invited|call for applications)\b/i;
 
 const NON_OPPORTUNITY_NEWS_CONTEXT =
   /\b(?:report|study|survey|analysis|trends?|statistics|fraud|scam|budget|spending|policy|market|history|research finds|roundup|list of scholarships|top \d+ .*scholarships?|records? \d|internship placement|placement rate|how .{0,80}(?:landed|secured|got) .{0,50}internship|profile of .{0,50}intern)\b/i;
