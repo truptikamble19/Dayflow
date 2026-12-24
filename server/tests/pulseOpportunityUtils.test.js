@@ -400,3 +400,58 @@ test("keeps explicit internship application openings as opportunities", () => {
   assert.equal(result.isOpportunity, true);
   assert.equal(result.applicationStatus, "Open");
 });
+
+
+test("parses a yearless deadline in the current year and marks it expired", () => {
+  const result = getOpportunityMetadata(
+    {
+      title: "DRDO Paid Internship: 45 vacancies, apply by December 11",
+      description: ""
+    },
+    "Undergraduate",
+    new Date("2026-12-24T00:00:00Z")
+  );
+  assert.equal(result.deadline, "2026-12-11");
+  assert.equal(result.applicationStatus, "Closed");
+});
+
+test("parses a yearless January deadline as the next year near year end", () => {
+  const result = getOpportunityMetadata(
+    {
+      title: "Research internship, apply by January 15",
+      description: "Applications invited."
+    },
+    "Undergraduate",
+    new Date("2026-12-24T00:00:00Z")
+  );
+  assert.equal(result.deadline, "2027-01-15");
+});
+
+test("filters scholarship roundups instead of treating them as individual opportunities", () => {
+  const result = getOpportunityMetadata(
+    { title: "Top 12 BSc/MSc Scholarships in India", description: "A list of scholarship options." },
+    "Undergraduate"
+  );
+  assert.equal(result.isOpportunity, false);
+});
+
+test("filters internship placement reports and personal success stories", () => {
+  const placement = getOpportunityMetadata(
+    { title: "NST Pune Records 98.3% Internship Placement; Nearly One in Three Internships at AI & Data Companies", description: "" },
+    "Undergraduate"
+  );
+  const successStory = getOpportunityMetadata(
+    { title: "How IIT Madras learner landed a software engineering internship", description: "" },
+    "Undergraduate"
+  );
+  assert.equal(placement.isOpportunity, false);
+  assert.equal(successStory.isOpportunity, false);
+});
+
+test("filters institutional research funding news from student opportunity leads", () => {
+  const result = getOpportunityMetadata(
+    { title: "$97,700 in fellowship grants to strengthen science and research ties with India", description: "" },
+    "Undergraduate"
+  );
+  assert.equal(result.isOpportunity, false);
+});
