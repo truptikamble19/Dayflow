@@ -595,3 +595,14 @@ test("keeps separate annual editions while deduplicating copies of the same edit
 
   assert.deepEqual(dedupeSimilarOpportunities(items), [items[0], items[1]]);
 });
+
+
+test("keeps adjacent academic-year cycles separate during opportunity deduplication", () => {
+  const items = [
+    { title: "Global Research Fellowship 2026-2027 for Engineering Students" },
+    { title: "Global Research Fellowship 2027-2028 for Engineering Students" },
+    { title: "Global Research Fellowship for Engineering Students 2026-2027 - Apply now" }
+  ];
+
+  assert.deepEqual(dedupeSimilarOpportunities(items), [items[0], items[1]]);
+});

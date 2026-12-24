@@ -79,7 +79,10 @@ function dedupeSimilarOpportunities(items = []) {
       if (
         candidate.years.size &&
         existing.years.size &&
-        ![...candidate.years].some((year) => existing.years.has(year))
+        (
+          candidate.years.size !== existing.years.size ||
+          [...candidate.years].some((year) => !existing.years.has(year))
+        )
       ) return false;
 
       let shared = 0;
