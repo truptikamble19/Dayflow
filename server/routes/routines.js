@@ -27,9 +27,12 @@ router.get("/", authMiddleware, async (req, res) => {
 // POST: Create a new routine activity
 router.post("/", authMiddleware, async (req, res) => {
   try {
-    const { title, time } = req.body;
+    const body = req.body && typeof req.body === "object" && !Array.isArray(req.body)
+      ? req.body
+      : {};
+    const { title, time } = body;
 
-    if (!title || !title.trim()) {
+    if (typeof title !== "string" || !title.trim()) {
       return res.status(400).json({
         success: false,
         message: "Routine title is required.",
@@ -69,10 +72,13 @@ router.put("/:id", authMiddleware, async (req, res) => {
       });
     }
 
-    const { title, time, date, completed } = req.body;
+    const body = req.body && typeof req.body === "object" && !Array.isArray(req.body)
+      ? req.body
+      : {};
+    const { title, time, date, completed } = body;
 
     if (title !== undefined) {
-      if (!title.trim()) {
+      if (typeof title !== "string" || !title.trim()) {
         return res.status(400).json({
           success: false,
           message: "Routine title cannot be empty.",
@@ -83,14 +89,35 @@ router.put("/:id", authMiddleware, async (req, res) => {
     }
 
     if (time !== undefined) {
+      if (typeof time !== "string") {
+        return res.status(400).json({
+          success: false,
+          message: "Routine time must be a string.",
+        });
+      }
       routine.time = time;
     }
 
+    if ((date !== undefined && completed === undefined) ||
+        (date === undefined && completed !== undefined)) {
+      return res.status(400).json({
+        success: false,
+        message: "A date and completion status are required together.",
+      });
+    }
+
     if (date !== undefined && completed !== undefined) {
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+      if (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
         return res.status(400).json({
           success: false,
           message: "Invalid date format. Use YYYY-MM-DD.",
+        });
+      }
+
+      if (typeof completed !== "boolean") {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid completion status.",
         });
       }
 

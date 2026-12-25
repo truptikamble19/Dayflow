@@ -64,6 +64,9 @@ router.get("/", protect, async (req, res) => {
 // CREATE a new task
 router.post("/", protect, async (req, res) => {
   try {
+    const body = req.body && typeof req.body === "object" && !Array.isArray(req.body)
+      ? req.body
+      : {};
     const {
       title,
       description,
@@ -72,9 +75,9 @@ router.post("/", protect, async (req, res) => {
       time,
       priority,
       estimatedDuration
-    } = req.body;
+    } = body;
 
-    if (!title || !title.trim() || !dueDate) {
+    if (typeof title !== "string" || !title.trim() || typeof dueDate !== "string" || !dueDate.trim()) {
       return res.status(400).json({
         message: "Task title and due date are required."
       });
@@ -134,9 +137,13 @@ router.put("/:id", protect, async (req, res) => {
 
     const updates = {};
 
+    const body = req.body && typeof req.body === "object" && !Array.isArray(req.body)
+      ? req.body
+      : {};
+
     for (const field of allowedFields) {
-      if (req.body[field] !== undefined) {
-        updates[field] = req.body[field];
+      if (body[field] !== undefined) {
+        updates[field] = body[field];
       }
     }
 
