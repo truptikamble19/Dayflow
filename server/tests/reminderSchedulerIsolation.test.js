@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 
 const {
   runReminderChecks,
+  runTimeZoneChecks,
 } = require("../utils/reminderScheduler");
 
 function createLogger() {
@@ -75,4 +76,56 @@ test("an estimated-time check failure does not block scheduled or routine remind
   assert.deepEqual(calls, ["scheduled", "estimated", "routine"]);
   assert.equal(logger.errors.length, 1);
   assert.match(logger.errors[0][0], /Estimated-time reminder check failed/);
+});
+
+
+test("a scheduled reminder failure in one time zone does not block other time zones", async () => {
+  const calls = [];
+  const logger = createLogger();
+  const groups = new Map([
+    ["Asia/Kolkata", ["user-in"] ,],
+    ["America/New_York", ["user-us"]],
+  ]);
+
+  await runTimeZoneChecks(
+    groups,
+    async (timeZone, userIds) => {
+      calls.push(timeZone);
+      assert.equal(userIds.length, 1);
+      if (timeZone === "Asia/Kolkata") {
+        throw new Error("regional task query failed");
+      }
+    },
+    "Scheduled task reminder check",
+    logger
+  );
+
+  assert.deepEqual(calls, ["Asia/Kolkata", "America/New_York"]);
+  assert.equal(logger.errors.length, 1);
+  assert.match(logger.errors[0][0], /Asia\/Kolkata/);
+});
+
+test("a routine reminder failure in one time zone does not block other time zones", async () => {
+  const calls = [];
+  const logger = createLogger();
+  const groups = new Map([
+    ["Europe/London", ["user-uk"]],
+    ["Asia/Kolkata", ["user-in"]],
+  ]);
+
+  await runTimeZoneChecks(
+    groups,
+    async (timeZone) => {
+      calls.push(timeZone);
+      if (timeZone === "Europe/London") {
+        throw new Error("regional routine query failed");
+      }
+    },
+    "Routine reminder check",
+    logger
+  );
+
+  assert.deepEqual(calls, ["Europe/London", "Asia/Kolkata"]);
+  assert.equal(logger.errors.length, 1);
+  assert.match(logger.errors[0][0], /Europe\/London/);
 });
