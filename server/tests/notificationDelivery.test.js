@@ -1,0 +1,196 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+
+const {
+  createNotificationSender,
+  DEFAULT_LEASE_MS,
+} = require("../utils/notificationDelivery");
+
+function createFakeLog(initialRecord = null) {
+  let record = initialRecord ? { ...initialRecord } : null;
+  let nextId = 1;
+
+  return {
+    get record() {
+      return record;
+    },
+
+    async create(document) {
+      if (record) {
+        const error = new Error("Duplicate deduplication key");
+        error.code = 11000;
+        throw error;
+      }
+
+      record = { ...document, _id: `notification-${nextId++}` };
+      return { ...record };
+    },
+
+    async findOneAndUpdate(filter, update) {
+      if (
+        !record ||
+        record.dedupeKey !== filter.dedupeKey ||
+        record.status !== filter.status ||
+        !(record.lockedUntil <= filter.lockedUntil.$lte)
+      ) {
+        return null;
+      }
+
+      Object.assign(record, update.$set);
+      return { ...record };
+    },
+
+    async updateOne(filter, update) {
+      if (record && record._id === filter._id && record.status === filter.status) {
+        Object.assign(record, update.$set);
+      }
+      return { acknowledged: true };
+    },
+
+    async deleteOne(filter) {
+      if (record && record._id === filter._id && record.status === filter.status) {
+        record = null;
+      }
+      return { deletedCount: record ? 0 : 1 };
+    },
+  };
+}
+
+function reminder() {
+  return {
+    userId: "user-1",
+    dedupeKey: "task-scheduled:task-1:2026-12-25:09:00",
+    type: "scheduled-task",
+    title: "Task Reminder",
+    body: "It's time to work.",
+  };
+}
+
+test("successful delivery marks the reservation sent and prevents duplicates", async () => {
+  const NotificationLog = createFakeLog();
+  let deliveries = 0;
+  const sendOnce = createNotificationSender({
+    NotificationLog,
+    sendPushNotification: async () => {
+      deliveries++;
+      return { sent: 1, failed: 0 };
+    },
+  });
+
+  await sendOnce(reminder());
+  await sendOnce(reminder());
+
+  assert.equal(deliveries, 1);
+  assert.equal(NotificationLog.record.status, "sent");
+  assert.ok(NotificationLog.record.sentAt instanceof Date);
+  assert.equal(NotificationLog.record.lockedUntil, null);
+});
+
+test("an expired processing lease is reclaimed and delivered after an interruption", async () => {
+  const now = new Date("2026-12-25T10:00:00.000Z");
+  const NotificationLog = createFakeLog({
+    _id: "interrupted-reservation",
+    ...reminder(),
+    status: "processing",
+    lockedUntil: new Date(now.getTime() - 1000),
+    sentAt: null,
+  });
+  let deliveries = 0;
+
+  const sendOnce = createNotificationSender({
+    NotificationLog,
+    now: () => now,
+    sendPushNotification: async () => {
+      deliveries++;
+      return { sent: 1, failed: 0 };
+    },
+  });
+
+  await sendOnce(reminder());
+
+  assert.equal(deliveries, 1);
+  assert.equal(NotificationLog.record.status, "sent");
+  assert.equal(NotificationLog.record.sentAt, now);
+});
+
+test("an active processing lease is not taken over by another scheduler pass", async () => {
+  const now = new Date("2026-12-25T10:00:00.000Z");
+  const NotificationLog = createFakeLog({
+    _id: "active-reservation",
+    ...reminder(),
+    status: "processing",
+    lockedUntil: new Date(now.getTime() + DEFAULT_LEASE_MS),
+    sentAt: null,
+  });
+  let deliveries = 0;
+
+  const sendOnce = createNotificationSender({
+    NotificationLog,
+    now: () => now,
+    sendPushNotification: async () => {
+      deliveries++;
+      return { sent: 1, failed: 0 };
+    },
+  });
+
+  await sendOnce(reminder());
+
+  assert.equal(deliveries, 0);
+  assert.equal(NotificationLog.record.status, "processing");
+});
+
+test("a reminder with no successful push delivery releases its reservation", async () => {
+  const NotificationLog = createFakeLog();
+  const sendOnce = createNotificationSender({
+    NotificationLog,
+    sendPushNotification: async () => ({ sent: 0, failed: 0 }),
+  });
+
+  await sendOnce(reminder());
+
+  assert.equal(NotificationLog.record, null);
+});
+
+test("a push delivery error releases its reservation for retry", async () => {
+  const NotificationLog = createFakeLog();
+  const sendOnce = createNotificationSender({
+    NotificationLog,
+    sendPushNotification: async () => {
+      throw new Error("temporary push failure");
+    },
+  });
+
+  await sendOnce(reminder());
+
+  assert.equal(NotificationLog.record, null);
+});
+
+
+test("a status-write failure keeps the active lease instead of immediately releasing it", async () => {
+  const NotificationLog = createFakeLog();
+  const originalUpdateOne = NotificationLog.updateOne;
+  NotificationLog.updateOne = async () => {
+    throw new Error("temporary database write failure");
+  };
+  let deliveries = 0;
+  const now = new Date("2026-12-25T10:00:00.000Z");
+  const sendOnce = createNotificationSender({
+    NotificationLog,
+    now: () => now,
+    sendPushNotification: async () => {
+      deliveries++;
+      return { sent: 1, failed: 0 };
+    },
+  });
+
+  await sendOnce(reminder());
+
+  assert.equal(NotificationLog.record.status, "processing");
+  assert.equal(NotificationLog.record.lockedUntil.getTime(), now.getTime() + DEFAULT_LEASE_MS);
+
+  NotificationLog.updateOne = originalUpdateOne;
+  await sendOnce(reminder());
+
+  assert.equal(deliveries, 1);
+  assert.equal(NotificationLog.record.status, "processing");
+});

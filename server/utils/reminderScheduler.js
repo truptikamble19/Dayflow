@@ -1,14 +1,19 @@
-
 const Task = require("../models/Task");
 const Routine = require("../models/Routine");
 const NotificationLog = require("../models/NotificationLog");
 const sendPushNotification = require("./sendPushNotification");
+const { createNotificationSender } = require("./notificationDelivery");
 
 const TIME_ZONE = "Asia/Kolkata";
 const CHECK_INTERVAL = 10 * 1000;
 
 let schedulerInterval = null;
 let isChecking = false;
+
+const sendOnce = createNotificationSender({
+  NotificationLog,
+  sendPushNotification,
+});
 
 // Get the current date and time in Asia/Kolkata.
 const getIndiaDateTime = () => {
@@ -32,67 +37,6 @@ const getIndiaDateTime = () => {
     date: `${values.year}-${values.month}-${values.day}`,
     time: `${values.hour}:${values.minute}`,
   };
-};
-
-// Send a notification only once for its unique reminder key.
-const sendOnce = async ({
-  userId,
-  dedupeKey,
-  type,
-  title,
-  body,
-}) => {
-  let reservation;
-
-  try {
-    // Reserve the unique reminder before sending it.
-    reservation = await NotificationLog.create({
-      userId,
-      dedupeKey,
-      type,
-      title,
-      body,
-      status: "sent",
-    });
-  } catch (error) {
-    // Duplicate key means this reminder was already processed.
-    if (error.code === 11000) {
-      return;
-    }
-
-    console.error("Notification reservation failed:", error);
-    return;
-  }
-
-  try {
-    const result = await sendPushNotification(userId, {
-      title,
-      body,
-      url: "/",
-    });
-
-    if (!result || result.sent === 0) {
-      await NotificationLog.deleteOne({
-        _id: reservation._id,
-      });
-
-      console.log("Notification not delivered; reservation released:", dedupeKey);
-      return;
-    }
-
-    console.log("Push notification sent:", {
-      type,
-      title,
-      sent: result.sent,
-      failed: result.failed,
-    });
-  } catch (error) {
-    await NotificationLog.deleteOne({
-      _id: reservation._id,
-    });
-
-    console.error("Notification delivery failed:", error);
-  }
 };
 
 // 1. Scheduled task reminders.
