@@ -151,12 +151,27 @@ test("selects the Google News edition that matches the preferred region", () => 
     gl: "US",
     ceid: "US:en"
   });
+  assert.deepEqual(getGoogleNewsLocale("Tokyo, Japan"), {
+    hl: "en-US",
+    gl: "JP",
+    ceid: "JP:en"
+  });
+  assert.deepEqual(getGoogleNewsLocale("New Zealand"), {
+    hl: "en-NZ",
+    gl: "NZ",
+    ceid: "NZ:en"
+  });
+  assert.deepEqual(getGoogleNewsLocale("Dubai, United Arab Emirates"), {
+    hl: "en-US",
+    gl: "AE",
+    ceid: "AE:en"
+  });
 });
 
-test("keeps the default India edition for an unrecognized preferred region", () => {
+test("uses a neutral global edition for an unrecognized preferred region", () => {
   assert.deepEqual(getGoogleNewsLocale("Somewhere"), {
-    hl: "en-IN",
-    gl: "IN",
-    ceid: "IN:en"
+    hl: "en-US",
+    gl: "US",
+    ceid: "US:en"
   });
 });
