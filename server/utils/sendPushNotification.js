@@ -17,7 +17,6 @@ async function sendPushNotification(userId, payload) {
     const subscriptions = await PushSubscription.find({ userId });
 
     if (subscriptions.length === 0) {
-      console.log("No push subscriptions found for user:", userId);
       return { sent: 0, failed: 0 };
     }
 
@@ -47,12 +46,7 @@ async function sendPushNotification(userId, payload) {
       } catch (error) {
         failed++;
 
-       console.error("PUSH ERROR DETAILS:", {
-  statusCode: error.statusCode,
-  message: error.message,
-  body: error.body,
-  headers: error.headers,
-});
+        console.error("Push delivery failed with status:", error.statusCode || "unknown");
         // Remove subscriptions that are no longer valid.
         if (error.statusCode === 404 || error.statusCode === 410) {
           await PushSubscription.deleteOne({
@@ -64,7 +58,7 @@ async function sendPushNotification(userId, payload) {
 
     return { sent, failed };
   } catch (error) {
-    console.error("Push notification error:", error);
+    console.error("Push notification error:", error.message);
     throw error;
   }
 }
