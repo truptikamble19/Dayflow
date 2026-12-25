@@ -164,3 +164,33 @@ test("a push delivery error releases its reservation for retry", async () => {
 
   assert.equal(NotificationLog.record, null);
 });
+
+
+test("a status-write failure keeps the active lease instead of immediately releasing it", async () => {
+  const NotificationLog = createFakeLog();
+  const originalUpdateOne = NotificationLog.updateOne;
+  NotificationLog.updateOne = async () => {
+    throw new Error("temporary database write failure");
+  };
+  let deliveries = 0;
+  const now = new Date("2026-12-25T10:00:00.000Z");
+  const sendOnce = createNotificationSender({
+    NotificationLog,
+    now: () => now,
+    sendPushNotification: async () => {
+      deliveries++;
+      return { sent: 1, failed: 0 };
+    },
+  });
+
+  await sendOnce(reminder());
+
+  assert.equal(NotificationLog.record.status, "processing");
+  assert.equal(NotificationLog.record.lockedUntil.getTime(), now.getTime() + DEFAULT_LEASE_MS);
+
+  NotificationLog.updateOne = originalUpdateOne;
+  await sendOnce(reminder());
+
+  assert.equal(deliveries, 1);
+  assert.equal(NotificationLog.record.status, "processing");
+});
