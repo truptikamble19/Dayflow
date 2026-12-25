@@ -18,9 +18,9 @@ test("notification logs have a TTL index for 90-day retention", () => {
   );
 });
 
-test("notification log timestamps support TTL expiration", () => {
+test("notification sentAt remains empty until a delivery succeeds", () => {
   const sentAtPath = NotificationLog.schema.path("sentAt");
 
   assert.equal(sentAtPath.instance, "Date");
-  assert.equal(typeof sentAtPath.defaultValue, "function");
+  assert.equal(sentAtPath.defaultValue, null);
 });
