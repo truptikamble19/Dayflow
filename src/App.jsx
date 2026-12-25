@@ -351,24 +351,57 @@ useEffect(() => {
     }, []);
 
     // Keep server-side reminders aligned with this browser's local time zone.
-    // This runs after login/session restoration and does not change the login UI.
+    // Re-check on focus/return so travel or OS time-zone changes take effect
+    // without requiring the user to sign out or reload the app.
     useEffect(() => {
       const accessToken = localStorage.getItem("dayflow_token");
       if (!currentUser || !accessToken) return;
 
-      const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-      if (!timeZone) return;
+      let lastSyncedTimeZone = "";
+      let syncInProgress = false;
 
-      fetch(`${API}/auth/timezone`, {
-        method: "PUT",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${accessToken}`,
-        },
-        body: JSON.stringify({ timeZone }),
-      }).catch((error) => {
-        console.error("Time zone sync:", error);
-      });
+      const syncTimeZone = async () => {
+        const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+        if (!timeZone || timeZone === lastSyncedTimeZone || syncInProgress) {
+          return;
+        }
+
+        syncInProgress = true;
+
+        try {
+          const response = await fetch(`${API}/auth/timezone`, {
+            method: "PUT",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${accessToken}`,
+            },
+            body: JSON.stringify({ timeZone }),
+          });
+
+          if (!response.ok) {
+            throw new Error(`Time zone sync failed (${response.status}).`);
+          }
+
+          lastSyncedTimeZone = timeZone;
+        } catch (error) {
+          console.error("Time zone sync:", error);
+        } finally {
+          syncInProgress = false;
+        }
+      };
+
+      const syncWhenVisible = () => {
+        if (document.visibilityState === "visible") syncTimeZone();
+      };
+
+      syncTimeZone();
+      window.addEventListener("focus", syncTimeZone);
+      document.addEventListener("visibilitychange", syncWhenVisible);
+
+      return () => {
+        window.removeEventListener("focus", syncTimeZone);
+        document.removeEventListener("visibilitychange", syncWhenVisible);
+      };
     }, [currentUser]);
 
     // ----------------------------------------
