@@ -44,11 +44,10 @@ function getGoogleNewsLocale(region = "India") {
     { matches: /\b(global|worldwide|international)\b/, hl: "en-US", gl: "US", ceid: "US:en" }
   ];
 
-  return editions.find((edition) => edition.matches.test(normalizedRegion)) || {
-    hl: "en-IN",
-    gl: "IN",
-    ceid: "IN:en"
-  };
+  const edition = editions.find((candidate) => candidate.matches.test(normalizedRegion));
+  return edition
+    ? { hl: edition.hl, gl: edition.gl, ceid: edition.ceid }
+    : { hl: "en-IN", gl: "IN", ceid: "IN:en" };
 }
 function getPulseRetryAfterMs(retryAfter, now = Date.now()) {
   const header = String(retryAfter || "").trim();
