@@ -1,0 +1,134 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const http = require("node:http");
+const express = require("express");
+const jwt = require("jsonwebtoken");
+
+const PushSubscription = require("../models/PushSubscription");
+const pushRoutes = require("../routes/push");
+
+const JWT_SECRET = "push-subscription-validation-test-secret";
+const USER_ID = "507f1f77bcf86cd799439011";
+
+async function withPushServer(run) {
+  const previousSecret = process.env.JWT_SECRET;
+  process.env.JWT_SECRET = JWT_SECRET;
+
+  const app = express();
+  app.use(express.json());
+  app.use("/api/push", pushRoutes);
+
+  const server = http.createServer(app);
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+
+  try {
+    const address = server.address();
+    const token = jwt.sign({ id: USER_ID }, JWT_SECRET);
+    await run(`http://127.0.0.1:${address.port}/api/push`, token);
+  } finally {
+    await new Promise((resolve, reject) => {
+      server.close((error) => error ? reject(error) : resolve());
+    });
+
+    if (previousSecret === undefined) {
+      delete process.env.JWT_SECRET;
+    } else {
+      process.env.JWT_SECRET = previousSecret;
+    }
+  }
+}
+
+async function postJson(url, token, body) {
+  return fetch(url, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify(body)
+  });
+}
+
+test("push subscription endpoint rejects malformed subscription data", async () => {
+  const originalFindOneAndUpdate = PushSubscription.findOneAndUpdate;
+  let databaseCalls = 0;
+  PushSubscription.findOneAndUpdate = async () => {
+    databaseCalls += 1;
+    throw new Error("Database write must not run for invalid subscription data");
+  };
+
+  try {
+    await withPushServer(async (baseUrl, token) => {
+      const invalidBodies = [
+        null,
+        {},
+        { endpoint: "http://push.example/subscription", keys: { p256dh: "key", auth: "auth" } },
+        { endpoint: "not-a-url", keys: { p256dh: "key", auth: "auth" } },
+        { endpoint: "https://push.example/subscription", keys: { p256dh: {}, auth: "auth" } },
+        { endpoint: "https://push.example/subscription", keys: { p256dh: "key", auth: 42 } },
+        { endpoint: "https://push.example/subscription", keys: [] }
+      ];
+
+      for (const body of invalidBodies) {
+        const response = await postJson(`${baseUrl}/subscribe`, token, body);
+        assert.equal(response.status, 400);
+      }
+
+      assert.equal(databaseCalls, 0);
+    });
+  } finally {
+    PushSubscription.findOneAndUpdate = originalFindOneAndUpdate;
+  }
+});
+
+test("push subscription updates are scoped to the authenticated owner", async () => {
+  const originalFindOneAndUpdate = PushSubscription.findOneAndUpdate;
+  let capturedQuery;
+  let capturedUpdate;
+
+  PushSubscription.findOneAndUpdate = async (query, update) => {
+    capturedQuery = query;
+    capturedUpdate = update;
+    return { _id: "subscription-id" };
+  };
+
+  try {
+    await withPushServer(async (baseUrl, token) => {
+      const subscription = {
+        endpoint: "https://push.example/subscription",
+        keys: { p256dh: "browser-public-key", auth: "browser-auth-secret" }
+      };
+      const response = await postJson(`${baseUrl}/subscribe`, token, subscription);
+
+      assert.equal(response.status, 200);
+      assert.equal(capturedQuery.endpoint, subscription.endpoint);
+      assert.equal(String(capturedQuery.userId), USER_ID);
+      assert.equal(String(capturedUpdate.userId), USER_ID);
+      assert.equal(capturedUpdate.endpoint, subscription.endpoint);
+    });
+  } finally {
+    PushSubscription.findOneAndUpdate = originalFindOneAndUpdate;
+  }
+});
+
+test("push subscription endpoint reports a conflict instead of transferring ownership", async () => {
+  const originalFindOneAndUpdate = PushSubscription.findOneAndUpdate;
+  PushSubscription.findOneAndUpdate = async () => {
+    const error = new Error("duplicate endpoint");
+    error.code = 11000;
+    throw error;
+  };
+
+  try {
+    await withPushServer(async (baseUrl, token) => {
+      const response = await postJson(`${baseUrl}/subscribe`, token, {
+        endpoint: "https://push.example/subscription",
+        keys: { p256dh: "browser-public-key", auth: "browser-auth-secret" }
+      });
+
+      assert.equal(response.status, 409);
+    });
+  } finally {
+    PushSubscription.findOneAndUpdate = originalFindOneAndUpdate;
+  }
+});
