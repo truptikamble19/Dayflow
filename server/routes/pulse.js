@@ -139,12 +139,12 @@ router.get("/opportunities", protect, async (req, res) => {
 
     const feedResults = await Promise.all(
       categories.map((category) => {
-        const cacheKey = [
+        const cacheKey = JSON.stringify([
           category,
           profile.stream || "Other",
           profile.specialization || "",
           profile.preferredRegion || "India"
-        ].join("|");
+        ]);
 
         return categoryFeedCache.get(
           cacheKey,
