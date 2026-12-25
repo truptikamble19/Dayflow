@@ -539,7 +539,7 @@ test("Pulse requests the Google News edition for the saved preferred region", as
     return {
       ok: true,
       status: 200,
-      text: async () => "<rss version=\\"2.0\\"><channel></channel></rss>"
+      text: async () => '<rss version="2.0"><channel></channel></rss>'
     };
   };
 
