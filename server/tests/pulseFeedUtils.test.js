@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const {
   dedupeByLink,
   buildPulseSearchQuery,
+  getGoogleNewsLocale,
   createConcurrencyLimiter,
   getPulseRetryAfterMs,
   getPulseRetryDelay,
@@ -122,4 +123,40 @@ test("parses long Retry-After values for cache cooldowns", () => {
   assert.equal(getPulseRetryAfterMs("120", 0), 120000);
   assert.equal(getPulseRetryAfterMs(new Date(3000).toUTCString(), 0), 3000);
   assert.equal(getPulseRetryAfterMs("not-a-date", 0), null);
+});
+
+test("selects the Google News edition that matches the preferred region", () => {
+  assert.deepEqual(getGoogleNewsLocale("India"), {
+    hl: "en-IN",
+    gl: "IN",
+    ceid: "IN:en"
+  });
+  assert.deepEqual(getGoogleNewsLocale("United States"), {
+    hl: "en-US",
+    gl: "US",
+    ceid: "US:en"
+  });
+  assert.deepEqual(getGoogleNewsLocale("London, United Kingdom"), {
+    hl: "en-GB",
+    gl: "GB",
+    ceid: "GB:en"
+  });
+  assert.deepEqual(getGoogleNewsLocale("Toronto, Canada"), {
+    hl: "en-CA",
+    gl: "CA",
+    ceid: "CA:en"
+  });
+  assert.deepEqual(getGoogleNewsLocale("Global"), {
+    hl: "en-US",
+    gl: "US",
+    ceid: "US:en"
+  });
+});
+
+test("keeps the default India edition for an unrecognized preferred region", () => {
+  assert.deepEqual(getGoogleNewsLocale("Somewhere"), {
+    hl: "en-IN",
+    gl: "IN",
+    ceid: "IN:en"
+  });
 });
