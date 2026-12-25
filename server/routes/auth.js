@@ -156,6 +156,62 @@ router.get("/me", authMiddleware, async (req, res) => {
 });
 
 
+// UPDATE THE ACCOUNT'S REMINDER TIME ZONE
+router.put("/timezone", authMiddleware, async (req, res) => {
+  try {
+    const body = req.body && typeof req.body === "object" && !Array.isArray(req.body)
+      ? req.body
+      : {};
+    const { timeZone } = body;
+
+    if (typeof timeZone !== "string" || !timeZone.trim()) {
+      return res.status(400).json({
+        success: false,
+        message: "A valid time zone is required.",
+      });
+    }
+
+    const normalizedTimeZone = timeZone.trim();
+
+    try {
+      new Intl.DateTimeFormat("en-US", {
+        timeZone: normalizedTimeZone,
+      }).format();
+    } catch {
+      return res.status(400).json({
+        success: false,
+        message: "Unsupported time zone.",
+      });
+    }
+
+    const user = await User.findByIdAndUpdate(
+      req.userId,
+      { $set: { timeZone: normalizedTimeZone } },
+      { new: true, runValidators: true }
+    ).select("timeZone");
+
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: "User not found.",
+      });
+    }
+
+    return res.json({
+      success: true,
+      timeZone: user.timeZone,
+    });
+  } catch (error) {
+    console.error("Time zone update error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Unable to update time zone.",
+    });
+  }
+});
+
+
 // GET EDUCATION PROFILE
 router.get("/education-profile", authMiddleware, async (req, res) => {
   try {

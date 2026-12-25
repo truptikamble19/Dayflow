@@ -1,10 +1,11 @@
 const Task = require("../models/Task");
 const Routine = require("../models/Routine");
+const User = require("../models/User");
 const NotificationLog = require("../models/NotificationLog");
 const sendPushNotification = require("./sendPushNotification");
 const { createNotificationSender } = require("./notificationDelivery");
 
-const TIME_ZONE = "Asia/Kolkata";
+const DEFAULT_TIME_ZONE = "Asia/Kolkata";
 const CHECK_INTERVAL = 10 * 1000;
 
 let schedulerInterval = null;
@@ -15,20 +16,26 @@ const sendOnce = createNotificationSender({
   sendPushNotification,
 });
 
-// Get the current date and time in Asia/Kolkata.
-const getIndiaDateTime = () => {
+const getDateTimeForTimeZone = (timeZone, date = new Date()) => {
+  let resolvedTimeZone = timeZone || DEFAULT_TIME_ZONE;
+
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: resolvedTimeZone });
+  } catch {
+    resolvedTimeZone = DEFAULT_TIME_ZONE;
+  }
+
   const parts = new Intl.DateTimeFormat("en-GB", {
-    timeZone: TIME_ZONE,
+    timeZone: resolvedTimeZone,
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
     hour: "2-digit",
     minute: "2-digit",
     hourCycle: "h23",
-  }).formatToParts(new Date());
+  }).formatToParts(date);
 
   const values = {};
-
   parts.forEach((part) => {
     values[part.type] = part.value;
   });
@@ -39,25 +46,45 @@ const getIndiaDateTime = () => {
   };
 };
 
-// 1. Scheduled task reminders.
-const checkScheduledTasks = async (date, time) => {
-  const tasks = await Task.find({
-    dueDate: date,
-    time: { $lte: time, $ne: "" },
-    completed: false,
-  });
+// Group account IDs by their saved IANA time zone. Older accounts without a
+// preference continue using the app's original India time zone.
+const getUsersByTimeZone = async () => {
+  const users = await User.find({}).select("_id timeZone");
+  const groups = new Map();
 
-  for (const task of tasks) {
-    const dedupeKey =
-      `task-scheduled:${task._id}:${task.dueDate}:${task.time}`;
+  for (const user of users) {
+    const timeZone = user.timeZone || DEFAULT_TIME_ZONE;
+    if (!groups.has(timeZone)) groups.set(timeZone, []);
+    groups.get(timeZone).push(user._id);
+  }
 
-    await sendOnce({
-      userId: task.user,
-      dedupeKey,
-      type: "scheduled-task",
-      title: "Task Reminder",
-      body: `It's time to work on "${task.title}".`,
+  return groups;
+};
+
+// 1. Scheduled task reminders, evaluated against each owner's local date/time.
+const checkScheduledTasks = async (usersByTimeZone) => {
+  for (const [timeZone, userIds] of usersByTimeZone) {
+    const { date, time } = getDateTimeForTimeZone(timeZone);
+
+    const tasks = await Task.find({
+      user: { $in: userIds },
+      dueDate: date,
+      time: { $lte: time, $ne: "" },
+      completed: false,
     });
+
+    for (const task of tasks) {
+      const dedupeKey =
+        `task-scheduled:${task._id}:${task.dueDate}:${task.time}`;
+
+      await sendOnce({
+        userId: task.user,
+        dedupeKey,
+        type: "scheduled-task",
+        title: "Task Reminder",
+        body: `It's time to work on "${task.title}".`,
+      });
+    }
   }
 };
 
@@ -102,24 +129,29 @@ const checkEstimatedTime = async () => {
   }
 };
 
-// 3. Daily routine reminders.
-const checkRoutineReminders = async (date, time) => {
-  const routines = await Routine.find({
-    time: { $lte: time, $ne: "" },
-    completedDates: { $ne: date },
-  });
+// 3. Daily routine reminders, evaluated in each owner's local time zone.
+const checkRoutineReminders = async (usersByTimeZone) => {
+  for (const [timeZone, userIds] of usersByTimeZone) {
+    const { date, time } = getDateTimeForTimeZone(timeZone);
 
-  for (const routine of routines) {
-    const dedupeKey =
-      `routine:${routine._id}:${date}:${routine.time}`;
-
-    await sendOnce({
-      userId: routine.user,
-      dedupeKey,
-      type: "routine",
-      title: "Daily Routine Reminder",
-      body: `It's time for "${routine.title}".`,
+    const routines = await Routine.find({
+      user: { $in: userIds },
+      time: { $lte: time, $ne: "" },
+      completedDates: { $ne: date },
     });
+
+    for (const routine of routines) {
+      const dedupeKey =
+        `routine:${routine._id}:${date}:${routine.time}`;
+
+      await sendOnce({
+        userId: routine.user,
+        dedupeKey,
+        type: "routine",
+        title: "Daily Routine Reminder",
+        body: `It's time for "${routine.title}".`,
+      });
+    }
   }
 };
 
@@ -130,11 +162,11 @@ const checkAllReminders = async () => {
   isChecking = true;
 
   try {
-    const { date, time } = getIndiaDateTime();
+    const usersByTimeZone = await getUsersByTimeZone();
 
-    await checkScheduledTasks(date, time);
+    await checkScheduledTasks(usersByTimeZone);
     await checkEstimatedTime();
-    await checkRoutineReminders(date, time);
+    await checkRoutineReminders(usersByTimeZone);
   } catch (error) {
     console.error("Reminder scheduler error:", error);
   } finally {
@@ -150,7 +182,7 @@ const startReminderScheduler = () => {
   }
 
   console.log("Dayflow reminder scheduler started.");
-  console.log("Reminder timezone:", TIME_ZONE);
+  console.log("Reminder time zones are resolved per account.");
 
   checkAllReminders();
 
@@ -161,3 +193,4 @@ const startReminderScheduler = () => {
 };
 
 module.exports = startReminderScheduler;
+module.exports.getDateTimeForTimeZone = getDateTimeForTimeZone;
