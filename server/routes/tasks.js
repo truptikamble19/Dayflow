@@ -83,10 +83,30 @@ router.post("/", protect, async (req, res) => {
       });
     }
 
+    const invalidStringField = ["description", "category", "time"].find(
+      (field) => body[field] !== undefined && typeof body[field] !== "string"
+    );
+    if (invalidStringField) {
+      return res.status(400).json({
+        message: `Task ${invalidStringField} must be a string.`
+      });
+    }
+
+    if (
+      priority !== undefined &&
+      !["Low", "Medium", "High"].includes(priority)
+    ) {
+      return res.status(400).json({
+        message: "Priority must be Low, Medium, or High."
+      });
+    }
+
     if (
       estimatedDuration !== undefined &&
       estimatedDuration !== null &&
-      (!Number.isFinite(Number(estimatedDuration)) ||
+      ((typeof estimatedDuration !== "number" && typeof estimatedDuration !== "string") ||
+        (typeof estimatedDuration === "string" && !estimatedDuration.trim()) ||
+        !Number.isFinite(Number(estimatedDuration)) ||
         Number(estimatedDuration) < 1)
     ) {
       return res.status(400).json({
@@ -156,11 +176,33 @@ router.put("/:id", protect, async (req, res) => {
       });
     }
 
+    const invalidStringField = ["description", "category", "dueDate", "time"].find(
+      (field) => updates[field] !== undefined && typeof updates[field] !== "string"
+    );
+    if (invalidStringField) {
+      return res.status(400).json({
+        message: `Task ${invalidStringField} must be a string.`
+      });
+    }
+
+    if (
+      updates.priority !== undefined &&
+      !["Low", "Medium", "High"].includes(updates.priority)
+    ) {
+      return res.status(400).json({
+        message: "Priority must be Low, Medium, or High."
+      });
+    }
+
     if (
       updates.estimatedDuration !== undefined &&
       updates.estimatedDuration !== null
     ) {
       if (
+        (typeof updates.estimatedDuration !== "number" &&
+          typeof updates.estimatedDuration !== "string") ||
+        (typeof updates.estimatedDuration === "string" &&
+          !updates.estimatedDuration.trim()) ||
         !Number.isFinite(Number(updates.estimatedDuration)) ||
         Number(updates.estimatedDuration) < 1
       ) {
