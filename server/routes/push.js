@@ -8,13 +8,33 @@ const router = express.Router();
 // SAVE OR UPDATE A USER'S PUSH SUBSCRIPTION
 router.post("/subscribe", authMiddleware, async (req, res) => {
   try {
-    const { endpoint, keys } = req.body;
+    const body = req.body;
+    const endpoint = body && typeof body === "object" && !Array.isArray(body)
+      ? body.endpoint
+      : undefined;
+    const keys = body && typeof body === "object" && !Array.isArray(body)
+      ? body.keys
+      : undefined;
+
+    let parsedEndpoint;
+    try {
+      parsedEndpoint = typeof endpoint === "string" ? new URL(endpoint) : null;
+    } catch {
+      parsedEndpoint = null;
+    }
 
     if (
-      !endpoint ||
+      !parsedEndpoint ||
+      parsedEndpoint.protocol !== "https:" ||
+      !parsedEndpoint.hostname ||
+      endpoint.length > 2048 ||
       !keys ||
-      !keys.p256dh ||
-      !keys.auth
+      typeof keys !== "object" ||
+      Array.isArray(keys) ||
+      typeof keys.p256dh !== "string" ||
+      !keys.p256dh.trim() ||
+      typeof keys.auth !== "string" ||
+      !keys.auth.trim()
     ) {
       return res.status(400).json({
         message: "Invalid push subscription.",
@@ -22,7 +42,7 @@ router.post("/subscribe", authMiddleware, async (req, res) => {
     }
 
     await PushSubscription.findOneAndUpdate(
-      { endpoint },
+      { endpoint, userId: req.userId },
       {
         userId: req.userId,
         endpoint,
@@ -43,6 +63,12 @@ router.post("/subscribe", authMiddleware, async (req, res) => {
       message: "Push subscription saved successfully!",
     });
   } catch (error) {
+    if (error.code === 11000) {
+      return res.status(409).json({
+        message: "This push subscription is already registered to another account.",
+      });
+    }
+
     console.error("Push subscription error:", error);
 
     res.status(500).json({
