@@ -440,6 +440,12 @@ router.post("/:id/timer/stop", protect, async (req, res) => {
 // DELETE a task
 router.delete("/:id", protect, async (req, res) => {
   try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(404).json({
+        message: "Task not found."
+      });
+    }
+
     const task = await Task.findOneAndDelete({
       _id: req.params.id,
       user: req.userId
