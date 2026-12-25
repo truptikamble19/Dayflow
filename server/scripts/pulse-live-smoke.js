@@ -1,21 +1,25 @@
 const { parseRSS } = require("../utils/pulseRSSParser");
 const {
+  getGoogleNewsLocale,
   getPulseRetryAfterMs,
   getPulseRetryDelay
 } = require("../utils/pulseFeedUtils");
 
+const preferredRegion = process.env.PULSE_REGION || "India";
+const newsLocale = getGoogleNewsLocale(preferredRegion);
+
 const queries = [
   {
     label: "production-shaped student opportunity query",
-    query: "(internship OR scholarship OR fellowship OR hackathon) (engineering OR technology OR software OR computer science) India"
+    query: `(internship OR scholarship OR fellowship OR hackathon) (engineering OR technology OR software OR computer science) ${preferredRegion}`
   },
   {
     label: "category and region query without stream restriction",
-    query: "(internship OR scholarship OR fellowship OR hackathon) India"
+    query: `(internship OR scholarship OR fellowship OR hackathon) ${preferredRegion}`
   },
   {
     label: "broad live-feed control query",
-    query: "internship India"
+    query: `internship ${preferredRegion}`
   }
 ];
 
@@ -28,9 +32,9 @@ function wait(milliseconds) {
 async function fetchAndParse(query) {
   const feedUrl = new URL("https://news.google.com/rss/search");
   feedUrl.searchParams.set("q", query);
-  feedUrl.searchParams.set("hl", "en-IN");
-  feedUrl.searchParams.set("gl", "IN");
-  feedUrl.searchParams.set("ceid", "IN:en");
+  feedUrl.searchParams.set("hl", newsLocale.hl);
+  feedUrl.searchParams.set("gl", newsLocale.gl);
+  feedUrl.searchParams.set("ceid", newsLocale.ceid);
 
   let lastError;
 
@@ -123,6 +127,8 @@ async function main() {
     console.warn("The production-shaped query returned an empty feed while the broad control query returned articles; investigate query breadth.");
   }
 
+  console.log("Preferred region: " + preferredRegion);
+  console.log("Google News edition: " + newsLocale.hl + "/" + newsLocale.gl + "/" + newsLocale.ceid);
   console.log("Live Google News RSS and Dayflow parser smoke test passed.");
   console.log("Sample articles from the broad control query:");
   for (const item of control.items.slice(0, 5)) {
