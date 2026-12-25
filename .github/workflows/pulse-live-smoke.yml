@@ -7,6 +7,7 @@ on:
     paths:
       - "server/scripts/pulse-live-smoke.js"
       - "server/utils/pulseRSSParser.js"
+      - "server/utils/pulseFeedUtils.js"
       - ".github/workflows/pulse-live-smoke.yml"
   schedule:
     - cron: "17 6 * * 1"
