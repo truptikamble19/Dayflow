@@ -92,6 +92,24 @@ test("task and routine endpoints reject malformed title and completion fields", 
           body: null
         },
         {
+          name: "object task description",
+          url: `${baseUrl}/tasks`,
+          method: "POST",
+          body: { title: "Study", dueDate: "2026-12-25", description: { text: "notes" } }
+        },
+        {
+          name: "invalid task priority",
+          url: `${baseUrl}/tasks`,
+          method: "POST",
+          body: { title: "Study", dueDate: "2026-12-25", priority: "Urgent" }
+        },
+        {
+          name: "object task time",
+          url: `${baseUrl}/tasks`,
+          method: "POST",
+          body: { title: "Study", dueDate: "2026-12-25", time: { hour: 8 } }
+        },
+        {
           name: "object routine title",
           url: `${baseUrl}/routines`,
           method: "POST",
@@ -102,6 +120,12 @@ test("task and routine endpoints reject malformed title and completion fields", 
           url: `${baseUrl}/routines`,
           method: "POST",
           body: null
+        },
+        {
+          name: "object routine time",
+          url: `${baseUrl}/routines`,
+          method: "POST",
+          body: { title: "Morning walk", time: { hour: 7 } }
         },
         {
           name: "non-string routine update title",
