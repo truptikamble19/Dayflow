@@ -18,9 +18,16 @@ const generateToken = (userId) => {
 // REGISTER
 router.post("/register", async (req, res) => {
   try {
-    const { name, email, password } = req.body;
+    const body = req.body && typeof req.body === "object" && !Array.isArray(req.body)
+      ? req.body
+      : {};
+    const { name, email, password } = body;
 
-    if (!name || !email || !password) {
+    if (
+      typeof name !== "string" || !name.trim() ||
+      typeof email !== "string" || !email.trim() ||
+      typeof password !== "string" || !password
+    ) {
       return res.status(400).json({
         message: "Please fill in all fields.",
       });
@@ -74,9 +81,15 @@ router.post("/register", async (req, res) => {
 
 router.post("/login", async (req, res) => {
   try {
-    const { email, password } = req.body;
+    const body = req.body && typeof req.body === "object" && !Array.isArray(req.body)
+      ? req.body
+      : {};
+    const { email, password } = body;
 
-    if (!email || !password) {
+    if (
+      typeof email !== "string" || !email.trim() ||
+      typeof password !== "string" || !password
+    ) {
       return res.status(400).json({
         message: "Email and password are required.",
       });
@@ -175,13 +188,16 @@ router.get("/education-profile", authMiddleware, async (req, res) => {
 // UPDATE EDUCATION PROFILE
 router.put("/education-profile", authMiddleware, async (req, res) => {
   try {
+    const body = req.body && typeof req.body === "object" && !Array.isArray(req.body)
+      ? req.body
+      : {};
     const {
       educationLevel,
       stream,
       specialization,
       preferredCategories,
       preferredRegion,
-    } = req.body;
+    } = body;
 
     const allowedLevels = [
       "School",
