@@ -241,3 +241,41 @@ test("force refresh bypasses a fresh successful cache entry", async () => {
   assert.equal(refreshed.cached, false);
   assert.deepEqual(refreshed.items, [{ title: "New result" }]);
 });
+
+
+test("force refresh bypasses an active failure cooldown", async () => {
+  let now = 0;
+  let calls = 0;
+  const cache = createFeedCache({
+    ttlMs: 10,
+    retryAfterMs: 10_000,
+    clock: () => now
+  });
+
+  await cache.get("manual-retry", async () => ({
+    items: [{ title: "Previously successful result" }],
+    error: null
+  }));
+
+  now = 11;
+  const failedRefresh = await cache.get("manual-retry", async () => {
+    calls += 1;
+    return {
+      items: [],
+      error: { category: "Student Opportunities", status: 503, message: "HTTP 503" }
+    };
+  });
+
+  assert.equal(failedRefresh.stale, true);
+  assert.equal(calls, 1);
+
+  const manualRefresh = await cache.get("manual-retry", async () => {
+    calls += 1;
+    return { items: [{ title: "Fresh manual result" }], error: null };
+  }, { forceRefresh: true });
+
+  assert.equal(calls, 2);
+  assert.equal(manualRefresh.cached, false);
+  assert.equal(manualRefresh.stale, undefined);
+  assert.deepEqual(manualRefresh.items, [{ title: "Fresh manual result" }]);
+});
