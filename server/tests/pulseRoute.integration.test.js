@@ -458,3 +458,66 @@ test("Pulse manual refresh bypasses the successful feed cache", async () => {
     restoreUserLookup();
   }
 });
+
+test("Pulse cache keys keep delimiter-containing profile fields isolated", async () => {
+  process.env.JWT_SECRET = JWT_SECRET;
+  let activeProfile = {
+    educationLevel: "Undergraduate",
+    stream: "Engineering & Technology",
+    specialization: "Computer|Science",
+    preferredCategories: ["Industry News"],
+    preferredRegion: "India"
+  };
+  const originalFindById = User.findById;
+  User.findById = () => ({
+    select: async () => ({ educationProfile: activeProfile })
+  });
+  const originalFetch = global.fetch;
+  let upstreamCalls = 0;
+  const publishedAt = new Date().toUTCString();
+
+  global.fetch = async () => {
+    upstreamCalls += 1;
+    return {
+      ok: true,
+      status: 200,
+      text: async () => `<rss version="2.0"><channel><item>
+        <title>Profile-specific feed update ${upstreamCalls}</title>
+        <link>https://example.org/pulse-profile-cache-${upstreamCalls}</link>
+        <description>A recent profile-specific update.</description>
+        <pubDate>${publishedAt}</pubDate>
+      </item></channel></rss>`
+    };
+  };
+
+  try {
+    await withPulseServer(async (url) => {
+      const headers = { Authorization: `Bearer ${tokenFor()}` };
+      const firstResponse = await originalFetch(url, { headers });
+      const firstBody = await firstResponse.json();
+
+      assert.equal(firstResponse.status, 200);
+      assert.equal(firstBody.news[0].title, "Profile-specific feed update 1");
+      assert.equal(upstreamCalls, 1);
+
+      // These two profiles previously produced the same delimiter-joined key:
+      // "Industry News|Engineering & Technology|Computer|Science|India".
+      activeProfile = {
+        ...activeProfile,
+        specialization: "Computer",
+        preferredRegion: "Science|India"
+      };
+
+      const secondResponse = await originalFetch(url, { headers });
+      const secondBody = await secondResponse.json();
+
+      assert.equal(secondResponse.status, 200);
+      assert.equal(secondBody.news[0].title, "Profile-specific feed update 2");
+      assert.equal(upstreamCalls, 2);
+    });
+  } finally {
+    global.fetch = originalFetch;
+    User.findById = originalFindById;
+  }
+});
+
