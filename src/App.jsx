@@ -160,21 +160,6 @@ const [routineSnoozedUntil, setRoutineSnoozedUntil] = useState({});
 // Check whether any running task has reached its estimated duration
 
 useEffect(() => {
-  console.log("REMINDER POPUP STATE:", {
-  activeTimeReminder,
-  remindedTaskIds,
-});
-  if (activeTimeReminder) return;
-  console.log("TASK DETAILS:", JSON.stringify(tasks.map((task) => ({
-  title: task.title,
-  id: task.id,
-  estimatedDuration: task.estimatedDuration,
-  timerStatus: task.timerStatus,
-  lastTimerStartedAt: task.lastTimerStartedAt,
-  totalTimeSpentSeconds: task.totalTimeSpentSeconds,
-  completed: task.completed,
-})), null, 2));
-
   const checkReminders = () => {
     const now = Date.now();
 

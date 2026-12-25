@@ -101,8 +101,7 @@ If there is insufficient information, provide fewer suggestions.
 
   
 } catch (error) {
-  console.log("AI CATCH BLOCK REACHED");
-  console.log("ERROR:", error);
+  console.error("AI suggestion generation failed:", error.message);
 
   return res.status(500).json({
     message: "Unable to generate AI suggestions right now."

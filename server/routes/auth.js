@@ -74,8 +74,6 @@ router.post("/register", async (req, res) => {
 
 router.post("/login", async (req, res) => {
   try {
-    console.log("1. Login route reached");
-
     const { email, password } = req.body;
 
     if (!email || !password) {
@@ -84,15 +82,9 @@ router.post("/login", async (req, res) => {
       });
     }
 
-    console.log("2. Request data received");
-
     const user = await User.findOne({
       email: email.trim().toLowerCase(),
     }).select("+password");
-
-    console.log("3. Database query completed");
-    console.log("User found:", !!user);
-    console.log("Password field loaded:", !!user?.password);
 
     if (!user || !(await user.comparePassword(password))) {
       return res.status(401).json({
@@ -100,11 +92,7 @@ router.post("/login", async (req, res) => {
       });
     }
 
-    console.log("4. Password verified");
-
     const token = generateToken(user._id);
-
-    console.log("5. JWT generated");
 
     return res.json({
       message: "Login successful!",
