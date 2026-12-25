@@ -10,6 +10,7 @@ const { parseRSS } = require("../utils/pulseRSSParser");
 const {
   dedupeByLink,
   buildPulseSearchQuery,
+  getGoogleNewsLocale,
   createConcurrencyLimiter,
   getPulseRetryAfterMs,
   getPulseRetryDelay,
@@ -62,10 +63,11 @@ async function fetchCategoryNews(category, profile) {
     specialization,
     region
   });
+  const newsLocale = getGoogleNewsLocale(region);
   const rssURL =
     "https://news.google.com/rss/search?q=" +
     encodeURIComponent(query) +
-    "&hl=en-IN&gl=IN&ceid=IN:en";
+    `&hl=${encodeURIComponent(newsLocale.hl)}&gl=${encodeURIComponent(newsLocale.gl)}&ceid=${encodeURIComponent(newsLocale.ceid)}`;
 
   let lastError = null;
   for (let attempt = 0; attempt < 3; attempt += 1) {

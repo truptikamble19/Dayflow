@@ -29,6 +29,26 @@ function buildPulseSearchQuery({
   ].filter(Boolean).join(" ");
 }
 
+function getGoogleNewsLocale(region = "India") {
+  const normalizedRegion = String(region || "India").trim().toLowerCase();
+
+  const editions = [
+    { matches: /\b(india|in)\b/, hl: "en-IN", gl: "IN", ceid: "IN:en" },
+    { matches: /\b(united states|usa|us)\b/, hl: "en-US", gl: "US", ceid: "US:en" },
+    { matches: /\b(united kingdom|uk|britain)\b/, hl: "en-GB", gl: "GB", ceid: "GB:en" },
+    { matches: /\b(canada)\b/, hl: "en-CA", gl: "CA", ceid: "CA:en" },
+    { matches: /\b(australia)\b/, hl: "en-AU", gl: "AU", ceid: "AU:en" },
+    { matches: /\b(germany|deutschland)\b/, hl: "en-GB", gl: "DE", ceid: "DE:en" },
+    { matches: /\b(france)\b/, hl: "en-GB", gl: "FR", ceid: "FR:en" },
+    { matches: /\b(singapore)\b/, hl: "en-SG", gl: "SG", ceid: "SG:en" },
+    { matches: /\b(global|worldwide|international)\b/, hl: "en-US", gl: "US", ceid: "US:en" }
+  ];
+
+  const edition = editions.find((candidate) => candidate.matches.test(normalizedRegion));
+  return edition
+    ? { hl: edition.hl, gl: edition.gl, ceid: edition.ceid }
+    : { hl: "en-IN", gl: "IN", ceid: "IN:en" };
+}
 function getPulseRetryAfterMs(retryAfter, now = Date.now()) {
   const header = String(retryAfter || "").trim();
   if (!header) return null;
@@ -93,6 +113,7 @@ function createConcurrencyLimiter(limit = 2) {
 module.exports = {
   dedupeByLink,
   buildPulseSearchQuery,
+  getGoogleNewsLocale,
   createConcurrencyLimiter,
   getPulseRetryAfterMs,
   getPulseRetryDelay,

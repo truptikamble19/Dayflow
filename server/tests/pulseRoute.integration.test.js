@@ -521,3 +521,44 @@ test("Pulse cache keys keep delimiter-containing profile fields isolated", async
   }
 });
 
+test("Pulse requests the Google News edition for the saved preferred region", async () => {
+  process.env.JWT_SECRET = JWT_SECRET;
+  const profile = {
+    educationLevel: "Undergraduate",
+    stream: "Engineering & Technology",
+    specialization: "Pulse Region Edition Integration Test",
+    preferredCategories: ["Industry News"],
+    preferredRegion: "United States"
+  };
+  const restoreUserLookup = mockUserLookup({ educationProfile: profile });
+  const originalFetch = global.fetch;
+  let requestedUrl = "";
+
+  global.fetch = async (url) => {
+    requestedUrl = String(url);
+    return {
+      ok: true,
+      status: 200,
+      text: async () => '<rss version="2.0"><channel></channel></rss>'
+    };
+  };
+
+  try {
+    await withPulseServer(async (url) => {
+      const response = await originalFetch(url, {
+        headers: { Authorization: `Bearer ${tokenFor()}` }
+      });
+
+      assert.equal(response.status, 200);
+      const feedUrl = new URL(requestedUrl);
+      assert.equal(feedUrl.searchParams.get("hl"), "en-US");
+      assert.equal(feedUrl.searchParams.get("gl"), "US");
+      assert.equal(feedUrl.searchParams.get("ceid"), "US:en");
+      assert.match(feedUrl.searchParams.get("q"), /United States/);
+    });
+  } finally {
+    global.fetch = originalFetch;
+    restoreUserLookup();
+  }
+});
+
