@@ -1,5 +1,6 @@
-
 const mongoose = require("mongoose");
+
+const NOTIFICATION_LOG_RETENTION_SECONDS = 90 * 24 * 60 * 60;
 
 const notificationLogSchema = new mongoose.Schema(
   {
@@ -49,6 +50,13 @@ const notificationLogSchema = new mongoose.Schema(
   {
     timestamps: true,
   }
+);
+
+// Reminder deduplication only needs a bounded history. MongoDB's TTL monitor
+// removes old log documents automatically; this is not an exact-time scheduler.
+notificationLogSchema.index(
+  { sentAt: 1 },
+  { expireAfterSeconds: NOTIFICATION_LOG_RETENTION_SECONDS }
 );
 
 module.exports = mongoose.model(
