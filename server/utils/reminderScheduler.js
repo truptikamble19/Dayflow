@@ -155,6 +155,46 @@ const checkRoutineReminders = async (usersByTimeZone) => {
   }
 };
 
+// Keep independent reminder categories running when another category or the
+// account-time-zone lookup fails. The next scheduler tick retries failed work.
+const runReminderChecks = async ({
+  getUsersByTimeZone: loadUsersByTimeZone,
+  checkScheduledTasks: runScheduledTasks,
+  checkEstimatedTime: runEstimatedTime,
+  checkRoutineReminders: runRoutineReminders,
+  logger = console,
+}) => {
+  let usersByTimeZone = null;
+
+  try {
+    usersByTimeZone = await loadUsersByTimeZone();
+  } catch (error) {
+    logger.error("Unable to load reminder time zones:", error);
+  }
+
+  if (usersByTimeZone) {
+    try {
+      await runScheduledTasks(usersByTimeZone);
+    } catch (error) {
+      logger.error("Scheduled task reminder check failed:", error);
+    }
+  }
+
+  try {
+    await runEstimatedTime();
+  } catch (error) {
+    logger.error("Estimated-time reminder check failed:", error);
+  }
+
+  if (usersByTimeZone) {
+    try {
+      await runRoutineReminders(usersByTimeZone);
+    } catch (error) {
+      logger.error("Routine reminder check failed:", error);
+    }
+  }
+};
+
 // Run all reminder checks.
 const checkAllReminders = async () => {
   if (isChecking) return;
@@ -162,13 +202,12 @@ const checkAllReminders = async () => {
   isChecking = true;
 
   try {
-    const usersByTimeZone = await getUsersByTimeZone();
-
-    await checkScheduledTasks(usersByTimeZone);
-    await checkEstimatedTime();
-    await checkRoutineReminders(usersByTimeZone);
-  } catch (error) {
-    console.error("Reminder scheduler error:", error);
+    await runReminderChecks({
+      getUsersByTimeZone,
+      checkScheduledTasks,
+      checkEstimatedTime,
+      checkRoutineReminders,
+    });
   } finally {
     isChecking = false;
   }
@@ -194,3 +233,4 @@ const startReminderScheduler = () => {
 
 module.exports = startReminderScheduler;
 module.exports.getDateTimeForTimeZone = getDateTimeForTimeZone;
+module.exports.runReminderChecks = runReminderChecks;
