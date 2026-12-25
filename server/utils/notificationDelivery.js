@@ -66,23 +66,34 @@ function createNotificationSender({
       if (!reservation) return;
     }
 
+    let result;
     try {
-      const result = await sendPushNotification(userId, {
+      result = await sendPushNotification(userId, {
         title,
         body,
         url: "/",
       });
+    } catch (error) {
+      await NotificationLog.deleteOne({
+        _id: reservation._id,
+        status: "processing",
+      });
 
-      if (!result || result.sent === 0) {
-        await NotificationLog.deleteOne({
-          _id: reservation._id,
-          status: "processing",
-        });
+      console.error("Notification delivery failed:", error);
+      return;
+    }
 
-        console.log("Notification not delivered; reservation released:", dedupeKey);
-        return;
-      }
+    if (!result || result.sent === 0) {
+      await NotificationLog.deleteOne({
+        _id: reservation._id,
+        status: "processing",
+      });
 
+      console.log("Notification not delivered; reservation released:", dedupeKey);
+      return;
+    }
+
+    try {
       await NotificationLog.updateOne(
         {
           _id: reservation._id,
@@ -96,21 +107,19 @@ function createNotificationSender({
           },
         }
       );
-
-      console.log("Push notification sent:", {
-        type,
-        title,
-        sent: result.sent,
-        failed: result.failed,
-      });
     } catch (error) {
-      await NotificationLog.deleteOne({
-        _id: reservation._id,
-        status: "processing",
-      });
-
-      console.error("Notification delivery failed:", error);
+      // Delivery already succeeded. Keep the lease until it expires instead
+      // of deleting the reservation and immediately allowing a duplicate.
+      console.error("Notification delivery status update failed:", error);
+      return;
     }
+
+    console.log("Push notification sent:", {
+      type,
+      title,
+      sent: result.sent,
+      failed: result.failed,
+    });
   };
 }
 
