@@ -61,31 +61,52 @@ const getUsersByTimeZone = async () => {
   return groups;
 };
 
-// 1. Scheduled task reminders, evaluated against each owner's local date/time.
-const checkScheduledTasks = async (usersByTimeZone) => {
+// Run each time-zone group independently so one account region's database
+// or delivery failure cannot suppress reminders for every other region.
+const runTimeZoneChecks = async (
+  usersByTimeZone,
+  checkTimeZone,
+  checkName,
+  logger = console
+) => {
   for (const [timeZone, userIds] of usersByTimeZone) {
-    const { date, time } = getDateTimeForTimeZone(timeZone);
-
-    const tasks = await Task.find({
-      user: { $in: userIds },
-      dueDate: date,
-      time: { $lte: time, $ne: "" },
-      completed: false,
-    });
-
-    for (const task of tasks) {
-      const dedupeKey =
-        `task-scheduled:${task._id}:${task.dueDate}:${task.time}`;
-
-      await sendOnce({
-        userId: task.user,
-        dedupeKey,
-        type: "scheduled-task",
-        title: "Task Reminder",
-        body: `It's time to work on "${task.title}".`,
-      });
+    try {
+      await checkTimeZone(timeZone, userIds);
+    } catch (error) {
+      logger.error(`${checkName} failed for time zone ${timeZone}:`, error);
     }
   }
+};
+
+// 1. Scheduled task reminders, evaluated against each owner's local date/time.
+const checkScheduledTasks = async (usersByTimeZone) => {
+  await runTimeZoneChecks(
+    usersByTimeZone,
+    async (timeZone, userIds) => {
+      const { date, time } = getDateTimeForTimeZone(timeZone);
+
+      const tasks = await Task.find({
+        user: { $in: userIds },
+        dueDate: date,
+        time: { $lte: time, $ne: "" },
+        completed: false,
+      });
+
+      for (const task of tasks) {
+        const dedupeKey =
+          `task-scheduled:${task._id}:${task.dueDate}:${task.time}`;
+
+        await sendOnce({
+          userId: task.user,
+          dedupeKey,
+          type: "scheduled-task",
+          title: "Task Reminder",
+          body: `It's time to work on "${task.title}".`,
+        });
+      }
+    },
+    "Scheduled task reminder check"
+  );
 };
 
 // 2. Estimated-time alerts.
@@ -131,28 +152,32 @@ const checkEstimatedTime = async () => {
 
 // 3. Daily routine reminders, evaluated in each owner's local time zone.
 const checkRoutineReminders = async (usersByTimeZone) => {
-  for (const [timeZone, userIds] of usersByTimeZone) {
-    const { date, time } = getDateTimeForTimeZone(timeZone);
+  await runTimeZoneChecks(
+    usersByTimeZone,
+    async (timeZone, userIds) => {
+      const { date, time } = getDateTimeForTimeZone(timeZone);
 
-    const routines = await Routine.find({
-      user: { $in: userIds },
-      time: { $lte: time, $ne: "" },
-      completedDates: { $ne: date },
-    });
-
-    for (const routine of routines) {
-      const dedupeKey =
-        `routine:${routine._id}:${date}:${routine.time}`;
-
-      await sendOnce({
-        userId: routine.user,
-        dedupeKey,
-        type: "routine",
-        title: "Daily Routine Reminder",
-        body: `It's time for "${routine.title}".`,
+      const routines = await Routine.find({
+        user: { $in: userIds },
+        time: { $lte: time, $ne: "" },
+        completedDates: { $ne: date },
       });
-    }
-  }
+
+      for (const routine of routines) {
+        const dedupeKey =
+          `routine:${routine._id}:${date}:${routine.time}`;
+
+        await sendOnce({
+          userId: routine.user,
+          dedupeKey,
+          type: "routine",
+          title: "Daily Routine Reminder",
+          body: `It's time for "${routine.title}".`,
+        });
+      }
+    },
+    "Routine reminder check"
+  );
 };
 
 // Keep independent reminder categories running when another category or the
@@ -234,3 +259,4 @@ const startReminderScheduler = () => {
 module.exports = startReminderScheduler;
 module.exports.getDateTimeForTimeZone = getDateTimeForTimeZone;
 module.exports.runReminderChecks = runReminderChecks;
+module.exports.runTimeZoneChecks = runTimeZoneChecks;
