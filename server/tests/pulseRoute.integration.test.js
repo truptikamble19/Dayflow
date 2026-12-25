@@ -406,3 +406,55 @@ test("Pulse cache honours an upstream Retry-After longer than its default cooldo
     restoreUserLookup();
   }
 });
+
+
+test("Pulse manual refresh bypasses the successful feed cache", async () => {
+  process.env.JWT_SECRET = JWT_SECRET;
+  const profile = {
+    educationLevel: "Undergraduate",
+    stream: "Engineering & Technology",
+    specialization: "Pulse Manual Refresh Cache Integration Test",
+    preferredCategories: ["Industry News"],
+    preferredRegion: "India"
+  };
+  const restoreUserLookup = mockUserLookup({ educationProfile: profile });
+  const originalFetch = global.fetch;
+  let upstreamCalls = 0;
+  const publishedAt = new Date().toUTCString();
+
+  global.fetch = async () => {
+    upstreamCalls += 1;
+    return {
+      ok: true,
+      status: 200,
+      text: async () => `<rss version="2.0"><channel><item>
+        <title>Campus engineering news update ${upstreamCalls}</title>
+        <link>https://example.org/pulse-manual-refresh-${upstreamCalls}</link>
+        <description>A recent engineering update.</description>
+        <pubDate>${publishedAt}</pubDate>
+      </item></channel></rss>`
+    };
+  };
+
+  try {
+    await withPulseServer(async (url) => {
+      const headers = { Authorization: `Bearer ${tokenFor()}` };
+      const firstResponse = await originalFetch(url, { headers });
+      const firstBody = await firstResponse.json();
+
+      assert.equal(firstResponse.status, 200);
+      assert.equal(firstBody.news[0].title, "Campus engineering news update 1");
+      assert.equal(upstreamCalls, 1);
+
+      const refreshedResponse = await originalFetch(`${url}?refresh=true`, { headers });
+      const refreshedBody = await refreshedResponse.json();
+
+      assert.equal(refreshedResponse.status, 200);
+      assert.equal(refreshedBody.news[0].title, "Campus engineering news update 2");
+      assert.equal(upstreamCalls, 2);
+    });
+  } finally {
+    global.fetch = originalFetch;
+    restoreUserLookup();
+  }
+});

@@ -148,7 +148,8 @@ router.get("/opportunities", protect, async (req, res) => {
 
         return categoryFeedCache.get(
           cacheKey,
-          () => limitFeedFetch(() => fetchCategoryNews(category, profile))
+          () => limitFeedFetch(() => fetchCategoryNews(category, profile)),
+          { forceRefresh: req.query.refresh === "true" }
         );
       })
     );

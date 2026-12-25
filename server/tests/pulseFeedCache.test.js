@@ -221,3 +221,23 @@ test("honors an upstream Retry-After cooldown longer than the default failure co
   await cache.get("long-upstream-cooldown", failingFetcher);
   assert.equal(calls, 2);
 });
+
+
+test("force refresh bypasses a fresh successful cache entry", async () => {
+  let calls = 0;
+  const cache = createFeedCache({ ttlMs: 60_000 });
+
+  await cache.get("manual-refresh", async () => {
+    calls += 1;
+    return { items: [{ title: "Original result" }], error: null };
+  });
+
+  const refreshed = await cache.get("manual-refresh", async () => {
+    calls += 1;
+    return { items: [{ title: "New result" }], error: null };
+  }, { forceRefresh: true });
+
+  assert.equal(calls, 2);
+  assert.equal(refreshed.cached, false);
+  assert.deepEqual(refreshed.items, [{ title: "New result" }]);
+});

@@ -71,13 +71,13 @@ const [activeFeed, setActiveFeed] = useState("opportunities");
 const [lastUpdated, setLastUpdated] = useState(null);
 
 // Load personalized news and opportunities.
-const loadOpportunities = async () => {
+const loadOpportunities = async (forceRefresh = false) => {
   setFeedLoading(true);
   setFeedError("");
 
   try {
     const response = await fetch(
-      `${API}/pulse/opportunities`,
+      `${API}/pulse/opportunities${forceRefresh ? "?refresh=true" : ""}`,
       {
         headers: {
           Authorization: `Bearer ${localStorage.getItem("dayflow_token")}`,
@@ -494,7 +494,7 @@ setActiveCategory("All");
     <button
       type="button"
       className="pulse-refresh-button"
-      onClick={loadOpportunities}
+      onClick={() => loadOpportunities(true)}
       disabled={feedLoading}
     >
       <RefreshCw
