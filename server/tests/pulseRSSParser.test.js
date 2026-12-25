@@ -55,6 +55,40 @@ test("recognizes the Atom registered alternate relation IRI", () => {
   assert.equal(item.link, "https://example.org/fellowship/2");
 });
 
+test("rejects RSS and Atom article links with unsafe URL schemes", () => {
+  const xml = `<rss><channel>
+    <item><title>JavaScript URL</title><link>javascript:alert(1)</link></item>
+    <item><title>Data URL</title><link>data:text/html,unsafe</link></item>
+    <item><title>FTP URL</title><link>ftp://example.org/article</link></item>
+    <item><title>Safe HTTP URL</title><link>http://example.org/article</link></item>
+    <item><title>Safe HTTPS URL</title><link>https://example.org/article</link></item>
+  </channel></rss>`;
+
+  const items = parseRSS(xml);
+  assert.deepEqual(items.map((item) => item.link), [
+    "http://example.org/article",
+    "https://example.org/article"
+  ]);
+});
+
+test("rejects unsafe Atom href values while preserving safe alternate links", () => {
+  const xml = `<feed xmlns="http://www.w3.org/2005/Atom">
+    <entry>
+      <title>Unsafe Atom link</title>
+      <link rel="alternate" href="javascript:alert(1)"/>
+    </entry>
+    <entry>
+      <title>Safe Atom link</title>
+      <link rel="alternate" href="https://example.org/safe"/>
+    </entry>
+  </feed>`;
+
+  const items = parseRSS(xml);
+  assert.equal(items.length, 1);
+  assert.equal(items[0].title, "Safe Atom link");
+  assert.equal(items[0].link, "https://example.org/safe");
+});
+
 test("decodes entities outside CDATA but preserves literal CDATA content", () => {
   assert.equal(decodeXML("A &amp; <![CDATA[B &amp; C]]> &#169;"), "A & B &amp; C ©");
   assert.equal(stripMarkup("<![CDATA[<p>R&D &amp; science</p>]]>"), "R&D &amp; science");
