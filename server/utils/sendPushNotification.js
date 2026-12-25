@@ -1,20 +1,26 @@
-
 const webpush = require("web-push");
 const PushSubscription = require("../models/PushSubscription");
 
-async function sendPushNotification(userId, payload) {
-  if (
-    !process.env.VAPID_SUBJECT ||
-    !process.env.VAPID_PUBLIC_KEY ||
-    !process.env.VAPID_PRIVATE_KEY
-  ) {
+const hasVapidConfiguration = () =>
+  Boolean(
+    process.env.VAPID_SUBJECT &&
+    process.env.VAPID_PUBLIC_KEY &&
+    process.env.VAPID_PRIVATE_KEY
+  );
+
+const createPushNotificationSender = ({
+  pushClient,
+  subscriptionStore,
+  isConfigured = hasVapidConfiguration,
+}) => async function sendPushNotification(userId, payload) {
+  if (!isConfigured()) {
     throw new Error(
       "Web Push is not configured. Set VAPID_SUBJECT, VAPID_PUBLIC_KEY, and VAPID_PRIVATE_KEY."
     );
   }
 
   try {
-    const subscriptions = await PushSubscription.find({ userId });
+    const subscriptions = await subscriptionStore.find({ userId });
 
     if (subscriptions.length === 0) {
       return { sent: 0, failed: 0 };
@@ -33,7 +39,7 @@ async function sendPushNotification(userId, payload) {
       };
 
       try {
-        await webpush.sendNotification(
+        await pushClient.sendNotification(
           subscription,
           JSON.stringify({
             title: payload.title || "Dayflow",
@@ -46,12 +52,23 @@ async function sendPushNotification(userId, payload) {
       } catch (error) {
         failed++;
 
-        console.error("Push delivery failed with status:", error.statusCode || "unknown");
-        // Remove subscriptions that are no longer valid.
+        console.error(
+          "Push delivery failed with status:",
+          error.statusCode || "unknown"
+        );
+
+        // A stale endpoint must not interrupt delivery to other devices.
         if (error.statusCode === 404 || error.statusCode === 410) {
-          await PushSubscription.deleteOne({
-            _id: savedSubscription._id,
-          });
+          try {
+            await subscriptionStore.deleteOne({
+              _id: savedSubscription._id,
+            });
+          } catch (cleanupError) {
+            console.error(
+              "Unable to remove stale push subscription:",
+              cleanupError.message
+            );
+          }
         }
       }
     }
@@ -61,6 +78,12 @@ async function sendPushNotification(userId, payload) {
     console.error("Push notification error:", error.message);
     throw error;
   }
-}
+};
+
+const sendPushNotification = createPushNotificationSender({
+  pushClient: webpush,
+  subscriptionStore: PushSubscription,
+});
 
 module.exports = sendPushNotification;
+module.exports.createPushNotificationSender = createPushNotificationSender;
