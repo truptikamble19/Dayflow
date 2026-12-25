@@ -8,6 +8,48 @@ const {
   isCurrentOpportunity
 } = require("../utils/pulseOpportunityUtils");
 
+test("interprets ambiguous numeric deadlines using the preferred region", () => {
+  const now = new Date("2026-12-25T00:00:00Z");
+
+  assert.equal(
+    extractApplicationDeadline("Application deadline: 03/04/2027", now, "United States"),
+    "2027-03-04"
+  );
+  assert.equal(
+    extractApplicationDeadline("Application deadline: 03/04/2027", now, "India"),
+    "2027-04-03"
+  );
+  assert.equal(
+    extractApplicationDeadline("Application deadline: 15/01/2027", now, "United States"),
+    "2027-01-15"
+  );
+});
+
+test("recognizes unambiguous month-first numeric deadlines", () => {
+  assert.equal(
+    extractApplicationDeadline(
+      "Apply by 01/15/2027",
+      new Date("2026-12-25T00:00:00Z"),
+      "India"
+    ),
+    "2027-01-15"
+  );
+});
+
+test("passes the preferred region through opportunity metadata deadline extraction", () => {
+  const result = getOpportunityMetadata(
+    {
+      title: "Research internship applications open",
+      description: "Application deadline: 03/04/2027."
+    },
+    "Undergraduate",
+    new Date("2026-12-25T00:00:00Z"),
+    "United States"
+  );
+
+  assert.equal(result.deadline, "2027-03-04");
+});
+
 test("extracts an explicit day-first application deadline", () => {
   assert.equal(
     extractApplicationDeadline("Applications close on 15 January 2027."),
