@@ -69,6 +69,12 @@ const userSchema = new mongoose.Schema(
       trim: true,
     },
 
+    timeZone: {
+      type: String,
+      default: "Asia/Kolkata",
+      trim: true,
+    },
+
     password: {
       type: String,
       required: true,
