@@ -194,11 +194,6 @@ function isRecentArticle(item, maxAgeDays = 90) {
     publishedDate <= new Date(now.getTime() + 24 * 60 * 60 * 1000);
 }
 
-console.log("[PULSE DEBUG] Before freshness filter:", {
-  totalArticles: opportunities.length,
-  cutoffDate: cutoffDate.toISOString(),
-  currentDate: now.toISOString()
-});
 
 const classifiedItems = opportunities.map((item) => ({
   ...item,
@@ -235,11 +230,6 @@ const newsItems = classifiedItems
     opportunityMeta: undefined
   }));
 
-console.log("[PULSE DEBUG] After classification:", {
-  fetchedCount: opportunities.length,
-  opportunityCount: opportunityItems.length,
-  newsCount: newsItems.length
-});
 
 // Official opportunity portals.
 const officialSources = [];
