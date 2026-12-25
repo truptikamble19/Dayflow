@@ -20,7 +20,7 @@ function createFeedCache({
     }
 
     const recentFailure = failures.get(key);
-    if (recentFailure && recentFailure.retryAt > now) {
+    if (recentFailure && recentFailure.retryAt > now && !forceRefresh) {
       // Avoid repeatedly hitting an unhealthy upstream while still serving
       // the last successful response, when one exists.
       return cached
