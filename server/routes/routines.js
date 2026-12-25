@@ -89,11 +89,25 @@ router.put("/:id", authMiddleware, async (req, res) => {
     }
 
     if (time !== undefined) {
+      if (typeof time !== "string") {
+        return res.status(400).json({
+          success: false,
+          message: "Routine time must be a string.",
+        });
+      }
       routine.time = time;
     }
 
+    if ((date !== undefined && completed === undefined) ||
+        (date === undefined && completed !== undefined)) {
+      return res.status(400).json({
+        success: false,
+        message: "A date and completion status are required together.",
+      });
+    }
+
     if (date !== undefined && completed !== undefined) {
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+      if (typeof date !== "string" || !/^\\d{4}-\\d{2}-\\d{2}$/.test(date)) {
         return res.status(400).json({
           success: false,
           message: "Invalid date format. Use YYYY-MM-DD.",
