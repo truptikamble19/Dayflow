@@ -350,6 +350,27 @@ useEffect(() => {
       verifySession();
     }, []);
 
+    // Keep server-side reminders aligned with this browser's local time zone.
+    // This runs after login/session restoration and does not change the login UI.
+    useEffect(() => {
+      const accessToken = localStorage.getItem("dayflow_token");
+      if (!currentUser || !accessToken) return;
+
+      const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      if (!timeZone) return;
+
+      fetch(`${API}/auth/timezone`, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${accessToken}`,
+        },
+        body: JSON.stringify({ timeZone }),
+      }).catch((error) => {
+        console.error("Time zone sync:", error);
+      });
+    }, [currentUser]);
+
     // ----------------------------------------
     // FETCH TASKS
     // ----------------------------------------
