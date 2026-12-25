@@ -1,0 +1,73 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const http = require("node:http");
+const express = require("express");
+const jwt = require("jsonwebtoken");
+
+const protect = require("../middleware/authMiddleware");
+
+const JWT_SECRET = "auth-middleware-test-secret";
+
+async function withProtectedServer(run) {
+  const previousSecret = process.env.JWT_SECRET;
+  process.env.JWT_SECRET = JWT_SECRET;
+
+  const app = express();
+  app.get("/protected", protect, (req, res) => {
+    res.json({ userId: req.userId });
+  });
+
+  const server = http.createServer(app);
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+
+  try {
+    const address = server.address();
+    await run(`http://127.0.0.1:${address.port}/protected`);
+  } finally {
+    await new Promise((resolve, reject) => {
+      server.close((error) => error ? reject(error) : resolve());
+    });
+
+    if (previousSecret === undefined) {
+      delete process.env.JWT_SECRET;
+    } else {
+      process.env.JWT_SECRET = previousSecret;
+    }
+  }
+}
+
+test("auth middleware accepts a valid Bearer token and exposes its user id", async () => {
+  await withProtectedServer(async (url) => {
+    const token = jwt.sign({ id: "auth-test-user" }, JWT_SECRET);
+    const response = await fetch(url, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), { userId: "auth-test-user" });
+  });
+});
+
+test("auth middleware rejects missing, malformed, and expired Bearer tokens", async () => {
+  await withProtectedServer(async (url) => {
+    const expiredToken = jwt.sign(
+      { id: "auth-test-user" },
+      JWT_SECRET,
+      { expiresIn: -1 }
+    );
+
+    const cases = [
+      { name: "missing token", headers: {} },
+      { name: "malformed token", headers: { Authorization: "Bearer not-a-jwt" } },
+      { name: "expired token", headers: { Authorization: `Bearer ${expiredToken}` } }
+    ];
+
+    for (const scenario of cases) {
+      const response = await fetch(url, { headers: scenario.headers });
+      const body = await response.json();
+
+      assert.equal(response.status, 401, scenario.name);
+      assert.match(body.message, /not authorized|invalid or expired token/i, scenario.name);
+    }
+  });
+});
