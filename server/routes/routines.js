@@ -39,10 +39,17 @@ router.post("/", authMiddleware, async (req, res) => {
       });
     }
 
+    if (time !== undefined && typeof time !== "string") {
+      return res.status(400).json({
+        success: false,
+        message: "Routine time must be a string.",
+      });
+    }
+
     const routine = await Routine.create({
       user: req.userId,
       title: title.trim(),
-      time: time || "",
+      time: time ?? "",
     });
 
     res.status(201).json({
