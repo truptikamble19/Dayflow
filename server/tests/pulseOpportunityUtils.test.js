@@ -19,6 +19,10 @@ test("interprets ambiguous numeric deadlines using the preferred region", () => 
     extractApplicationDeadline("Application deadline: 03/04/2027", now, "India"),
     "2027-04-03"
   );
+  assert.equal(
+    extractApplicationDeadline("Application deadline: 15/01/2027", now, "United States"),
+    "2027-01-15"
+  );
 });
 
 test("recognizes unambiguous month-first numeric deadlines", () => {
