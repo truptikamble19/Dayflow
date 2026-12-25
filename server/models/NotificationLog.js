@@ -38,13 +38,18 @@ const notificationLogSchema = new mongoose.Schema(
 
     status: {
       type: String,
-      enum: ["sent"],
-      default: "sent",
+      enum: ["processing", "sent"],
+      default: "processing",
+    },
+
+    lockedUntil: {
+      type: Date,
+      default: null,
     },
 
     sentAt: {
       type: Date,
-      default: Date.now,
+      default: null,
     },
   },
   {
@@ -53,7 +58,7 @@ const notificationLogSchema = new mongoose.Schema(
 );
 
 // Reminder deduplication only needs a bounded history. MongoDB's TTL monitor
-// removes old log documents automatically; this is not an exact-time scheduler.
+// removes old sent logs automatically; processing reservations have no sentAt.
 notificationLogSchema.index(
   { sentAt: 1 },
   { expireAfterSeconds: NOTIFICATION_LOG_RETENTION_SECONDS }
