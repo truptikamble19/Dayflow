@@ -131,7 +131,7 @@ function parseDateCandidate(candidate, now = new Date(), preferredRegion = "Indi
     const first = Number(match[1]);
     const second = Number(match[2]);
     const isUSRegion = /\b(?:united states|usa|us)\b/i.test(String(preferredRegion));
-    const monthFirst = isUSRegion || first > 12;
+    const monthFirst = first <= 12 && (isUSRegion || second > 12);
     const month = monthFirst ? first : second;
     const day = monthFirst ? second : first;
     return validUTCDate(Number(match[3]), month - 1, day);
