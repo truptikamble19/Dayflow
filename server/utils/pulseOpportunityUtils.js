@@ -120,7 +120,7 @@ function validUTCDate(year, month, day) {
   return date;
 }
 
-function parseDateCandidate(candidate, now = new Date()) {
+function parseDateCandidate(candidate, now = new Date(), preferredRegion = "India") {
   const value = candidate.trim().replace(/\b(\d{1,2})(?:st|nd|rd|th)\b/gi, "$1").replace(/[,\.]/g, " ").replace(/\s+/g, " ");
 
   let match = value.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
@@ -128,8 +128,13 @@ function parseDateCandidate(candidate, now = new Date()) {
 
   match = value.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/);
   if (match) {
-    // Day-first is intentional for Dayflow's default India audience.
-    return validUTCDate(Number(match[3]), Number(match[2]) - 1, Number(match[1]));
+    const first = Number(match[1]);
+    const second = Number(match[2]);
+    const isUSRegion = /\b(?:united states|usa|us)\b/i.test(String(preferredRegion));
+    const monthFirst = isUSRegion || first > 12;
+    const month = monthFirst ? first : second;
+    const day = monthFirst ? second : first;
+    return validUTCDate(Number(match[3]), month - 1, day);
   }
 
   match = value.match(/^(\d{1,2})\s+([a-z]+)\s+(\d{4})$/i);
@@ -176,7 +181,7 @@ function parseDateCandidate(candidate, now = new Date()) {
   return null;
 }
 
-function extractApplicationDeadline(text = "", now = new Date()) {
+function extractApplicationDeadline(text = "", now = new Date(), preferredRegion = "India") {
   const marker = /\b(?:apply by|application deadline|applications? close on|applications? closing date|last date to apply|closing date|deadline)\b\s*(?:(?:is)\s+|[:：-]?\s*)/i;
   const match = marker.exec(text);
   if (!match) return null;
@@ -186,7 +191,7 @@ function extractApplicationDeadline(text = "", now = new Date()) {
   const dateMatch = remainder.match(datePattern);
   if (!dateMatch) return null;
 
-  const parsed = parseDateCandidate(dateMatch[0], now);
+  const parsed = parseDateCandidate(dateMatch[0], now, preferredRegion);
   return parsed ? parsed.toISOString().slice(0, 10) : null;
 }
 
@@ -223,7 +228,7 @@ function getEducationLevelMatch(text = "", educationLevel = "") {
   return mentioned.includes(educationLevel) ? "Potential match" : "May not match";
 }
 
-function getOpportunityMetadata(item, educationLevel = "Other", now = new Date()) {
+function getOpportunityMetadata(item, educationLevel = "Other", now = new Date(), preferredRegion = "India") {
   const text = String(item.title || "") + " " + String(item.description || "");
   const mentionsOpportunity = OPPORTUNITY_KEYWORDS.test(text);
   const isNonOpportunityNews = NON_OPPORTUNITY_NEWS_CONTEXT.test(text) ||
@@ -235,7 +240,7 @@ function getOpportunityMetadata(item, educationLevel = "Other", now = new Date()
     (!isNonOpportunityNews || hasActionableSignal) &&
     (!isEventCoverage || hasActionableSignal) &&
     (!isCompletedOpportunityCoverage || hasActionableSignal);
-  const deadline = extractApplicationDeadline(text, now);
+  const deadline = extractApplicationDeadline(text, now, preferredRegion);
   const deadlineDate = deadline ? new Date(deadline + "T23:59:59.999Z") : null;
   const deadlinePassed = deadlineDate && deadlineDate < now;
   const closed = CLOSED_SIGNALS.test(text) || Boolean(deadlinePassed);
