@@ -202,7 +202,7 @@ console.log("[PULSE DEBUG] Before freshness filter:", {
 
 const classifiedItems = opportunities.map((item) => ({
   ...item,
-  opportunityMeta: getOpportunityMetadata(item, profile.educationLevel, now)
+  opportunityMeta: getOpportunityMetadata(item, profile.educationLevel, now, profile.preferredRegion || "India")
 }));
 
 const opportunityItems = dedupeSimilarOpportunities(classifiedItems
