@@ -1,5 +1,6 @@
 
 const express = require("express");
+const mongoose = require("mongoose");
 const router = express.Router();
 
 const Routine = require("../models/Routine");
@@ -67,6 +68,13 @@ router.post("/", authMiddleware, async (req, res) => {
 // PUT: Update a routine or its completion for a particular date
 router.put("/:id", authMiddleware, async (req, res) => {
   try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(404).json({
+        success: false,
+        message: "Routine not found.",
+      });
+    }
+
     const routine = await Routine.findOne({
       _id: req.params.id,
       user: req.userId,
@@ -156,6 +164,13 @@ router.put("/:id", authMiddleware, async (req, res) => {
 // DELETE: Remove a routine
 router.delete("/:id", authMiddleware, async (req, res) => {
   try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(404).json({
+        success: false,
+        message: "Routine not found.",
+      });
+    }
+
     const routine = await Routine.findOneAndDelete({
       _id: req.params.id,
       user: req.userId,
