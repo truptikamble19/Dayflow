@@ -48,6 +48,15 @@ function stripMarkup(value = "") {
 }
 
 // Supports RSS item records and Atom entry records, including namespaced tags.
+function isSafeArticleLink(value = "") {
+  try {
+    const url = new URL(String(value).trim());
+    return url.protocol === "http:" || url.protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
 function parseRSS(xml = "", category = "General News") {
   const records = [
     ...String(xml).matchAll(/<(item|entry)\b[^>]*>([\s\S]*?)<\/\1>/gi)
@@ -82,7 +91,7 @@ function parseRSS(xml = "", category = "General News") {
     );
     const source = stripMarkup(readTag(record, ["source", "author", "name"]));
 
-    if (!title || !link) return null;
+    if (!title || !isSafeArticleLink(link)) return null;
     return {
       title,
       link,
