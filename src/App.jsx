@@ -814,7 +814,36 @@ useEffect(() => {
       setCurrentUser(data.user);
     }
 
-    function handleLogout() {
+    async function handleLogout() {
+      const currentToken = localStorage.getItem("dayflow_token");
+
+      // Remove this browser endpoint from the current account before signing out.
+      // Keep the browser's PushSubscription itself so another account can register it.
+      if (currentToken && "serviceWorker" in navigator) {
+        try {
+          const registration = await navigator.serviceWorker.getRegistration();
+          const subscription = await registration?.pushManager.getSubscription();
+
+          if (subscription) {
+            const response = await fetch(`${API}/push/unsubscribe`, {
+              method: "DELETE",
+              headers: {
+                "Content-Type": "application/json",
+                Authorization: `Bearer ${currentToken}`,
+              },
+              body: JSON.stringify({ endpoint: subscription.endpoint }),
+            });
+
+            if (!response.ok) {
+              console.warn("Unable to remove this account's push subscription.");
+            }
+          }
+        } catch (error) {
+          // Signing out must still work if push cleanup is unavailable.
+          console.warn("Push subscription cleanup failed during logout:", error);
+        }
+      }
+
       localStorage.removeItem("dayflow_token");
       localStorage.removeItem("dayflow_user");
 
@@ -824,16 +853,6 @@ useEffect(() => {
       setSearch("");
       setActiveNav("Overview");
     }
-    function handleLogout() {
-  localStorage.removeItem("dayflow_token");
-  localStorage.removeItem("dayflow_user");
-
-  setCurrentUser(null);
-  setTasks([]);
-  setRoutines([]);
-  setSearch("");
-  setActiveNav("Overview");
-}
 
 
 function urlBase64ToUint8Array(base64String) {

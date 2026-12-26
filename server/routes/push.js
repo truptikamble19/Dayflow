@@ -118,6 +118,53 @@ const createPushRouter = ({
     }
   });
 
+
+  // REMOVE THIS BROWSER'S SUBSCRIPTION WHEN THE USER SIGNS OUT
+  router.delete("/unsubscribe", authMiddleware, async (req, res) => {
+    try {
+      const body = req.body;
+      const endpoint = body && typeof body === "object" && !Array.isArray(body)
+        ? body.endpoint
+        : undefined;
+
+      let parsedEndpoint;
+      try {
+        parsedEndpoint = typeof endpoint === "string" ? new URL(endpoint) : null;
+      } catch {
+        parsedEndpoint = null;
+      }
+
+      if (
+        !parsedEndpoint ||
+        parsedEndpoint.protocol !== "https:" ||
+        !parsedEndpoint.hostname ||
+        endpoint.length > 2048
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid push subscription endpoint.",
+        });
+      }
+
+      const result = await PushSubscription.deleteOne({
+        endpoint,
+        userId: req.userId,
+      });
+
+      return res.status(200).json({
+        success: true,
+        removed: result.deletedCount > 0,
+      });
+    } catch (error) {
+      console.error("Push unsubscribe error:", error);
+
+      return res.status(500).json({
+        success: false,
+        message: "Unable to remove the push subscription.",
+      });
+    }
+  });
+
   // CLEAR OLD PUSH SUBSCRIPTIONS FOR THE LOGGED-IN USER
   router.delete("/clear", authMiddleware, async (req, res) => {
     try {
