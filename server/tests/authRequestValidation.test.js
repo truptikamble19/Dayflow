@@ -63,6 +63,16 @@ test("registration and login reject malformed payload types without querying use
           body: { name: "User", email: "user@example.com", password: 12345678 }
         },
         {
+          name: "registration email missing domain",
+          url: `${baseUrl}/register`,
+          body: { name: "User", email: "user@", password: "password123" }
+        },
+        {
+          name: "registration email with whitespace",
+          url: `${baseUrl}/register`,
+          body: { name: "User", email: "user @example.com", password: "password123" }
+        },
+        {
           name: "blank registration name",
           url: `${baseUrl}/register`,
           body: { name: "   ", email: "user@example.com", password: "password123" }
@@ -81,6 +91,11 @@ test("registration and login reject malformed payload types without querying use
           name: "numeric login password",
           url: `${baseUrl}/login`,
           body: { email: "user@example.com", password: 12345678 }
+        },
+        {
+          name: "login email missing top-level domain",
+          url: `${baseUrl}/login`,
+          body: { email: "user@example", password: "password123" }
         }
       ];
 
