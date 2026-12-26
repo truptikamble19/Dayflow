@@ -257,3 +257,36 @@ test("an expired sender cannot release a lease reclaimed by a newer sender", asy
   // The second attempt intentionally remains pending to model an in-flight push.
   void secondAttempt;
 });
+
+
+test("reservation cleanup failure after a push error does not reject the reminder check", async () => {
+  const NotificationLog = createFakeLog();
+  NotificationLog.deleteOne = async () => {
+    throw new Error("temporary database delete failure");
+  };
+  const sendOnce = createNotificationSender({
+    NotificationLog,
+    sendPushNotification: async () => {
+      throw new Error("temporary push provider failure");
+    },
+  });
+
+  await assert.doesNotReject(sendOnce(reminder()));
+  assert.equal(NotificationLog.record.status, "processing");
+  assert.ok(NotificationLog.record.lockedUntil instanceof Date);
+});
+
+test("reservation cleanup failure after zero deliveries does not reject the reminder check", async () => {
+  const NotificationLog = createFakeLog();
+  NotificationLog.deleteOne = async () => {
+    throw new Error("temporary database delete failure");
+  };
+  const sendOnce = createNotificationSender({
+    NotificationLog,
+    sendPushNotification: async () => ({ sent: 0, failed: 0 }),
+  });
+
+  await assert.doesNotReject(sendOnce(reminder()));
+  assert.equal(NotificationLog.record.status, "processing");
+  assert.ok(NotificationLog.record.lockedUntil instanceof Date);
+});
