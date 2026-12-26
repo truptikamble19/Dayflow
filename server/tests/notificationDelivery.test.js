@@ -453,3 +453,43 @@ test("an in-flight delivery renews its lease and blocks a competing scheduler pa
   assert.equal(NotificationLog.record.status, "sent");
   assert.equal(NotificationLog.record.lockedUntil, null);
 });
+
+
+test("a sender that loses lease ownership during heartbeat cannot complete the reservation", async () => {
+  const NotificationLog = createFakeLog();
+  let resolveDelivery;
+  let heartbeatAttempted;
+  const heartbeatSeen = new Promise((resolve) => {
+    heartbeatAttempted = resolve;
+  });
+  const originalUpdateOne = NotificationLog.updateOne;
+  let updateCalls = 0;
+  NotificationLog.updateOne = async (filter, update) => {
+    updateCalls++;
+    if (updateCalls === 1) {
+      // Simulate another scheduler taking ownership before this heartbeat.
+      NotificationLog.record.lockedUntil = new Date(Date.now() + 60_000);
+      heartbeatAttempted();
+      return { acknowledged: true, matchedCount: 0 };
+    }
+    return originalUpdateOne(filter, update);
+  };
+
+  const sendOnce = createNotificationSender({
+    NotificationLog,
+    leaseMs: 30,
+    heartbeatIntervalMs: 5,
+    sendPushNotification: () => new Promise((resolve) => {
+      resolveDelivery = resolve;
+    }),
+  });
+
+  const attempt = sendOnce(reminder());
+  await heartbeatSeen;
+  resolveDelivery({ sent: 1, failed: 0 });
+  await attempt;
+
+  assert.equal(updateCalls, 1,
+    "a sender that lost its lease must not attempt to mark the reservation sent");
+  assert.equal(NotificationLog.record.status, "processing");
+});
