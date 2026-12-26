@@ -1,9 +1,8 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 
-const { getNextScheduledTask } = await import("../../src/utils/nextTask.js");
-
-test("selects the earliest upcoming scheduled task", () => {
+test("selects the earliest upcoming scheduled task", async () => {
+  const { getNextScheduledTask } = await import("../../src/utils/nextTask.js");
   const tasks = [
     { id: "later", title: "Study", dueDate: "2026-12-26", time: "18:00", completed: false },
     { id: "first", title: "Workout", dueDate: "2026-12-26", time: "15:00", completed: false },
@@ -16,7 +15,8 @@ test("selects the earliest upcoming scheduled task", () => {
   );
 });
 
-test("ignores the completed task, completed tasks, unscheduled tasks, and past tasks", () => {
+test("ignores the completed task, completed tasks, unscheduled tasks, and past tasks", async () => {
+  const { getNextScheduledTask } = await import("../../src/utils/nextTask.js");
   const tasks = [
     { id: "just-completed", dueDate: "2026-12-26", time: "15:00", completed: false },
     { id: "done", dueDate: "2026-12-26", time: "15:10", completed: true },
@@ -30,6 +30,7 @@ test("ignores the completed task, completed tasks, unscheduled tasks, and past t
   );
 });
 
-test("returns null when there are no scheduled tasks", () => {
+test("returns null when there are no scheduled tasks", async () => {
+  const { getNextScheduledTask } = await import("../../src/utils/nextTask.js");
   assert.equal(getNextScheduledTask([], "completed", new Date()), null);
 });
