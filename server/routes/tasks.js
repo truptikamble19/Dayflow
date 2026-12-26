@@ -221,24 +221,46 @@ router.put("/:id", protect, async (req, res) => {
       });
     }
 
-    // Do not complete a task while its timer is active
-    if (
-      updates.completed === true &&
-      task.timerStatus !== "idle"
-    ) {
-      return res.status(400).json({
-        message: "Stop the task timer before completing this task."
+    if (updates.completed === true) {
+      updates.completedAt = new Date();
+
+      // Completion and timer start must compete on the same persisted state.
+      // Whichever conditional update wins prevents the other transition.
+      const completedTask = await Task.findOneAndUpdate(
+        {
+          _id: task._id,
+          user: req.userId,
+          timerStatus: "idle"
+        },
+        { $set: updates },
+        { new: true, runValidators: true }
+      );
+
+      if (!completedTask) {
+        const currentTask = await getUserTask(req.params.id, req.userId);
+        if (!currentTask) {
+          return res.status(404).json({ message: "Task not found." });
+        }
+
+        return res.status(409).json({
+          message: currentTask.timerStatus !== "idle"
+            ? "Stop the task timer before completing this task."
+            : "Task changed before it could be completed. Refresh and try again."
+        });
+      }
+
+      return res.json({
+        success: true,
+        message: "Task updated successfully.",
+        task: completedTask
       });
     }
 
-    if (updates.completed === true) {
-      updates.completedAt = new Date();
-    } else if (updates.completed === false) {
+    if (updates.completed === false) {
       updates.completedAt = null;
     }
 
     Object.assign(task, updates);
-
     await task.save();
 
     res.json({
