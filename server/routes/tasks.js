@@ -20,30 +20,6 @@ async function getUserTask(taskId, userId) {
   });
 }
 
-// Helper: Close the current timer session
-function closeCurrentSession(task) {
-  const now = new Date();
-
-  const session = task.timeSessions[task.timeSessions.length - 1];
-
-  if (!session || session.endedAt) {
-    throw new Error("No active timer session found.");
-  }
-
-  const elapsedSeconds = Math.max(
-    0,
-    Math.floor((now - session.startedAt) / 1000)
-  );
-
-  session.endedAt = now;
-  session.durationSeconds = elapsedSeconds;
-
-  task.totalTimeSpentSeconds += elapsedSeconds;
-  task.lastTimerStartedAt = null;
-
-  return elapsedSeconds;
-}
-
 // GET all tasks for the logged-in user
 router.get("/", protect, async (req, res) => {
   try {
