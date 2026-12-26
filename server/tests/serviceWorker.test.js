@@ -212,3 +212,27 @@ test("notification clicks fall back to the Dayflow root for malformed target URL
   await completion;
   assert.deepEqual(calls, ["https://dayflow.example/"]);
 });
+
+
+test("valid JSON with a non-object push payload falls back to default notification fields", async () => {
+  for (const payload of [null, "reminder", 42, ["unexpected", "array"]]) {
+    let shownNotification;
+    const listeners = loadServiceWorker({
+      showNotification: async (title, options) => {
+        shownNotification = { title, options };
+      },
+    });
+    let completion;
+
+    listeners.get("push")({
+      data: { json: () => payload },
+      waitUntil: (promise) => { completion = promise; },
+    });
+
+    await completion;
+    assert.equal(shownNotification.title, "Dayflow");
+    assert.equal(shownNotification.options.body, "You have a reminder.");
+    assert.equal(shownNotification.options.data.url, "https://dayflow.example/");
+    assert.equal(shownNotification.options.tag, undefined);
+  }
+});
