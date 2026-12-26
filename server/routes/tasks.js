@@ -2,9 +2,11 @@
 const express = require("express");
 const mongoose = require("mongoose");
 const Task = require("../models/Task");
+const User = require("../models/User");
 const protect = require("../middleware/authMiddleware");
 const isValidDateString = require("../utils/dateValidation");
 const isValidTimeString = require("../utils/timeValidation");
+const getCurrentDateInTimeZone = require("../utils/currentDateInTimeZone");
 
 const router = express.Router();
 
@@ -96,6 +98,14 @@ router.post("/", protect, async (req, res) => {
       });
     }
 
+    const currentUser = await User.findById(req.userId).select("timeZone");
+    const today = getCurrentDateInTimeZone(currentUser?.timeZone);
+    if (dueDate < today) {
+      return res.status(400).json({
+        message: "Tasks cannot be scheduled for a past date."
+      });
+    }
+
     const task = await Task.create({
       user: req.userId,
       title: title.trim(),
@@ -171,6 +181,16 @@ router.put("/:id", protect, async (req, res) => {
       return res.status(400).json({
         message: "Task due date must be a valid date in YYYY-MM-DD format."
       });
+    }
+
+    if (updates.dueDate !== undefined) {
+      const currentUser = await User.findById(req.userId).select("timeZone");
+      const today = getCurrentDateInTimeZone(currentUser?.timeZone);
+      if (updates.dueDate < today) {
+        return res.status(400).json({
+          message: "Tasks cannot be scheduled for a past date."
+        });
+      }
     }
 
     if (updates.time !== undefined && updates.time !== "" && !isValidTimeString(updates.time)) {
