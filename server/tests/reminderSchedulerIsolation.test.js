@@ -5,6 +5,7 @@ const {
   runReminderChecks,
   runTimeZoneChecks,
   runReminderItems,
+  getDateTimeForTimeZone,
 } = require("../utils/reminderScheduler");
 
 function createLogger() {
@@ -165,4 +166,36 @@ test("reminder item processing preserves order and does not log successful recor
 
   assert.deepEqual(calls, ["a", "b"]);
   assert.equal(logger.errors.length, 0);
+});
+
+
+test("reminder clock uses each account's local date and time near UTC midnight", () => {
+  const instant = new Date("2026-12-26T00:30:00.000Z");
+
+  assert.deepEqual(
+    getDateTimeForTimeZone("Asia/Kolkata", instant),
+    { date: "2026-12-26", time: "06:00" }
+  );
+  assert.deepEqual(
+    getDateTimeForTimeZone("America/Los_Angeles", instant),
+    { date: "2026-12-25", time: "16:30" }
+  );
+});
+
+test("reminder clock handles daylight-saving transitions using the supplied time zone", () => {
+  const instant = new Date("2026-03-08T07:30:00.000Z");
+
+  assert.deepEqual(
+    getDateTimeForTimeZone("America/New_York", instant),
+    { date: "2026-03-08", time: "03:30" }
+  );
+});
+
+test("reminder clock falls back to the default time zone for invalid account settings", () => {
+  const instant = new Date("2026-12-26T00:30:00.000Z");
+
+  assert.deepEqual(
+    getDateTimeForTimeZone("Not/A_Time_Zone", instant),
+    getDateTimeForTimeZone("Asia/Kolkata", instant)
+  );
 });
