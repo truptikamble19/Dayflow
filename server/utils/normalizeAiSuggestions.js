@@ -17,7 +17,6 @@ function normalizeAiSuggestions(value) {
   if (!Array.isArray(value)) return [];
 
   return value
-    .slice(0, MAX_SUGGESTIONS)
     .filter((suggestion) =>
       suggestion && typeof suggestion === "object" && !Array.isArray(suggestion)
     )
@@ -35,7 +34,8 @@ function normalizeAiSuggestions(value) {
         type: ALLOWED_TYPES.has(suggestion.type) ? suggestion.type : "focus"
       };
     })
-    .filter(Boolean);
+    .filter(Boolean)
+    .slice(0, MAX_SUGGESTIONS);
 }
 
 module.exports = normalizeAiSuggestions;
