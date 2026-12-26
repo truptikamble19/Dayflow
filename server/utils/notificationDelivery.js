@@ -1,34 +1,34 @@
 const DEFAULT_LEASE_MS = 2 * 60 * 1000;
+const MAX_RETRY_LEASE_MS = 30 * 60 * 1000;
 
-// Create a deduplicated sender with a recoverable lease. A process crash or a
-// failed delivery leaves a "processing" record only until its lease expires;
-// a later scheduler pass can then claim it and retry without hammering MongoDB
-// or the push provider on every scheduler tick.
+const getRetryLeaseMs = (attemptCount, baseLeaseMs = DEFAULT_LEASE_MS) => {
+  const attempts = Math.max(1, Number(attemptCount) || 1);
+  return Math.min(
+    baseLeaseMs * (2 ** Math.min(attempts - 1, 10)),
+    MAX_RETRY_LEASE_MS
+  );
+};
+
+// A failed delivery retains a recoverable lease. Retry delays grow
+// exponentially, capped at 30 minutes, so prolonged provider outages do not
+// cause every reminder to hit the push service at the same fixed interval.
 function createNotificationSender({
   NotificationLog,
   sendPushNotification,
   now = () => new Date(),
   leaseMs = DEFAULT_LEASE_MS,
 }) {
-  return async function sendOnce({
-    userId,
-    dedupeKey,
-    type,
-    title,
-    body,
-  }) {
+  return async function sendOnce({ userId, dedupeKey, type, title, body }) {
     const reservedAt = now();
-    const lockedUntil = new Date(reservedAt.getTime() + leaseMs);
     let reservation;
+    let lockedUntil;
 
     try {
+      lockedUntil = new Date(reservedAt.getTime() + leaseMs);
       reservation = await NotificationLog.create({
-        userId,
-        dedupeKey,
-        type,
-        title,
-        body,
+        userId, dedupeKey, type, title, body,
         status: "processing",
+        attemptCount: 1,
         lockedUntil,
         sentAt: null,
       });
@@ -38,23 +38,30 @@ function createNotificationSender({
         return;
       }
 
-      // Reclaim only expired processing leases. Sent records and reminders
-      // currently owned by another process remain untouched.
+      // Read the expired lease, then claim it conditionally. Matching the old
+      // lock timestamp prevents two schedulers from claiming the same retry.
       try {
+        const expired = await NotificationLog.findOne({
+          dedupeKey,
+          status: "processing",
+          lockedUntil: { $lte: reservedAt },
+        });
+        if (!expired) return;
+
+        const nextAttempt = (expired.attemptCount || 1) + 1;
+        lockedUntil = new Date(
+          reservedAt.getTime() + getRetryLeaseMs(nextAttempt, leaseMs)
+        );
         reservation = await NotificationLog.findOneAndUpdate(
           {
-            dedupeKey,
+            _id: expired._id,
             status: "processing",
-            lockedUntil: { $lte: reservedAt },
+            lockedUntil: expired.lockedUntil,
+            attemptCount: expired.attemptCount || 1,
           },
           {
-            $set: {
-              userId,
-              type,
-              title,
-              body,
-              lockedUntil,
-            },
+            $set: { userId, type, title, body, lockedUntil },
+            $inc: { attemptCount: 1 },
           },
           { new: true }
         );
@@ -69,22 +76,14 @@ function createNotificationSender({
     let result;
     try {
       result = await sendPushNotification(userId, {
-        title,
-        body,
-        url: "/",
-        tag: dedupeKey,
+        title, body, url: "/", tag: dedupeKey,
       });
     } catch (error) {
-      // Keep the lease until it expires. The next scheduler pass after the
-      // backoff window can retry; deleting here would retry every 10 seconds.
       console.error("Notification delivery failed; retry deferred:", error);
       return;
     }
 
     if (!result || result.sent === 0 || result.failed > 0) {
-      // Retry partial delivery too. A stable Web Notification tag lets a
-      // device that already received this reminder replace its existing
-      // notification instead of accumulating duplicate entries.
       console.log(
         "Notification not fully delivered; retry deferred until lease expiry:",
         { dedupeKey, sent: result?.sent || 0, failed: result?.failed || 0 }
@@ -94,31 +93,16 @@ function createNotificationSender({
 
     try {
       await NotificationLog.updateOne(
-        {
-          _id: reservation._id,
-          status: "processing",
-          lockedUntil,
-        },
-        {
-          $set: {
-            status: "sent",
-            sentAt: now(),
-            lockedUntil: null,
-          },
-        }
+        { _id: reservation._id, status: "processing", lockedUntil },
+        { $set: { status: "sent", sentAt: now(), lockedUntil: null } }
       );
     } catch (error) {
-      // Delivery already succeeded. Keep the lease until it expires instead
-      // of immediately allowing a duplicate.
       console.error("Notification delivery status update failed:", error);
       return;
     }
 
     console.log("Push notification sent:", {
-      type,
-      title,
-      sent: result.sent,
-      failed: result.failed,
+      type, title, sent: result.sent, failed: result.failed,
     });
   };
 }
@@ -126,4 +110,6 @@ function createNotificationSender({
 module.exports = {
   createNotificationSender,
   DEFAULT_LEASE_MS,
+  MAX_RETRY_LEASE_MS,
+  getRetryLeaseMs,
 };
