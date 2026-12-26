@@ -1,26 +1,9 @@
 const DEFAULT_LEASE_MS = 2 * 60 * 1000;
 
-async function releaseReservation(NotificationLog, reservation, lockedUntil, dedupeKey) {
-  try {
-    await NotificationLog.deleteOne({
-      _id: reservation._id,
-      status: "processing",
-      lockedUntil,
-    });
-  } catch (error) {
-    // The lease remains in place and will become reclaimable after it expires.
-    // Cleanup failure must not abort the scheduler's remaining reminders.
-    console.error(
-      "Unable to release notification reservation:",
-      dedupeKey,
-      error
-    );
-  }
-}
-
-// Create a deduplicated sender with a recoverable lease. A process crash leaves
-// a "processing" record only until its lease expires; a later scheduler pass
-// can then claim it and retry delivery.
+// Create a deduplicated sender with a recoverable lease. A process crash or a
+// failed delivery leaves a "processing" record only until its lease expires;
+// a later scheduler pass can then claim it and retry without hammering MongoDB
+// or the push provider on every scheduler tick.
 function createNotificationSender({
   NotificationLog,
   sendPushNotification,
@@ -55,9 +38,8 @@ function createNotificationSender({
         return;
       }
 
-      // A previous process may have stopped after reserving the reminder.
-      // Atomically reclaim only expired processing leases. Sent records and
-      // reminders currently owned by another process remain untouched.
+      // Reclaim only expired processing leases. Sent records and reminders
+      // currently owned by another process remain untouched.
       try {
         reservation = await NotificationLog.findOneAndUpdate(
           {
@@ -92,14 +74,19 @@ function createNotificationSender({
         url: "/",
       });
     } catch (error) {
-      await releaseReservation(NotificationLog, reservation, lockedUntil, dedupeKey);
-      console.error("Notification delivery failed:", error);
+      // Keep the lease until it expires. The next scheduler pass after the
+      // backoff window can retry; deleting here would retry every 10 seconds.
+      console.error("Notification delivery failed; retry deferred:", error);
       return;
     }
 
     if (!result || result.sent === 0) {
-      await releaseReservation(NotificationLog, reservation, lockedUntil, dedupeKey);
-      console.log("Notification not delivered; reservation released:", dedupeKey);
+      // This includes accounts with no registered devices. Retaining the
+      // lease avoids repeated create/delete churn while preserving retries.
+      console.log(
+        "Notification not delivered; retry deferred until lease expiry:",
+        dedupeKey
+      );
       return;
     }
 
@@ -120,7 +107,7 @@ function createNotificationSender({
       );
     } catch (error) {
       // Delivery already succeeded. Keep the lease until it expires instead
-      // of deleting the reservation and immediately allowing a duplicate.
+      // of immediately allowing a duplicate.
       console.error("Notification delivery status update failed:", error);
       return;
     }
