@@ -302,25 +302,22 @@ router.post("/:id/timer/start", protect, async (req, res) => {
     }
 
     const now = new Date();
+    const updatedTask = await Task.findOneAndUpdate(
+      { _id: task._id, user: req.userId, completed: false, timerStatus: "idle" },
+      {
+        $push: { timeSessions: { startedAt: now, endedAt: null, durationSeconds: 0 } },
+        $set: { timerStatus: "running", lastTimerStartedAt: now }
+      },
+      { new: true, runValidators: true }
+    );
 
-    
+    if (!updatedTask) {
+      return res.status(409).json({
+        message: "Task timer changed before it could be started. Refresh and try again."
+      });
+    }
 
-    task.timeSessions.push({
-      startedAt: now,
-      endedAt: null,
-      durationSeconds: 0
-    });
-
-    task.timerStatus = "running";
-    task.lastTimerStartedAt = now;
-
-    await task.save();
-
-    res.json({
-      success: true,
-      message: "Timer started successfully.",
-      task
-    });
+    res.json({ success: true, message: "Timer started successfully.", task: updatedTask });
   } catch (error) {
     console.error("Start timer error:", error);
     res.status(500).json({
@@ -346,17 +343,38 @@ router.post("/:id/timer/pause", protect, async (req, res) => {
       });
     }
 
-    closeCurrentSession(task);
+    const session = task.timeSessions[task.timeSessions.length - 1];
+    if (!session || session.endedAt || !task.lastTimerStartedAt) {
+      return res.status(409).json({ message: "The active timer session is inconsistent. Refresh before continuing." });
+    }
 
-    task.timerStatus = "paused";
+    const now = new Date();
+    const elapsedSeconds = Math.max(0, Math.floor((now - session.startedAt) / 1000));
+    const updatedTask = await Task.findOneAndUpdate(
+      {
+        _id: task._id,
+        user: req.userId,
+        timerStatus: "running",
+        lastTimerStartedAt: task.lastTimerStartedAt,
+        timeSessions: { $elemMatch: { startedAt: session.startedAt, endedAt: null } }
+      },
+      {
+        $set: {
+          "timeSessions.$.endedAt": now,
+          "timeSessions.$.durationSeconds": elapsedSeconds,
+          timerStatus: "paused",
+          lastTimerStartedAt: null
+        },
+        $inc: { totalTimeSpentSeconds: elapsedSeconds }
+      },
+      { new: true, runValidators: true }
+    );
 
-    await task.save();
+    if (!updatedTask) {
+      return res.status(409).json({ message: "Task timer changed before it could be paused. Refresh and try again." });
+    }
 
-    res.json({
-      success: true,
-      message: "Timer paused successfully.",
-      task
-    });
+    res.json({ success: true, message: "Timer paused successfully.", task: updatedTask });
   } catch (error) {
     console.error("Pause timer error:", error);
     res.status(500).json({
@@ -389,23 +407,20 @@ router.post("/:id/timer/resume", protect, async (req, res) => {
     }
 
     const now = new Date();
+    const updatedTask = await Task.findOneAndUpdate(
+      { _id: task._id, user: req.userId, completed: false, timerStatus: "paused" },
+      {
+        $push: { timeSessions: { startedAt: now, endedAt: null, durationSeconds: 0 } },
+        $set: { timerStatus: "running", lastTimerStartedAt: now }
+      },
+      { new: true, runValidators: true }
+    );
 
-    task.timeSessions.push({
-      startedAt: now,
-      endedAt: null,
-      durationSeconds: 0
-    });
+    if (!updatedTask) {
+      return res.status(409).json({ message: "Task timer changed before it could be resumed. Refresh and try again." });
+    }
 
-    task.timerStatus = "running";
-    task.lastTimerStartedAt = now;
-
-    await task.save();
-
-    res.json({
-      success: true,
-      message: "Timer resumed successfully.",
-      task
-    });
+    res.json({ success: true, message: "Timer resumed successfully.", task: updatedTask });
   } catch (error) {
     console.error("Resume timer error:", error);
     res.status(500).json({
@@ -431,20 +446,48 @@ router.post("/:id/timer/stop", protect, async (req, res) => {
       });
     }
 
+    let updatedTask;
+
     if (task.timerStatus === "running") {
-      closeCurrentSession(task);
+      const session = task.timeSessions[task.timeSessions.length - 1];
+      if (!session || session.endedAt || !task.lastTimerStartedAt) {
+        return res.status(409).json({ message: "The active timer session is inconsistent. Refresh before continuing." });
+      }
+
+      const now = new Date();
+      const elapsedSeconds = Math.max(0, Math.floor((now - session.startedAt) / 1000));
+      updatedTask = await Task.findOneAndUpdate(
+        {
+          _id: task._id,
+          user: req.userId,
+          timerStatus: "running",
+          lastTimerStartedAt: task.lastTimerStartedAt,
+          timeSessions: { $elemMatch: { startedAt: session.startedAt, endedAt: null } }
+        },
+        {
+          $set: {
+            "timeSessions.$.endedAt": now,
+            "timeSessions.$.durationSeconds": elapsedSeconds,
+            timerStatus: "idle",
+            lastTimerStartedAt: null
+          },
+          $inc: { totalTimeSpentSeconds: elapsedSeconds }
+        },
+        { new: true, runValidators: true }
+      );
+    } else {
+      updatedTask = await Task.findOneAndUpdate(
+        { _id: task._id, user: req.userId, timerStatus: "paused" },
+        { $set: { timerStatus: "idle", lastTimerStartedAt: null } },
+        { new: true, runValidators: true }
+      );
     }
 
-    task.timerStatus = "idle";
-    task.lastTimerStartedAt = null;
+    if (!updatedTask) {
+      return res.status(409).json({ message: "Task timer changed before it could be stopped. Refresh and try again." });
+    }
 
-    await task.save();
-
-    res.json({
-      success: true,
-      message: "Timer stopped successfully.",
-      task
-    });
+    res.json({ success: true, message: "Timer stopped successfully.", task: updatedTask });
   } catch (error) {
     console.error("Stop timer error:", error);
     res.status(500).json({
