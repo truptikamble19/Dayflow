@@ -17,6 +17,7 @@ function createNotificationSender({
   sendPushNotification,
   now = () => new Date(),
   leaseMs = DEFAULT_LEASE_MS,
+  heartbeatIntervalMs = Math.max(1, Math.floor(leaseMs / 3)),
 }) {
   return async function sendOnce({ userId, dedupeKey, type, title, body }) {
     const reservedAt = now();
@@ -78,13 +79,54 @@ function createNotificationSender({
       if (!reservation) return;
     }
 
+    // Renew the reservation while a potentially slow multi-device send is in
+    // flight. Every renewal is conditional on the exact lease we currently own.
+    let ownershipLost = false;
+    let heartbeatStopped = false;
+    let heartbeatTimer;
+    let heartbeatInFlight = Promise.resolve();
+    const scheduleHeartbeat = () => {
+      if (heartbeatStopped || ownershipLost) return;
+      heartbeatTimer = setTimeout(() => {
+        heartbeatInFlight = (async () => {
+          const previousLease = lockedUntil;
+          const nextLease = new Date(now().getTime() + leaseMs);
+          const update = await NotificationLog.updateOne(
+            { _id: reservation._id, status: "processing", lockedUntil: previousLease },
+            { $set: { lockedUntil: nextLease } }
+          );
+          if (update.matchedCount === 0) {
+            ownershipLost = true;
+            return;
+          }
+          lockedUntil = nextLease;
+        })().catch((error) => {
+          console.error("Notification lease renewal failed:", error);
+        }).finally(() => {
+          scheduleHeartbeat();
+        });
+      }, heartbeatIntervalMs);
+    };
+    const stopHeartbeat = async () => {
+      heartbeatStopped = true;
+      clearTimeout(heartbeatTimer);
+      await heartbeatInFlight;
+    };
+    scheduleHeartbeat();
+
     let result;
     try {
       result = await sendPushNotification(userId, {
         title, body, url: "/", tag: dedupeKey,
       });
     } catch (error) {
+      await stopHeartbeat();
       console.error("Notification delivery failed; retry deferred:", error);
+      return;
+    }
+    await stopHeartbeat();
+    if (ownershipLost) {
+      console.warn("Notification delivery finished after its lease was reclaimed:", dedupeKey);
       return;
     }
 
@@ -97,10 +139,14 @@ function createNotificationSender({
     }
 
     try {
-      await NotificationLog.updateOne(
+      const completion = await NotificationLog.updateOne(
         { _id: reservation._id, status: "processing", lockedUntil },
         { $set: { status: "sent", sentAt: now(), lockedUntil: null } }
       );
+      if (completion.matchedCount === 0) {
+        console.warn("Notification completion skipped because lease ownership changed:", dedupeKey);
+        return;
+      }
     } catch (error) {
       console.error("Notification delivery status update failed:", error);
       return;
