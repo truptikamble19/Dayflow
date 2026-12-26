@@ -6,6 +6,9 @@ const authMiddleware = require("../middleware/authMiddleware");
 
 const router = express.Router();
 
+const isValidEmail = (email) =>
+  email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+
 // Generate authentication token
 const generateToken = (userId) => {
   return jwt.sign(
@@ -40,6 +43,11 @@ router.post("/register", async (req, res) => {
     }
 
     const normalizedEmail = email.trim().toLowerCase();
+    if (!isValidEmail(normalizedEmail)) {
+      return res.status(400).json({
+        message: "Please enter a valid email address.",
+      });
+    }
 
     const existingUser = await User.findOne({
       email: normalizedEmail,
@@ -107,8 +115,15 @@ router.post("/login", async (req, res) => {
       });
     }
 
+    const normalizedEmail = email.trim().toLowerCase();
+    if (!isValidEmail(normalizedEmail)) {
+      return res.status(400).json({
+        message: "Please enter a valid email address.",
+      });
+    }
+
     const user = await User.findOne({
-      email: email.trim().toLowerCase(),
+      email: normalizedEmail,
     }).select("+password");
 
     if (!user || !(await user.comparePassword(password))) {
