@@ -64,10 +64,24 @@ self.addEventListener("notificationclick", (event) => {
 
     if (existingClient) {
       if (typeof existingClient.navigate === "function") {
-        await existingClient.navigate(targetUrl);
+        try {
+          await existingClient.navigate(targetUrl);
+        } catch (error) {
+          // A stale or closing tab may reject navigation; open a fresh tab below.
+          console.warn("Unable to navigate the existing Dayflow tab:", error);
+          await self.clients.openWindow(targetUrl);
+          return;
+        }
       }
-      await existingClient.focus();
-      return;
+
+      try {
+        await existingClient.focus();
+        return;
+      } catch (error) {
+        // Navigation may have succeeded even if focusing the tab failed.
+        console.warn("Unable to focus the existing Dayflow tab:", error);
+        return;
+      }
     }
 
     await self.clients.openWindow(targetUrl);
