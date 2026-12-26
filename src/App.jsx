@@ -825,17 +825,25 @@ useEffect(() => {
           const subscription = await registration?.pushManager.getSubscription();
 
           if (subscription) {
-            const response = await fetch(`${API}/push/unsubscribe`, {
-              method: "DELETE",
-              headers: {
-                "Content-Type": "application/json",
-                Authorization: `Bearer ${currentToken}`,
-              },
-              body: JSON.stringify({ endpoint: subscription.endpoint }),
-            });
+            const controller = new AbortController();
+            const timeoutId = window.setTimeout(() => controller.abort(), 2500);
 
-            if (!response.ok) {
-              console.warn("Unable to remove this account's push subscription.");
+            try {
+              const response = await fetch(`${API}/push/unsubscribe`, {
+                method: "DELETE",
+                headers: {
+                  "Content-Type": "application/json",
+                  Authorization: `Bearer ${currentToken}`,
+                },
+                body: JSON.stringify({ endpoint: subscription.endpoint }),
+                signal: controller.signal,
+              });
+
+              if (!response.ok) {
+                console.warn("Unable to remove this account's push subscription.");
+              }
+            } finally {
+              window.clearTimeout(timeoutId);
             }
           }
         } catch (error) {
