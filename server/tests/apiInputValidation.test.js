@@ -128,6 +128,36 @@ test("task and routine endpoints reject malformed title and completion fields", 
           body: { title: "Study", dueDate: "2026-12-25", priority: "Urgent" }
         },
         {
+          name: "invalid task time without leading zero",
+          url: `${baseUrl}/tasks`, method: "POST",
+          body: { title: "Study", dueDate: "2026-12-25", time: "9:00" }
+        },
+        {
+          name: "invalid task hour",
+          url: `${baseUrl}/tasks`, method: "POST",
+          body: { title: "Study", dueDate: "2026-12-25", time: "24:00" }
+        },
+        {
+          name: "invalid task minute",
+          url: `${baseUrl}/tasks`, method: "POST",
+          body: { title: "Study", dueDate: "2026-12-25", time: "09:60" }
+        },
+        {
+          name: "invalid task update time",
+          url: `${baseUrl}/tasks/507f1f77bcf86cd799439011`, method: "PUT",
+          body: { time: "7 PM" }
+        },
+        {
+          name: "invalid routine time",
+          url: `${baseUrl}/routines`, method: "POST",
+          body: { title: "Morning walk", time: "25:15" }
+        },
+        {
+          name: "invalid routine update time",
+          url: `${baseUrl}/routines/507f1f77bcf86cd799439011`, method: "PUT",
+          body: { time: "07:60" }
+        },
+        {
           name: "object task time",
           url: `${baseUrl}/tasks`,
           method: "POST",
