@@ -15,7 +15,11 @@ self.addEventListener("push", (event) => {
   let data = {};
 
   try {
-    data = event.data ? event.data.json() : {};
+    const payload = event.data ? event.data.json() : {};
+    // Push payloads should be objects; ignore valid JSON primitives and arrays.
+    if (payload && typeof payload === "object" && !Array.isArray(payload)) {
+      data = payload;
+    }
   } catch (error) {
     console.error("Push payload parsing failed:", error);
   }
