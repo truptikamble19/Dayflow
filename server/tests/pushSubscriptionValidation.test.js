@@ -66,6 +66,8 @@ test("push subscription endpoint rejects malformed subscription data", async () 
         { endpoint: "not-a-url", keys: { p256dh: "key", auth: "auth" } },
         { endpoint: "https://push.example/subscription", keys: { p256dh: {}, auth: "auth" } },
         { endpoint: "https://push.example/subscription", keys: { p256dh: "key", auth: 42 } },
+        { endpoint: "https://push.example/subscription", keys: { p256dh: "p".repeat(257), auth: "auth" } },
+        { endpoint: "https://push.example/subscription", keys: { p256dh: "key", auth: "a".repeat(129) } },
         { endpoint: "https://push.example/subscription", keys: [] }
       ];
 

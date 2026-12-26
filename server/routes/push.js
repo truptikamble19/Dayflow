@@ -35,8 +35,10 @@ const createPushRouter = ({
         Array.isArray(keys) ||
         typeof keys.p256dh !== "string" ||
         !keys.p256dh.trim() ||
+        keys.p256dh.length > 256 ||
         typeof keys.auth !== "string" ||
-        !keys.auth.trim()
+        !keys.auth.trim() ||
+        keys.auth.length > 128
       ) {
         return res.status(400).json({
           message: "Invalid push subscription.",

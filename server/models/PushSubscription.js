@@ -20,10 +20,12 @@ const pushSubscriptionSchema = new mongoose.Schema(
       p256dh: {
         type: String,
         required: true,
+        maxlength: 256,
       },
       auth: {
         type: String,
         required: true,
+        maxlength: 128,
       },
     },
   },
