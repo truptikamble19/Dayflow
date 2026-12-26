@@ -134,3 +134,65 @@ test("push subscription endpoint reports a conflict instead of transferring owne
     PushSubscription.findOneAndUpdate = originalFindOneAndUpdate;
   }
 });
+
+
+test("push unsubscribe removes only the authenticated user's browser endpoint", async () => {
+  const originalDeleteOne = PushSubscription.deleteOne;
+  let capturedQuery;
+
+  PushSubscription.deleteOne = async (query) => {
+    capturedQuery = query;
+    return { deletedCount: 1 };
+  };
+
+  try {
+    await withPushServer(async (baseUrl, token) => {
+      const endpoint = "https://push.example/subscription";
+      const response = await fetch(`${baseUrl}/unsubscribe`, {
+        method: "DELETE",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({ endpoint })
+      });
+      const data = await response.json();
+
+      assert.equal(response.status, 200);
+      assert.equal(data.success, true);
+      assert.equal(data.removed, true);
+      assert.deepEqual(capturedQuery, { endpoint, userId: USER_ID });
+    });
+  } finally {
+    PushSubscription.deleteOne = originalDeleteOne;
+  }
+});
+
+test("push unsubscribe rejects malformed endpoints without touching the database", async () => {
+  const originalDeleteOne = PushSubscription.deleteOne;
+  let databaseCalls = 0;
+
+  PushSubscription.deleteOne = async () => {
+    databaseCalls += 1;
+    throw new Error("Database deletion must not run for invalid endpoints");
+  };
+
+  try {
+    await withPushServer(async (baseUrl, token) => {
+      for (const body of [null, {}, { endpoint: "http://push.example/subscription" }, { endpoint: "not-a-url" }]) {
+        const response = await fetch(`${baseUrl}/unsubscribe`, {
+          method: "DELETE",
+          headers: {
+            Authorization: `Bearer ${token}`,
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify(body)
+        });
+        assert.equal(response.status, 400);
+      }
+      assert.equal(databaseCalls, 0);
+    });
+  } finally {
+    PushSubscription.deleteOne = originalDeleteOne;
+  }
+});
