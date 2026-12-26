@@ -97,10 +97,15 @@ test("task update and delete queries are scoped to the authenticated user", asyn
 
 test("routine update and delete queries are scoped to the authenticated user", async () => {
   const originalFindOne = Routine.findOne;
+  const originalFindOneAndUpdate = Routine.findOneAndUpdate;
   const originalFindOneAndDelete = Routine.findOneAndDelete;
   const queries = [];
 
   Routine.findOne = async (query) => {
+    queries.push(query);
+    return null;
+  };
+  Routine.findOneAndUpdate = async (query) => {
     queries.push(query);
     return null;
   };
@@ -133,6 +138,7 @@ test("routine update and delete queries are scoped to the authenticated user", a
     });
   } finally {
     Routine.findOne = originalFindOne;
+    Routine.findOneAndUpdate = originalFindOneAndUpdate;
     Routine.findOneAndDelete = originalFindOneAndDelete;
   }
 });
