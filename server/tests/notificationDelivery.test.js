@@ -362,3 +362,58 @@ test("zero delivery does not reject the reminder check and retains its retry lea
   assert.equal(NotificationLog.record.status, "processing");
   assert.ok(NotificationLog.record.lockedUntil instanceof Date);
 });
+
+test("an expired sender cannot mark a reclaimed lease sent after a late success", async () => {
+  let currentTime = new Date("2026-12-25T10:00:00.000Z");
+  const NotificationLog = createFakeLog();
+  let resolveFirstDelivery;
+  let resolveSecondDelivery;
+  let secondDeliveryStarted;
+  const secondStarted = new Promise((resolve) => {
+    secondDeliveryStarted = resolve;
+  });
+
+  const firstSender = createNotificationSender({
+    NotificationLog,
+    now: () => currentTime,
+    sendPushNotification: () =>
+      new Promise((resolve) => {
+        resolveFirstDelivery = resolve;
+      }),
+  });
+
+  const firstAttempt = firstSender(reminder());
+  await Promise.resolve();
+
+  const firstLease = new Date(currentTime.getTime() + DEFAULT_LEASE_MS);
+  currentTime = new Date(firstLease.getTime() + 1);
+
+  const secondSender = createNotificationSender({
+    NotificationLog,
+    now: () => currentTime,
+    sendPushNotification: () => {
+      secondDeliveryStarted();
+      return new Promise((resolve) => {
+        resolveSecondDelivery = resolve;
+      });
+    },
+  });
+
+  const secondAttempt = secondSender(reminder());
+  await secondStarted;
+
+  const reclaimedLease = NotificationLog.record.lockedUntil;
+  resolveFirstDelivery({ sent: 1, failed: 0 });
+  await firstAttempt;
+
+  assert.equal(NotificationLog.record.status, "processing");
+  assert.equal(
+    NotificationLog.record.lockedUntil.getTime(),
+    reclaimedLease.getTime(),
+    "the expired sender must not complete the newer sender's reservation"
+  );
+
+  resolveSecondDelivery({ sent: 1, failed: 0 });
+  await secondAttempt;
+  assert.equal(NotificationLog.record.status, "sent");
+});
