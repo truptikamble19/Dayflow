@@ -183,6 +183,7 @@ const checkRoutineReminders = async (usersByTimeZone) => {
     async (timeZone, userIds) => {
       const { date, time } = getDateTimeForTimeZone(timeZone);
 
+      const preferencesByUserId = await getNotificationPreferencesByUserIds(userIds);
       const routines = await Routine.find({
         user: { $in: userIds },
         time: { $lte: time, $ne: "" },
@@ -190,6 +191,10 @@ const checkRoutineReminders = async (usersByTimeZone) => {
       });
 
       for (const routine of routines) {
+        if (!isPreferenceEnabled(preferencesByUserId, routine.user, "routineReminders")) {
+          continue;
+        }
+
         const dedupeKey =
           `routine:${routine._id}:${date}:${routine.time}`;
 

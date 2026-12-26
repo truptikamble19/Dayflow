@@ -56,6 +56,7 @@ const educationProfileSchema = new mongoose.Schema(
 const notificationPreferencesSchema = new mongoose.Schema(
   {
     taskReminders: { type: Boolean, default: true },
+    routineReminders: { type: Boolean, default: true },
     estimatedTimeAlerts: { type: Boolean, default: true },
     nextTaskAlerts: { type: Boolean, default: true },
     reminderSound: { type: Boolean, default: false },

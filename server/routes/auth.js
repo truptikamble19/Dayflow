@@ -242,6 +242,7 @@ router.put("/notification-preferences", authMiddleware, async (req, res) => {
       : {};
     const allowedBooleanFields = [
       "taskReminders",
+      "routineReminders",
       "estimatedTimeAlerts",
       "nextTaskAlerts",
       "reminderSound",

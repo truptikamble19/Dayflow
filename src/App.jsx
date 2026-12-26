@@ -122,6 +122,7 @@ const [pushMessage, setPushMessage] = useState("");
 
     const defaultReminderSettings = {
       taskReminders: true,
+      routineReminders: true,
       estimatedTimeAlerts: true,
       nextTaskAlerts: true,
       reminderSound: false,
@@ -374,6 +375,8 @@ useEffect(() => {
 
     const currentDate = formatDate(now);
 
+    if (!reminderSettings.routineReminders) return;
+
     const dueRoutine = routines.find((routine) => {
       if (!routine.time) return false;
 
@@ -424,6 +427,7 @@ useEffect(() => {
   routineSnoozedUntil,
   activeRoutineReminder,
   activeTimeReminder,
+  reminderSettings.routineReminders,
 ]);
 
     // ----------------------------------------
@@ -3379,6 +3383,12 @@ async function enablePushNotifications() {
             label="Task completion reminders"
             description="Get notified when it's time to review your current task."
             setting="taskReminders"
+          />
+
+          <ReminderToggle
+            label="Routine reminders"
+            description="Get notified when it's time for a scheduled daily habit."
+            setting="routineReminders"
           />
 
           <ReminderToggle
