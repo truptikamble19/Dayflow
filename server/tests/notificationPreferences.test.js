@@ -53,6 +53,7 @@ test("notification preference endpoint returns the signed-in user's settings", a
     select: async () => ({
       notificationPreferences: {
         taskReminders: false,
+        routineReminders: false,
         estimatedTimeAlerts: true,
         snoozeDuration: "15",
       },
@@ -69,6 +70,7 @@ test("notification preference endpoint returns the signed-in user's settings", a
       assert.equal(response.status, 200);
       assert.equal(data.success, true);
       assert.equal(data.notificationPreferences.taskReminders, false);
+      assert.equal(data.notificationPreferences.routineReminders, false);
       assert.equal(data.notificationPreferences.snoozeDuration, "15");
     });
   } finally {
@@ -85,6 +87,7 @@ test("notification preference endpoint stores only validated account settings", 
       select: async () => ({
         notificationPreferences: {
           taskReminders: false,
+          routineReminders: false,
           snoozeDuration: "30",
         },
       }),
@@ -97,7 +100,7 @@ test("notification preference endpoint stores only validated account settings", 
         `${baseUrl}/notification-preferences`,
         token,
         "PUT",
-        { taskReminders: false, snoozeDuration: 30 }
+        { taskReminders: false, routineReminders: false, snoozeDuration: 30 }
       );
       const data = await response.json();
 
@@ -107,6 +110,7 @@ test("notification preference endpoint stores only validated account settings", 
       assert.deepEqual(updateArguments.update, {
         $set: {
           "notificationPreferences.taskReminders": false,
+          "notificationPreferences.routineReminders": false,
           "notificationPreferences.snoozeDuration": "30",
         },
       });
@@ -155,15 +159,18 @@ test("notification preference endpoint rejects invalid fields and values", async
 
 test("scheduler treats missing preferences as enabled and respects disabled reminders", () => {
   const preferences = new Map([
-    ["user-1", { taskReminders: false, estimatedTimeAlerts: true }],
-    ["user-2", { taskReminders: true, estimatedTimeAlerts: false }],
+    ["user-1", { taskReminders: false, routineReminders: false, estimatedTimeAlerts: true }],
+    ["user-2", { taskReminders: true, routineReminders: true, estimatedTimeAlerts: false }],
   ]);
 
   assert.equal(isPreferenceEnabled(preferences, "user-1", "taskReminders"), false);
   assert.equal(isPreferenceEnabled(preferences, "user-2", "taskReminders"), true);
+  assert.equal(isPreferenceEnabled(preferences, "user-1", "routineReminders"), false);
+  assert.equal(isPreferenceEnabled(preferences, "user-2", "routineReminders"), true);
   assert.equal(isPreferenceEnabled(preferences, "user-1", "estimatedTimeAlerts"), true);
   assert.equal(isPreferenceEnabled(preferences, "user-2", "estimatedTimeAlerts"), false);
   assert.equal(isPreferenceEnabled(new Map(), "legacy-user", "taskReminders"), true);
+  assert.equal(isPreferenceEnabled(new Map(), "legacy-user", "routineReminders"), true);
 });
 
 test("scheduler loads preferences for the requested user IDs", async () => {
@@ -173,8 +180,8 @@ test("scheduler loads preferences for the requested user IDs", async () => {
     query = filter;
     return {
       select: async () => [
-        { _id: "user-1", notificationPreferences: { taskReminders: false } },
-        { _id: "user-2", notificationPreferences: { taskReminders: true } },
+        { _id: "user-1", notificationPreferences: { taskReminders: false, routineReminders: false } },
+        { _id: "user-2", notificationPreferences: { taskReminders: true, routineReminders: true } },
       ],
     };
   };
@@ -184,6 +191,8 @@ test("scheduler loads preferences for the requested user IDs", async () => {
     assert.deepEqual(query, { _id: { $in: ["user-1", "user-2"] } });
     assert.equal(preferences.get("user-1").taskReminders, false);
     assert.equal(preferences.get("user-2").taskReminders, true);
+    assert.equal(preferences.get("user-1").routineReminders, false);
+    assert.equal(preferences.get("user-2").routineReminders, true);
   } finally {
     User.find = originalFind;
   }
