@@ -120,6 +120,25 @@ const [pushMessage, setPushMessage] = useState("");
     const [currentUser, setCurrentUser] = useState(null);
     const [authChecking, setAuthChecking] = useState(true);
 
+    const defaultReminderSettings = {
+      taskReminders: true,
+      estimatedTimeAlerts: true,
+      nextTaskAlerts: true,
+      reminderSound: false,
+      snoozeDuration: "10",
+    };
+    const [reminderSettings, setReminderSettings] = useState(() => {
+      try {
+        const saved = localStorage.getItem("dayflow_reminder_settings");
+        return saved
+          ? { ...defaultReminderSettings, ...JSON.parse(saved) }
+          : defaultReminderSettings;
+      } catch {
+        return defaultReminderSettings;
+      }
+    });
+    const [preferenceSyncMessage, setPreferenceSyncMessage] = useState("");
+
     // APPLICATION NAVIGATION
     const [activeNav, setActiveNav] = useState("Overview");
     const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -235,6 +254,108 @@ useEffect(() => {
     const [newRoutineTime, setNewRoutineTime] = useState("");
 
     const token = () => localStorage.getItem("dayflow_token");
+
+    useEffect(() => {
+      if (!currentUser) {
+        setReminderSettings(defaultReminderSettings);
+        localStorage.setItem(
+          "dayflow_reminder_settings",
+          JSON.stringify(defaultReminderSettings)
+        );
+        setPreferenceSyncMessage("");
+        return;
+      }
+
+      let cancelled = false;
+      const savedToken = token();
+
+      async function loadNotificationPreferences() {
+        if (!savedToken) return;
+
+        try {
+          const response = await fetch(
+            `${API}/auth/notification-preferences`,
+            { headers: { Authorization: `Bearer ${savedToken}` } }
+          );
+          const data = await response.json();
+
+          if (!response.ok) {
+            throw new Error(data.message || "Unable to load notification preferences.");
+          }
+
+          if (cancelled) return;
+          const preferences = {
+            ...defaultReminderSettings,
+            ...(data.notificationPreferences || {}),
+          };
+          setReminderSettings(preferences);
+          localStorage.setItem(
+            "dayflow_reminder_settings",
+            JSON.stringify(preferences)
+          );
+          setPreferenceSyncMessage("");
+        } catch (error) {
+          if (!cancelled) {
+            console.error("Notification preference sync:", error);
+            setPreferenceSyncMessage(
+              "Using saved device preferences; account sync is unavailable."
+            );
+          }
+        }
+      }
+
+      loadNotificationPreferences();
+      return () => {
+        cancelled = true;
+      };
+    }, [currentUser?.id]);
+
+    async function updateReminderSetting(key, value) {
+      const updated = { ...reminderSettings, [key]: value };
+      setReminderSettings(updated);
+      localStorage.setItem(
+        "dayflow_reminder_settings",
+        JSON.stringify(updated)
+      );
+
+      const savedToken = token();
+      if (!savedToken) return;
+
+      try {
+        const response = await fetch(
+          `${API}/auth/notification-preferences`,
+          {
+            method: "PUT",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${savedToken}`,
+            },
+            body: JSON.stringify({ [key]: value }),
+          }
+        );
+        const data = await response.json();
+
+        if (!response.ok) {
+          throw new Error(data.message || "Unable to save notification preferences.");
+        }
+
+        const preferences = {
+          ...defaultReminderSettings,
+          ...(data.notificationPreferences || updated),
+        };
+        setReminderSettings(preferences);
+        localStorage.setItem(
+          "dayflow_reminder_settings",
+          JSON.stringify(preferences)
+        );
+        setPreferenceSyncMessage("");
+      } catch (error) {
+        console.error("Notification preference save:", error);
+        setPreferenceSyncMessage(
+          "Saved on this device, but account sync failed. Changes may not follow you to other devices."
+        );
+      }
+    }
 
     const selectedDateString = formatDate(selectedDate);
     const todayString = formatDate(new Date());
@@ -3146,39 +3267,6 @@ async function enablePushNotifications() {
 
     
   function SettingsPage() {
-    const defaultReminderSettings = {
-      taskReminders: true,
-      estimatedTimeAlerts: true,
-      nextTaskAlerts: true,
-      reminderSound: false,
-      snoozeDuration: "10",
-    };
-
-    const [reminderSettings, setReminderSettings] = useState(() => {
-      try {
-        const saved = localStorage.getItem("dayflow_reminder_settings");
-        return saved
-          ? { ...defaultReminderSettings, ...JSON.parse(saved) }
-          : defaultReminderSettings;
-      } catch {
-        return defaultReminderSettings;
-      }
-    });
-
-    function updateReminderSetting(key, value) {
-      const updated = {
-        ...reminderSettings,
-        [key]: value,
-      };
-
-      setReminderSettings(updated);
-
-      localStorage.setItem(
-        "dayflow_reminder_settings",
-        JSON.stringify(updated)
-      );
-    }
-
     function ReminderToggle({ label, description, setting }) {
       return (
         <div className="df-notification-row">
@@ -3272,6 +3360,12 @@ async function enablePushNotifications() {
               <Bell size={22} />
             </div>
           </div>
+
+          {preferenceSyncMessage && (
+            <p className="df-settings-sync-message" role="status">
+              {preferenceSyncMessage}
+            </p>
+          )}
 
           <div className="df-settings-divider" />
 
