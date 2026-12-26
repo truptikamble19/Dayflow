@@ -914,12 +914,25 @@ async function enablePushNotifications() {
       throw new Error(data.message || "Unable to save push subscription.");
     }
 
-    await registration.showNotification("Dayflow", {
-      body: "Desktop notifications are now enabled!",
-      icon: "/favicon.svg",
+    // Verify the complete server-to-browser Web Push path rather than
+    // showing a local service-worker notification, which would not test delivery.
+    const testResponse = await fetch(`${API}/push/test`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
     });
+    const testData = await testResponse.json();
 
-    setPushMessage("Notifications enabled successfully!");
+    if (!testResponse.ok) {
+      throw new Error(
+        `Subscription saved, but the test push failed: ${testData.message || "Unable to deliver a test notification."}`
+      );
+    }
+
+    setPushMessage(
+      testData.message || "Push subscription saved and test notification sent."
+    );
   } catch (error) {
     console.error("Enable notifications:", error);
     setPushMessage(error.message);
