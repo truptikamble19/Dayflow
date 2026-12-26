@@ -72,9 +72,18 @@ const createPushRouter = ({
         // index after this request's upsert has already started. Treat that
         // duplicate as an idempotent success when the endpoint belongs here.
         const endpoint = req.body?.endpoint;
-        const existingSubscription = typeof endpoint === "string"
-          ? await PushSubscription.findOne({ endpoint }, { userId: 1 })
-          : null;
+        let existingSubscription = null;
+
+        try {
+          existingSubscription = typeof endpoint === "string"
+            ? await PushSubscription.findOne({ endpoint }, { userId: 1 })
+            : null;
+        } catch (lookupError) {
+          console.error("Push subscription conflict lookup error:", lookupError);
+          return res.status(500).json({
+            message: "Unable to verify push subscription ownership.",
+          });
+        }
 
         if (
           existingSubscription &&
