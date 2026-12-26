@@ -29,6 +29,9 @@ jobs:
       - name: Run Oxlint
         run: npm run lint
 
+      - name: Run frontend utility tests
+        run: node --test src/utils/*.test.js
+
       - name: Build frontend
         run: npm run build
 

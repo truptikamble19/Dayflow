@@ -15,6 +15,12 @@ function getAudioContext(AudioContextConstructor) {
   return sharedAudioContext;
 }
 
+// AudioContext methods normally return promises, but browser shims and test
+// doubles may return undefined. Promise.resolve handles both consistently.
+function ignoreAudioOperation(operation) {
+  void Promise.resolve(operation).catch(() => {});
+}
+
 // Call this directly from the user's settings interaction so browsers can
 // unlock audio playback before a reminder arrives asynchronously.
 export function unlockReminderAudio(AudioContextConstructor) {
@@ -23,7 +29,7 @@ export function unlockReminderAudio(AudioContextConstructor) {
     if (!context) return false;
 
     if (context.state === "suspended" && typeof context.resume === "function") {
-      void context.resume().catch(() => {});
+      ignoreAudioOperation(context.resume());
     }
 
     return true;
@@ -60,18 +66,26 @@ export function playReminderTone(AudioContextConstructor) {
         sharedAudioContextConstructor = null;
       }
       if (typeof context.close === "function") {
-        void context.close().catch?.(() => {});
+        try {
+          ignoreAudioOperation(context.close());
+        } catch {
+          // Cleanup must not surface as an unhandled reminder error.
+        }
       }
     };
 
     if (context.state === "suspended" && typeof context.resume === "function") {
-      void context.resume().catch(() => {});
+      ignoreAudioOperation(context.resume());
     }
 
     return true;
   } catch {
     if (context && typeof context.close === "function") {
-      void context.close().catch?.(() => {});
+      try {
+        ignoreAudioOperation(context.close());
+      } catch {
+        // Preserve the original playback failure result.
+      }
       if (sharedAudioContext === context) {
         sharedAudioContext = null;
         sharedAudioContextConstructor = null;
