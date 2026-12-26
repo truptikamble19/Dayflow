@@ -1,5 +1,23 @@
 const DEFAULT_LEASE_MS = 2 * 60 * 1000;
 
+async function releaseReservation(NotificationLog, reservation, lockedUntil, dedupeKey) {
+  try {
+    await NotificationLog.deleteOne({
+      _id: reservation._id,
+      status: "processing",
+      lockedUntil,
+    });
+  } catch (error) {
+    // The lease remains in place and will become reclaimable after it expires.
+    // Cleanup failure must not abort the scheduler's remaining reminders.
+    console.error(
+      "Unable to release notification reservation:",
+      dedupeKey,
+      error
+    );
+  }
+}
+
 // Create a deduplicated sender with a recoverable lease. A process crash leaves
 // a "processing" record only until its lease expires; a later scheduler pass
 // can then claim it and retry delivery.
@@ -74,23 +92,13 @@ function createNotificationSender({
         url: "/",
       });
     } catch (error) {
-      await NotificationLog.deleteOne({
-        _id: reservation._id,
-        status: "processing",
-        lockedUntil,
-      });
-
+      await releaseReservation(NotificationLog, reservation, lockedUntil, dedupeKey);
       console.error("Notification delivery failed:", error);
       return;
     }
 
     if (!result || result.sent === 0) {
-      await NotificationLog.deleteOne({
-        _id: reservation._id,
-        status: "processing",
-        lockedUntil,
-      });
-
+      await releaseReservation(NotificationLog, reservation, lockedUntil, dedupeKey);
       console.log("Notification not delivered; reservation released:", dedupeKey);
       return;
     }
