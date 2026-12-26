@@ -113,13 +113,55 @@ test("push subscription updates are scoped to the authenticated owner", async ()
   }
 });
 
-test("push subscription endpoint reports a conflict instead of transferring ownership", async () => {
+test("concurrent duplicate push registration for the same account is idempotent", async () => {
   const originalFindOneAndUpdate = PushSubscription.findOneAndUpdate;
+  const originalFindOne = PushSubscription.findOne;
+  let capturedLookup;
+
   PushSubscription.findOneAndUpdate = async () => {
     const error = new Error("duplicate endpoint");
     error.code = 11000;
+    error.keyPattern = { endpoint: 1 };
     throw error;
   };
+  PushSubscription.findOne = async (query, projection) => {
+    capturedLookup = { query, projection };
+    return { userId: USER_ID };
+  };
+
+  try {
+    await withPushServer(async (baseUrl, token) => {
+      const response = await postJson(`${baseUrl}/subscribe`, token, {
+        endpoint: "https://push.example/subscription",
+        keys: { p256dh: "browser-public-key", auth: "browser-auth-secret" }
+      });
+
+      const data = await response.json();
+      assert.equal(response.status, 200);
+      assert.equal(data.success, true);
+      assert.deepEqual(capturedLookup.query, {
+        endpoint: "https://push.example/subscription"
+      });
+      assert.deepEqual(capturedLookup.projection, { userId: 1 });
+    });
+  } finally {
+    PushSubscription.findOneAndUpdate = originalFindOneAndUpdate;
+    PushSubscription.findOne = originalFindOne;
+  }
+});
+
+test("push subscription endpoint reports a conflict instead of transferring ownership", async () => {
+  const originalFindOneAndUpdate = PushSubscription.findOneAndUpdate;
+  const originalFindOne = PushSubscription.findOne;
+  PushSubscription.findOneAndUpdate = async () => {
+    const error = new Error("duplicate endpoint");
+    error.code = 11000;
+    error.keyPattern = { endpoint: 1 };
+    throw error;
+  };
+  PushSubscription.findOne = async () => ({
+    userId: "507f191e810c19729de860ea"
+  });
 
   try {
     await withPushServer(async (baseUrl, token) => {
@@ -132,6 +174,7 @@ test("push subscription endpoint reports a conflict instead of transferring owne
     });
   } finally {
     PushSubscription.findOneAndUpdate = originalFindOneAndUpdate;
+    PushSubscription.findOne = originalFindOne;
   }
 });
 
