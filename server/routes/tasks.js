@@ -10,6 +10,8 @@ const getCurrentDateInTimeZone = require("../utils/currentDateInTimeZone");
 
 const router = express.Router();
 
+const TASK_TEXT_LIMITS = { title: 200, description: 5000, category: 80 };
+
 // Helper: Find a task belonging to the logged-in user
 async function getUserTask(taskId, userId) {
   if (!mongoose.Types.ObjectId.isValid(taskId)) {
@@ -69,6 +71,15 @@ router.post("/", protect, async (req, res) => {
     if (invalidStringField) {
       return res.status(400).json({
         message: `Task ${invalidStringField} must be a string.`
+      });
+    }
+
+    const oversizedCreateField = Object.entries(TASK_TEXT_LIMITS).find(
+      ([field, limit]) => typeof body[field] === "string" && body[field].length > limit
+    );
+    if (oversizedCreateField) {
+      return res.status(400).json({
+        message: `Task ${oversizedCreateField[0]} must be no more than ${oversizedCreateField[1]} characters.`
       });
     }
 
@@ -174,6 +185,15 @@ router.put("/:id", protect, async (req, res) => {
     if (invalidStringField) {
       return res.status(400).json({
         message: `Task ${invalidStringField} must be a string.`
+      });
+    }
+
+    const oversizedUpdateField = Object.entries(TASK_TEXT_LIMITS).find(
+      ([field, limit]) => typeof updates[field] === "string" && updates[field].length > limit
+    );
+    if (oversizedUpdateField) {
+      return res.status(400).json({
+        message: `Task ${oversizedUpdateField[0]} must be no more than ${oversizedUpdateField[1]} characters.`
       });
     }
 
