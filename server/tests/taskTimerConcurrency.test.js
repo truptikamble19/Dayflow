@@ -115,6 +115,20 @@ async function pauseTimer(url, token) {
   });
 }
 
+async function resumeTimer(url, token) {
+  return fetch(url + "/" + TASK_ID + "/timer/resume", {
+    method: "POST",
+    headers: { Authorization: "Bearer " + token }
+  });
+}
+
+async function stopTimer(url, token) {
+  return fetch(url + "/" + TASK_ID + "/timer/stop", {
+    method: "POST",
+    headers: { Authorization: "Bearer " + token }
+  });
+}
+
 test("concurrent timer starts and pauses only apply one atomic transition", async () => {
   await withTaskApi(async (baseUrl, token, state) => {
     const starts = await Promise.all([
@@ -139,6 +153,27 @@ test("concurrent timer starts and pauses only apply one atomic transition", asyn
     assert.equal(
       state.totalTimeSpentSeconds,
       state.timeSessions[0].durationSeconds
+    );
+
+    const resumes = await Promise.all([
+      resumeTimer(baseUrl, token),
+      resumeTimer(baseUrl, token)
+    ]);
+    assert.deepEqual(resumes.map((response) => response.status).sort(), [200, 409]);
+    assert.equal(state.timerStatus, "running");
+    assert.equal(state.timeSessions.length, 2);
+
+    const stops = await Promise.all([
+      stopTimer(baseUrl, token),
+      stopTimer(baseUrl, token)
+    ]);
+    assert.deepEqual(stops.map((response) => response.status).sort(), [200, 409]);
+    assert.equal(state.timerStatus, "idle");
+    assert.equal(state.timeSessions.length, 2);
+    assert.ok(state.timeSessions.every((session) => session.endedAt instanceof Date));
+    assert.equal(
+      state.totalTimeSpentSeconds,
+      state.timeSessions.reduce((total, session) => total + session.durationSeconds, 0)
     );
   });
 });
