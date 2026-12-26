@@ -99,3 +99,31 @@ test("notification clicks open Dayflow when no app tab exists", async () => {
   await completion;
   assert.deepEqual(opened, ["https://dayflow.example/routines"]);
 });
+
+
+test("malformed push payload still displays a safe default Dayflow notification", async () => {
+  let shownNotification;
+  const loggedErrors = [];
+  const listeners = loadServiceWorker({
+    showNotification: async (title, options) => {
+      shownNotification = { title, options };
+    },
+  });
+  let completion;
+
+  // The service worker should recover if the push payload is not valid JSON.
+  listeners.get("push")({
+    data: {
+      json: () => {
+        throw new SyntaxError("Unexpected token");
+      },
+    },
+    waitUntil: (promise) => { completion = promise; },
+  });
+
+  await completion;
+  assert.equal(shownNotification.title, "Dayflow");
+  assert.equal(shownNotification.options.body, "You have a reminder.");
+  assert.equal(shownNotification.options.data.url, "https://dayflow.example/");
+  assert.equal(shownNotification.options.tag, undefined);
+});
