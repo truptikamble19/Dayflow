@@ -4,6 +4,7 @@ const mongoose = require("mongoose");
 const Task = require("../models/Task");
 const protect = require("../middleware/authMiddleware");
 const isValidDateString = require("../utils/dateValidation");
+const isValidTimeString = require("../utils/timeValidation");
 
 const router = express.Router();
 
@@ -91,6 +92,10 @@ router.post("/", protect, async (req, res) => {
       return res.status(400).json({
         message: `Task ${invalidStringField} must be a string.`
       });
+    }
+
+    if (time !== undefined && time !== "" && !isValidTimeString(time)) {
+      return res.status(400).json({ message: "Task time must use 24-hour HH:mm format." });
     }
 
     if (
@@ -190,6 +195,10 @@ router.put("/:id", protect, async (req, res) => {
       return res.status(400).json({
         message: "Task due date must be a valid date in YYYY-MM-DD format."
       });
+    }
+
+    if (updates.time !== undefined && updates.time !== "" && !isValidTimeString(updates.time)) {
+      return res.status(400).json({ message: "Task time must use 24-hour HH:mm format." });
     }
 
     if (
