@@ -38,8 +38,8 @@ function createNotificationSender({
         return;
       }
 
-      // Read the expired lease, then claim it conditionally. Matching the old
-      // lock timestamp prevents two schedulers from claiming the same retry.
+      // Read the expired lease, then claim it conditionally. The $or also
+      // supports processing records created before attemptCount was introduced.
       try {
         const expired = await NotificationLog.findOne({
           dedupeKey,
@@ -57,11 +57,16 @@ function createNotificationSender({
             _id: expired._id,
             status: "processing",
             lockedUntil: expired.lockedUntil,
-            attemptCount: expired.attemptCount || 1,
+            $or: [
+              { attemptCount: expired.attemptCount || 1 },
+              { attemptCount: { $exists: false } },
+            ],
           },
           {
-            $set: { userId, type, title, body, lockedUntil },
-            $inc: { attemptCount: 1 },
+            $set: {
+              userId, type, title, body, lockedUntil,
+              attemptCount: nextAttempt,
+            },
           },
           { new: true }
         );
