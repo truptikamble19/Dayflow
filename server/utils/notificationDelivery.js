@@ -77,6 +77,7 @@ function createNotificationSender({
       await NotificationLog.deleteOne({
         _id: reservation._id,
         status: "processing",
+        lockedUntil,
       });
 
       console.error("Notification delivery failed:", error);
@@ -87,6 +88,7 @@ function createNotificationSender({
       await NotificationLog.deleteOne({
         _id: reservation._id,
         status: "processing",
+        lockedUntil,
       });
 
       console.log("Notification not delivered; reservation released:", dedupeKey);
@@ -98,6 +100,7 @@ function createNotificationSender({
         {
           _id: reservation._id,
           status: "processing",
+          lockedUntil,
         },
         {
           $set: {

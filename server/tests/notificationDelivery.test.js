@@ -41,14 +41,26 @@ function createFakeLog(initialRecord = null) {
     },
 
     async updateOne(filter, update) {
-      if (record && record._id === filter._id && record.status === filter.status) {
+      if (
+        record &&
+        record._id === filter._id &&
+        record.status === filter.status &&
+        (!filter.lockedUntil ||
+          record.lockedUntil.getTime() === filter.lockedUntil.getTime())
+      ) {
         Object.assign(record, update.$set);
       }
       return { acknowledged: true };
     },
 
     async deleteOne(filter) {
-      if (record && record._id === filter._id && record.status === filter.status) {
+      if (
+        record &&
+        record._id === filter._id &&
+        record.status === filter.status &&
+        (!filter.lockedUntil ||
+          record.lockedUntil.getTime() === filter.lockedUntil.getTime())
+      ) {
         record = null;
       }
       return { deletedCount: record ? 0 : 1 };
@@ -193,4 +205,55 @@ test("a status-write failure keeps the active lease instead of immediately relea
 
   assert.equal(deliveries, 1);
   assert.equal(NotificationLog.record.status, "processing");
+});
+
+
+test("an expired sender cannot release a lease reclaimed by a newer sender", async () => {
+  let currentTime = new Date("2026-12-25T10:00:00.000Z");
+  const NotificationLog = createFakeLog();
+  let rejectFirstDelivery;
+  let secondDeliveryStarted;
+  const secondStarted = new Promise((resolve) => {
+    secondDeliveryStarted = resolve;
+  });
+
+  const firstSender = createNotificationSender({
+    NotificationLog,
+    now: () => currentTime,
+    sendPushNotification: () =>
+      new Promise((resolve, reject) => {
+        rejectFirstDelivery = reject;
+      }),
+  });
+
+  const firstAttempt = firstSender(reminder());
+  await Promise.resolve();
+
+  const firstLease = new Date(currentTime.getTime() + DEFAULT_LEASE_MS);
+  currentTime = new Date(firstLease.getTime() + 1);
+
+  const secondSender = createNotificationSender({
+    NotificationLog,
+    now: () => currentTime,
+    sendPushNotification: () => {
+      secondDeliveryStarted();
+      return new Promise(() => {});
+    },
+  });
+
+  const secondAttempt = secondSender(reminder());
+  await secondStarted;
+
+  const secondLease = new Date(currentTime.getTime() + DEFAULT_LEASE_MS);
+  assert.equal(NotificationLog.record.lockedUntil.getTime(), secondLease.getTime());
+
+  rejectFirstDelivery(new Error("late failure from expired sender"));
+  await firstAttempt;
+
+  assert.ok(NotificationLog.record);
+  assert.equal(NotificationLog.record.status, "processing");
+  assert.equal(NotificationLog.record.lockedUntil.getTime(), secondLease.getTime());
+
+  // The second attempt intentionally remains pending to model an in-flight push.
+  void secondAttempt;
 });
