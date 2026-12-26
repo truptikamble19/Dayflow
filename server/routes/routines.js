@@ -165,7 +165,7 @@ router.put("/:id", authMiddleware, async (req, res) => {
         user: req.userId,
       },
       updateOperators,
-      { new: true, runValidators: true }
+      { returnDocument: "after", runValidators: true }
     );
 
     if (!routine) {
