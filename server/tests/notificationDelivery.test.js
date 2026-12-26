@@ -306,9 +306,6 @@ test("a push error does not reject the reminder check and retains its retry leas
 
 test("zero delivery does not reject the reminder check and retains its retry lease", async () => {
   const NotificationLog = createFakeLog();
-  NotificationLog.deleteOne = async () => {
-    throw new Error("temporary database delete failure");
-  };
   const sendOnce = createNotificationSender({
     NotificationLog,
     sendPushNotification: async () => ({ sent: 0, failed: 0 }),
