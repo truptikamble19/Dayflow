@@ -63,14 +63,6 @@ router.post("/", protect, async (req, res) => {
       });
     }
 
-    const currentUser = await User.findById(req.userId).select("timeZone");
-    const today = getCurrentDateInTimeZone(currentUser?.timeZone);
-    if (dueDate < today) {
-      return res.status(400).json({
-        message: "Tasks cannot be scheduled for a past date."
-      });
-    }
-
     const invalidStringField = ["description", "category", "time"].find(
       (field) => body[field] !== undefined && typeof body[field] !== "string"
     );
@@ -103,6 +95,14 @@ router.post("/", protect, async (req, res) => {
     ) {
       return res.status(400).json({
         message: "Estimated duration must be at least 1 minute."
+      });
+    }
+
+    const currentUser = await User.findById(req.userId).select("timeZone");
+    const today = getCurrentDateInTimeZone(currentUser?.timeZone);
+    if (dueDate < today) {
+      return res.status(400).json({
+        message: "Tasks cannot be scheduled for a past date."
       });
     }
 
