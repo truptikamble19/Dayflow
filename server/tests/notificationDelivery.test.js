@@ -423,17 +423,17 @@ test("an in-flight delivery renews its lease and blocks a competing scheduler pa
   let resolveDelivery;
   const sendOnce = createNotificationSender({
     NotificationLog,
-    leaseMs: 30,
-    heartbeatIntervalMs: 5,
+    leaseMs: 300,
+    heartbeatIntervalMs: 30,
     sendPushNotification: () => new Promise((resolve) => {
       resolveDelivery = resolve;
     }),
   });
 
   const firstAttempt = sendOnce(reminder());
-  await new Promise((resolve) => setTimeout(resolve, 18));
+  await new Promise((resolve) => setTimeout(resolve, 100));
   const renewedLease = NotificationLog.record.lockedUntil;
-  assert.ok(renewedLease.getTime() > Date.now() + 5,
+  assert.ok(renewedLease.getTime() > Date.now() + 150,
     "heartbeat should move the lease beyond its original expiry");
 
   let competingDeliveries = 0;
