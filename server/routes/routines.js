@@ -5,6 +5,7 @@ const router = express.Router();
 
 const Routine = require("../models/Routine");
 const authMiddleware = require("../middleware/authMiddleware");
+const isValidDateString = require("../utils/dateValidation");
 
 // GET: Fetch all routines belonging to the logged-in user
 router.get("/", authMiddleware, async (req, res) => {
