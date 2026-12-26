@@ -42,6 +42,14 @@ router.post("/register", async (req, res) => {
       });
     }
 
+    // bcrypt only incorporates the first 72 UTF-8 bytes. Reject longer new
+    // passwords so distinct passwords cannot silently hash to the same value.
+    if (Buffer.byteLength(password, "utf8") > 72) {
+      return res.status(400).json({
+        message: "Password must be no more than 72 UTF-8 bytes.",
+      });
+    }
+
     const normalizedEmail = email.trim().toLowerCase();
     if (!isValidEmail(normalizedEmail)) {
       return res.status(400).json({

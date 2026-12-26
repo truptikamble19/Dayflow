@@ -63,6 +63,16 @@ test("registration and login reject malformed payload types without querying use
           body: { name: "User", email: "user@example.com", password: 12345678 }
         },
         {
+          name: "registration password exceeds bcrypt byte limit",
+          url: `${baseUrl}/register`,
+          body: { name: "User", email: "user@example.com", password: "a".repeat(73) }
+        },
+        {
+          name: "registration password exceeds bcrypt byte limit with multibyte characters",
+          url: `${baseUrl}/register`,
+          body: { name: "User", email: "user@example.com", password: "界".repeat(25) }
+        },
+        {
           name: "registration email missing domain",
           url: `${baseUrl}/register`,
           body: { name: "User", email: "user@", password: "password123" }
@@ -105,6 +115,28 @@ test("registration and login reject malformed payload types without querying use
       }
 
       assert.equal(findOneCalls, 0);
+    });
+  } finally {
+    User.findOne = originalFindOne;
+  }
+});
+
+
+test("registration accepts a password exactly 72 UTF-8 bytes long", async () => {
+  const originalFindOne = User.findOne;
+  User.findOne = async () => ({ _id: "existing-user" });
+
+  try {
+    await withAuthServer(async (baseUrl) => {
+      const password = "界".repeat(24);
+      assert.equal(Buffer.byteLength(password, "utf8"), 72);
+      const response = await postJson(`${baseUrl}/register`, {
+        name: "User",
+        email: "user@example.com",
+        password
+      });
+
+      assert.equal(response.status, 409, "the request should pass password validation and reach the duplicate-account check");
     });
   } finally {
     User.findOne = originalFindOne;
