@@ -41,7 +41,7 @@
   import "./App.css";
   import Auth from "./Auth";
   import { getNextScheduledTask } from "./utils/nextTask";
-  import { playReminderTone } from "./utils/reminderSound";
+  import { playReminderTone, unlockReminderAudio } from "./utils/reminderSound";
 
   const API = (import.meta.env.VITE_API_BASE_URL || "http://localhost:5000/api").replace(/\/+$/, "");
 
@@ -316,6 +316,12 @@ useEffect(() => {
     }, [currentUser?.id]);
 
     async function updateReminderSetting(key, value) {
+      if (key === "reminderSound" && value) {
+        const AudioContextClass =
+          window.AudioContext || window.webkitAudioContext;
+        unlockReminderAudio(AudioContextClass);
+      }
+
       const updated = { ...reminderSettings, [key]: value };
       setReminderSettings(updated);
       localStorage.setItem(
