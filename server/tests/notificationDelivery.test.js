@@ -179,7 +179,6 @@ test("a push delivery error keeps a lease for a later retry", async () => {
   assert.ok(NotificationLog.record.lockedUntil instanceof Date);
 });
 
-
 test("a failed delivery is retried only after its lease expires", async () => {
   let currentTime = new Date("2026-12-25T10:00:00.000Z");
   const NotificationLog = createFakeLog();
@@ -208,6 +207,37 @@ test("a failed delivery is retried only after its lease expires", async () => {
   assert.equal(NotificationLog.record.status, "sent");
 });
 
+test("a partial delivery remains retryable and reuses the stable notification tag", async () => {
+  let currentTime = new Date("2026-12-25T10:00:00.000Z");
+  const NotificationLog = createFakeLog();
+  const payloads = [];
+  let deliveries = 0;
+  const sendOnce = createNotificationSender({
+    NotificationLog,
+    now: () => currentTime,
+    sendPushNotification: async (_userId, payload) => {
+      payloads.push(payload);
+      deliveries++;
+      return deliveries === 1
+        ? { sent: 1, failed: 1 }
+        : { sent: 2, failed: 0 };
+    },
+  });
+
+  await sendOnce(reminder());
+  assert.equal(NotificationLog.record.status, "processing");
+  assert.equal(payloads[0].tag, reminder().dedupeKey);
+
+  await sendOnce(reminder());
+  assert.equal(deliveries, 1, "partial delivery should respect the retry lease");
+
+  currentTime = new Date(NotificationLog.record.lockedUntil.getTime() + 1);
+  await sendOnce(reminder());
+
+  assert.equal(deliveries, 2);
+  assert.equal(payloads[1].tag, payloads[0].tag);
+  assert.equal(NotificationLog.record.status, "sent");
+});
 
 test("a status-write failure keeps the active lease instead of immediately releasing it", async () => {
   const NotificationLog = createFakeLog();
@@ -237,7 +267,6 @@ test("a status-write failure keeps the active lease instead of immediately relea
   assert.equal(deliveries, 1);
   assert.equal(NotificationLog.record.status, "processing");
 });
-
 
 test("an expired sender cannot release a lease reclaimed by a newer sender", async () => {
   let currentTime = new Date("2026-12-25T10:00:00.000Z");
@@ -288,7 +317,6 @@ test("an expired sender cannot release a lease reclaimed by a newer sender", asy
   // The second attempt intentionally remains pending to model an in-flight push.
   void secondAttempt;
 });
-
 
 test("a push error does not reject the reminder check and retains its retry lease", async () => {
   const NotificationLog = createFakeLog();

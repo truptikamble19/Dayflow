@@ -72,6 +72,7 @@ function createNotificationSender({
         title,
         body,
         url: "/",
+        tag: dedupeKey,
       });
     } catch (error) {
       // Keep the lease until it expires. The next scheduler pass after the
@@ -80,12 +81,13 @@ function createNotificationSender({
       return;
     }
 
-    if (!result || result.sent === 0) {
-      // This includes accounts with no registered devices. Retaining the
-      // lease avoids repeated create/delete churn while preserving retries.
+    if (!result || result.sent === 0 || result.failed > 0) {
+      // Retry partial delivery too. A stable Web Notification tag lets a
+      // device that already received this reminder replace its existing
+      // notification instead of accumulating duplicate entries.
       console.log(
-        "Notification not delivered; retry deferred until lease expiry:",
-        dedupeKey
+        "Notification not fully delivered; retry deferred until lease expiry:",
+        { dedupeKey, sent: result?.sent || 0, failed: result?.failed || 0 }
       );
       return;
     }

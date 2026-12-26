@@ -53,6 +53,30 @@ test("stale subscription cleanup failure does not stop delivery to other devices
   assert.deepEqual(result, { sent: 1, failed: 1 });
 });
 
+test("push sender includes a stable notification tag when provided", async () => {
+  const payloads = [];
+  const sender = createPushNotificationSender({
+    isConfigured: () => true,
+    subscriptionStore: {
+      find: async () => [subscriptions[1]],
+      deleteOne: async () => {},
+    },
+    pushClient: {
+      sendNotification: async (_subscription, payload) => {
+        payloads.push(JSON.parse(payload));
+      },
+    },
+  });
+
+  await sender("user-1", {
+    title: "Reminder",
+    body: "Time to work",
+    tag: "task-scheduled:task-1:2026-12-25:09:00",
+  });
+
+  assert.equal(payloads[0].tag, "task-scheduled:task-1:2026-12-25:09:00");
+});
+
 test("push sender reports an empty result when a user has no subscriptions", async () => {
   const sender = createPushNotificationSender({
     isConfigured: () => true,

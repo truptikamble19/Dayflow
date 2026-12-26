@@ -1,4 +1,3 @@
-
 const getSafeTargetUrl = (value) => {
   try {
     const target = new URL(value || "/", self.location.origin);
@@ -29,6 +28,10 @@ self.addEventListener("push", (event) => {
     data: {
       url: getSafeTargetUrl(data.url),
     },
+    ...(typeof data.tag === "string" && data.tag
+      ? { tag: data.tag }
+      : {}),
+    renotify: false,
     silent: false,
   };
 
