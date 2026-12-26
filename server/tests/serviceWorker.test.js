@@ -1,0 +1,100 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const vm = require("node:vm");
+
+const serviceWorkerSource = fs.readFileSync(
+  path.join(__dirname, "../../public/sw.js"),
+  "utf8"
+);
+
+function loadServiceWorker({ clients = {}, showNotification = async () => {} } = {}) {
+  const listeners = new Map();
+  const self = {
+    location: { origin: "https://dayflow.example" },
+    registration: { showNotification },
+    clients: {
+      matchAll: async () => [],
+      openWindow: async () => {},
+      ...clients,
+    },
+    addEventListener: (name, handler) => listeners.set(name, handler),
+  };
+
+  vm.runInNewContext(serviceWorkerSource, { self, URL, console });
+  return listeners;
+}
+
+test("push notifications keep navigation URLs on the Dayflow origin", async () => {
+  let shownNotification;
+  const listeners = loadServiceWorker({
+    showNotification: async (title, options) => {
+      shownNotification = { title, options };
+    },
+  });
+  let completion;
+
+  listeners.get("push")({
+    data: { json: () => ({ title: "Task reminder", url: "https://outside.example/phishing" }) },
+    waitUntil: (promise) => { completion = promise; },
+  });
+
+  await completion;
+  assert.equal(shownNotification.title, "Task reminder");
+  assert.equal(shownNotification.options.data.url, "https://dayflow.example/");
+});
+
+test("notification clicks navigate and focus an existing Dayflow tab", async () => {
+  const calls = [];
+  const existingClient = {
+    url: "https://dayflow.example/calendar",
+    navigate: async (url) => calls.push(["navigate", url]),
+    focus: async () => calls.push(["focus"]),
+  };
+  const listeners = loadServiceWorker({
+    clients: {
+      matchAll: async (options) => {
+        assert.deepEqual(options, { type: "window", includeUncontrolled: true });
+        return [existingClient];
+      },
+      openWindow: async (url) => calls.push(["openWindow", url]),
+    },
+  });
+  let completion;
+  let closed = false;
+
+  listeners.get("notificationclick")({
+    notification: {
+      data: { url: "/tasks?filter=today" },
+      close: () => { closed = true; },
+    },
+    waitUntil: (promise) => { completion = promise; },
+  });
+
+  await completion;
+  assert.equal(closed, true);
+  assert.deepEqual(calls, [
+    ["navigate", "https://dayflow.example/tasks?filter=today"],
+    ["focus"],
+  ]);
+});
+
+test("notification clicks open Dayflow when no app tab exists", async () => {
+  const opened = [];
+  const listeners = loadServiceWorker({
+    clients: {
+      matchAll: async () => [],
+      openWindow: async (url) => opened.push(url),
+    },
+  });
+  let completion;
+
+  listeners.get("notificationclick")({
+    notification: { data: { url: "/routines" }, close: () => {} },
+    waitUntil: (promise) => { completion = promise; },
+  });
+
+  await completion;
+  assert.deepEqual(opened, ["https://dayflow.example/routines"]);
+});
