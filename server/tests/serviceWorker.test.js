@@ -81,6 +81,36 @@ test("notification clicks navigate and focus an existing Dayflow tab", async () 
   ]);
 });
 
+test("notification clicks open a fresh Dayflow tab when existing-tab navigation fails", async () => {
+  const calls = [];
+  const existingClient = {
+    url: "https://dayflow.example/calendar",
+    navigate: async () => {
+      calls.push(["navigate"]);
+      throw new Error("The existing tab is closing");
+    },
+    focus: async () => calls.push(["focus"]),
+  };
+  const listeners = loadServiceWorker({
+    clients: {
+      matchAll: async () => [existingClient],
+      openWindow: async (url) => calls.push(["openWindow", url]),
+    },
+  });
+  let completion;
+
+  listeners.get("notificationclick")({
+    notification: { data: { url: "/tasks" }, close: () => {} },
+    waitUntil: (promise) => { completion = promise; },
+  });
+
+  await completion;
+  assert.deepEqual(calls, [
+    ["navigate"],
+    ["openWindow", "https://dayflow.example/tasks"],
+  ]);
+});
+
 test("notification clicks open Dayflow when no app tab exists", async () => {
   const opened = [];
   const listeners = loadServiceWorker({
