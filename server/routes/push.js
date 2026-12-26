@@ -67,14 +67,14 @@ const createPushRouter = ({
         message: "Push subscription saved successfully!",
       });
     } catch (error) {
-      if (error.code === 11000 && error.keyPattern?.endpoint) {
+      if (error.code === 11000) {
         // A concurrent upsert for the same account can win the unique endpoint
         // index after this request's upsert has already started. Treat that
         // duplicate as an idempotent success when the endpoint belongs here.
-        const existingSubscription = await PushSubscription.findOne(
-          { endpoint },
-          { userId: 1 }
-        );
+        const endpoint = req.body?.endpoint;
+        const existingSubscription = typeof endpoint === "string"
+          ? await PushSubscription.findOne({ endpoint }, { userId: 1 })
+          : null;
 
         if (
           existingSubscription &&
