@@ -69,9 +69,21 @@ router.post("/register", async (req, res) => {
       },
     });
   } catch (error) {
+    // The unique email index is the final guard against simultaneous
+    // registrations. Translate its duplicate-key error into the same
+    // conflict response as the pre-insert lookup above.
+    if (
+      error.code === 11000 &&
+      (error.keyPattern?.email || error.keyValue?.email)
+    ) {
+      return res.status(409).json({
+        message: "An account with this email already exists.",
+      });
+    }
+
     console.error("Registration error:", error);
 
-    res.status(500).json({
+    return res.status(500).json({
       message: "Registration failed.",
     });
   }
