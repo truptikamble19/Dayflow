@@ -45,6 +45,9 @@ const createPushNotificationSender = ({
             title: payload.title || "Dayflow",
             body: payload.body || "You have a reminder.",
             url: payload.url || "/",
+            ...(typeof payload.tag === "string" && payload.tag
+              ? { tag: payload.tag }
+              : {}),
           })
         );
 
