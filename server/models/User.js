@@ -53,6 +53,21 @@ const educationProfileSchema = new mongoose.Schema(
   }
 );
 
+const notificationPreferencesSchema = new mongoose.Schema(
+  {
+    taskReminders: { type: Boolean, default: true },
+    estimatedTimeAlerts: { type: Boolean, default: true },
+    nextTaskAlerts: { type: Boolean, default: true },
+    reminderSound: { type: Boolean, default: false },
+    snoozeDuration: {
+      type: String,
+      enum: ["5", "10", "15", "30"],
+      default: "10",
+    },
+  },
+  { _id: false }
+);
+
 const userSchema = new mongoose.Schema(
   {
     name: {
@@ -80,6 +95,11 @@ const userSchema = new mongoose.Schema(
       required: true,
       minlength: 8,
       select: false,
+    },
+
+    notificationPreferences: {
+      type: notificationPreferencesSchema,
+      default: () => ({}),
     },
 
     educationProfile: {

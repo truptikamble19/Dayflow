@@ -212,6 +212,100 @@ router.put("/timezone", authMiddleware, async (req, res) => {
 });
 
 
+// GET ACCOUNT NOTIFICATION PREFERENCES
+router.get("/notification-preferences", authMiddleware, async (req, res) => {
+  try {
+    const user = await User.findById(req.userId).select("notificationPreferences");
+
+    if (!user) {
+      return res.status(404).json({ success: false, message: "User not found." });
+    }
+
+    return res.json({
+      success: true,
+      notificationPreferences: user.notificationPreferences || {},
+    });
+  } catch (error) {
+    console.error("Notification preferences fetch error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Unable to fetch notification preferences.",
+    });
+  }
+});
+
+// UPDATE ACCOUNT NOTIFICATION PREFERENCES
+router.put("/notification-preferences", authMiddleware, async (req, res) => {
+  try {
+    const body = req.body && typeof req.body === "object" && !Array.isArray(req.body)
+      ? req.body
+      : {};
+    const allowedBooleanFields = [
+      "taskReminders",
+      "estimatedTimeAlerts",
+      "nextTaskAlerts",
+      "reminderSound",
+    ];
+    const allowedFields = new Set([...allowedBooleanFields, "snoozeDuration"]);
+
+    for (const key of Object.keys(body)) {
+      if (!allowedFields.has(key)) {
+        return res.status(400).json({
+          success: false,
+          message: `Unsupported notification preference: ${key}.`,
+        });
+      }
+      if (allowedBooleanFields.includes(key) && typeof body[key] !== "boolean") {
+        return res.status(400).json({
+          success: false,
+          message: `${key} must be a boolean.`,
+        });
+      }
+      if (key === "snoozeDuration" && !["5", "10", "15", "30"].includes(String(body[key]))) {
+        return res.status(400).json({
+          success: false,
+          message: "Snooze duration must be 5, 10, 15, or 30 minutes.",
+        });
+      }
+    }
+
+    if (Object.keys(body).length === 0) {
+      return res.status(400).json({
+        success: false,
+        message: "At least one notification preference is required.",
+      });
+    }
+
+    const updates = {};
+    for (const [key, value] of Object.entries(body)) {
+      updates[`notificationPreferences.${key}`] = key === "snoozeDuration"
+        ? String(value)
+        : value;
+    }
+
+    const user = await User.findByIdAndUpdate(
+      req.userId,
+      { $set: updates },
+      { new: true, runValidators: true }
+    ).select("notificationPreferences");
+
+    if (!user) {
+      return res.status(404).json({ success: false, message: "User not found." });
+    }
+
+    return res.json({
+      success: true,
+      notificationPreferences: user.notificationPreferences || {},
+    });
+  } catch (error) {
+    console.error("Notification preferences update error:", error);
+    return res.status(500).json({
+      success: false,
+      message: "Unable to update notification preferences.",
+    });
+  }
+});
+
 // GET EDUCATION PROFILE
 router.get("/education-profile", authMiddleware, async (req, res) => {
   try {
