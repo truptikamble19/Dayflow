@@ -4,6 +4,7 @@ const assert = require("node:assert/strict");
 const {
   runReminderChecks,
   runTimeZoneChecks,
+  runReminderItems,
 } = require("../utils/reminderScheduler");
 
 function createLogger() {
@@ -128,4 +129,40 @@ test("a routine reminder failure in one time zone does not block other time zone
   assert.deepEqual(calls, ["Europe/London", "Asia/Kolkata"]);
   assert.equal(logger.errors.length, 1);
   assert.match(logger.errors[0][0], /Europe\/London/);
+});
+
+
+test("a failed individual reminder does not block later reminder records", async () => {
+  const calls = [];
+  const logger = createLogger();
+  const items = [{ _id: "first" }, { _id: "second" }, { _id: "third" }];
+
+  await runReminderItems(
+    items,
+    async (item) => {
+      calls.push(item._id);
+      if (item._id === "first") throw new Error("reservation write failed");
+    },
+    "Task reminder",
+    logger
+  );
+
+  assert.deepEqual(calls, ["first", "second", "third"]);
+  assert.equal(logger.errors.length, 1);
+  assert.match(logger.errors[0][0], /Task reminder failed for reminder first/);
+});
+
+test("reminder item processing preserves order and does not log successful records", async () => {
+  const calls = [];
+  const logger = createLogger();
+
+  await runReminderItems(
+    [{ _id: "a" }, { _id: "b" }],
+    async (item) => calls.push(item._id),
+    "Routine reminder",
+    logger
+  );
+
+  assert.deepEqual(calls, ["a", "b"]);
+  assert.equal(logger.errors.length, 0);
 });

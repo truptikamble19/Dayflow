@@ -76,6 +76,18 @@ const getUsersByTimeZone = async () => {
   return groups;
 };
 
+// Process reminder records independently: one failed reservation must not
+// prevent later tasks or routines from being considered.
+const runReminderItems = async (items, processItem, checkName, logger = console) => {
+  for (const item of items) {
+    try {
+      await processItem(item);
+    } catch (error) {
+      logger.error(`${checkName} failed for reminder ${item._id || "unknown"}:`, error);
+    }
+  }
+};
+
 // Run each time-zone group independently so one account region's database
 // or delivery failure cannot suppress reminders for every other region.
 const runTimeZoneChecks = async (
@@ -108,22 +120,14 @@ const checkScheduledTasks = async (usersByTimeZone) => {
         completed: false,
       });
 
-      for (const task of tasks) {
-        if (!isPreferenceEnabled(preferencesByUserId, task.user, "taskReminders")) {
-          continue;
-        }
-
-        const dedupeKey =
-          `task-scheduled:${task._id}:${task.dueDate}:${task.time}`;
-
+      await runReminderItems(tasks, async (task) => {
+        if (!isPreferenceEnabled(preferencesByUserId, task.user, "taskReminders")) return;
+        const dedupeKey = `task-scheduled:${task._id}:${task.dueDate}:${task.time}`;
         await sendOnce({
-          userId: task.user,
-          dedupeKey,
-          type: "scheduled-task",
-          title: "Task Reminder",
-          body: `It's time to work on "${task.title}".`,
+          userId: task.user, dedupeKey, type: "scheduled-task",
+          title: "Task Reminder", body: `It's time to work on "${task.title}".`,
         });
-      }
+      }, "Scheduled task reminder");
     },
     "Scheduled task reminder check"
   );
@@ -143,37 +147,20 @@ const checkEstimatedTime = async () => {
   );
   const now = Date.now();
 
-  for (const task of tasks) {
-    if (!isPreferenceEnabled(preferencesByUserId, task.user, "estimatedTimeAlerts")) {
-      continue;
-    }
+  await runReminderItems(tasks, async (task) => {
+    if (!isPreferenceEnabled(preferencesByUserId, task.user, "estimatedTimeAlerts")) return;
     const startedAt = new Date(task.lastTimerStartedAt).getTime();
-
-    if (!Number.isFinite(startedAt)) continue;
-
-    const currentSessionSeconds = Math.max(
-      0,
-      Math.floor((now - startedAt) / 1000)
-    );
-
-    const totalSeconds =
-      (task.totalTimeSpentSeconds || 0) + currentSessionSeconds;
-
-    const estimatedSeconds = task.estimatedDuration * 60;
-
-    if (totalSeconds < estimatedSeconds) continue;
-
-    const dedupeKey =
-      `task-estimate:${task._id}:${task.estimatedDuration}`;
-
+    if (!Number.isFinite(startedAt)) return;
+    const currentSessionSeconds = Math.max(0, Math.floor((now - startedAt) / 1000));
+    const totalSeconds = (task.totalTimeSpentSeconds || 0) + currentSessionSeconds;
+    if (totalSeconds < task.estimatedDuration * 60) return;
+    const dedupeKey = `task-estimate:${task._id}:${task.estimatedDuration}`;
     await sendOnce({
-      userId: task.user,
-      dedupeKey,
-      type: "estimated-time",
+      userId: task.user, dedupeKey, type: "estimated-time",
       title: "Estimated Time Is Up",
       body: `Your estimated time for "${task.title}" has ended.`,
     });
-  }
+  }, "Estimated-time reminder");
 };
 
 // 3. Daily routine reminders, evaluated in each owner's local time zone.
@@ -190,22 +177,14 @@ const checkRoutineReminders = async (usersByTimeZone) => {
         completedDates: { $ne: date },
       });
 
-      for (const routine of routines) {
-        if (!isPreferenceEnabled(preferencesByUserId, routine.user, "routineReminders")) {
-          continue;
-        }
-
-        const dedupeKey =
-          `routine:${routine._id}:${date}:${routine.time}`;
-
+      await runReminderItems(routines, async (routine) => {
+        if (!isPreferenceEnabled(preferencesByUserId, routine.user, "routineReminders")) return;
+        const dedupeKey = `routine:${routine._id}:${date}:${routine.time}`;
         await sendOnce({
-          userId: routine.user,
-          dedupeKey,
-          type: "routine",
-          title: "Daily Routine Reminder",
-          body: `It's time for "${routine.title}".`,
+          userId: routine.user, dedupeKey, type: "routine",
+          title: "Daily Routine Reminder", body: `It's time for "${routine.title}".`,
         });
-      }
+      }, "Routine reminder");
     },
     "Routine reminder check"
   );
@@ -291,5 +270,6 @@ module.exports = startReminderScheduler;
 module.exports.getDateTimeForTimeZone = getDateTimeForTimeZone;
 module.exports.runReminderChecks = runReminderChecks;
 module.exports.runTimeZoneChecks = runTimeZoneChecks;
+module.exports.runReminderItems = runReminderItems;
 module.exports.getNotificationPreferencesByUserIds = getNotificationPreferencesByUserIds;
 module.exports.isPreferenceEnabled = isPreferenceEnabled;
