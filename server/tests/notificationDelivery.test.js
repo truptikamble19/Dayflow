@@ -4,6 +4,7 @@ const assert = require("node:assert/strict");
 const {
   createNotificationSender,
   DEFAULT_LEASE_MS,
+  getRetryLeaseMs,
 } = require("../utils/notificationDelivery");
 
 function createFakeLog(initialRecord = null) {
@@ -26,12 +27,30 @@ function createFakeLog(initialRecord = null) {
       return { ...record };
     },
 
-    async findOneAndUpdate(filter, update) {
+    async findOne(filter) {
       if (
         !record ||
         record.dedupeKey !== filter.dedupeKey ||
         record.status !== filter.status ||
         !(record.lockedUntil <= filter.lockedUntil.$lte)
+      ) {
+        return null;
+      }
+      return { ...record };
+    },
+
+    async findOneAndUpdate(filter, update) {
+      const attemptMatches = filter.$or?.some((condition) =>
+        condition.attemptCount?.$exists === false
+          ? record && record.attemptCount === undefined
+          : record && record.attemptCount === condition.attemptCount
+      );
+      if (
+        !record ||
+        record._id !== filter._id ||
+        record.status !== filter.status ||
+        record.lockedUntil.getTime() !== filter.lockedUntil.getTime() ||
+        !attemptMatches
       ) {
         return null;
       }
@@ -304,7 +323,7 @@ test("an expired sender cannot release a lease reclaimed by a newer sender", asy
   const secondAttempt = secondSender(reminder());
   await secondStarted;
 
-  const secondLease = new Date(currentTime.getTime() + DEFAULT_LEASE_MS);
+  const secondLease = new Date(currentTime.getTime() + getRetryLeaseMs(2));
   assert.equal(NotificationLog.record.lockedUntil.getTime(), secondLease.getTime());
 
   rejectFirstDelivery(new Error("late failure from expired sender"));
