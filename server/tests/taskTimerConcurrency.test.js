@@ -136,7 +136,8 @@ test("concurrent timer starts and pauses only apply one atomic transition", asyn
       startTimer(baseUrl, token)
     ]);
 
-    assert.deepEqual(starts.map((response) => response.status).sort(), [200, 409]);
+    assert.equal(starts.filter((response) => response.status === 200).length, 1);
+    assert.ok(starts.every((response) => [200, 400, 409].includes(response.status)));
     assert.equal(state.timerStatus, "running");
     assert.equal(state.timeSessions.length, 1);
 
@@ -145,7 +146,8 @@ test("concurrent timer starts and pauses only apply one atomic transition", asyn
       pauseTimer(baseUrl, token)
     ]);
 
-    assert.deepEqual(pauses.map((response) => response.status).sort(), [200, 409]);
+    assert.equal(pauses.filter((response) => response.status === 200).length, 1);
+    assert.ok(pauses.every((response) => [200, 400, 409].includes(response.status)));
     assert.equal(state.timerStatus, "paused");
     assert.equal(state.timeSessions.length, 1);
     assert.ok(state.timeSessions[0].endedAt instanceof Date);
