@@ -67,9 +67,33 @@ const createPushRouter = ({
         message: "Push subscription saved successfully!",
       });
     } catch (error) {
-      if (error.code === 11000) {
+      if (error.code === 11000 && error.keyPattern?.endpoint) {
+        // A concurrent upsert for the same account can win the unique endpoint
+        // index after this request's upsert has already started. Treat that
+        // duplicate as an idempotent success when the endpoint belongs here.
+        const existingSubscription = await PushSubscription.findOne(
+          { endpoint },
+          { userId: 1 }
+        );
+
+        if (
+          existingSubscription &&
+          String(existingSubscription.userId) === String(req.userId)
+        ) {
+          return res.status(200).json({
+            success: true,
+            message: "Push subscription saved successfully!",
+          });
+        }
+
+        if (existingSubscription) {
+          return res.status(409).json({
+            message: "This push subscription is already registered to another account.",
+          });
+        }
+
         return res.status(409).json({
-          message: "This push subscription is already registered to another account.",
+          message: "The push subscription changed during registration. Please try again.",
         });
       }
 
