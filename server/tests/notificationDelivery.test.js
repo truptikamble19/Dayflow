@@ -26,12 +26,30 @@ function createFakeLog(initialRecord = null) {
       return { ...record };
     },
 
-    async findOneAndUpdate(filter, update) {
+    async findOne(filter) {
       if (
         !record ||
         record.dedupeKey !== filter.dedupeKey ||
         record.status !== filter.status ||
         !(record.lockedUntil <= filter.lockedUntil.$lte)
+      ) {
+        return null;
+      }
+      return { ...record };
+    },
+
+    async findOneAndUpdate(filter, update) {
+      const attemptMatches = filter.$or?.some((condition) =>
+        condition.attemptCount?.$exists === false
+          ? record && record.attemptCount === undefined
+          : record && record.attemptCount === condition.attemptCount
+      );
+      if (
+        !record ||
+        record._id !== filter._id ||
+        record.status !== filter.status ||
+        record.lockedUntil.getTime() !== filter.lockedUntil.getTime() ||
+        !attemptMatches
       ) {
         return null;
       }
