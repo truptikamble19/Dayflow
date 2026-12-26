@@ -3,6 +3,8 @@ const express = require("express");
 const mongoose = require("mongoose");
 const router = express.Router();
 
+const MAX_ROUTINE_TITLE_LENGTH = 200;
+
 const Routine = require("../models/Routine");
 const authMiddleware = require("../middleware/authMiddleware");
 const isValidDateString = require("../utils/dateValidation");
@@ -39,6 +41,12 @@ router.post("/", authMiddleware, async (req, res) => {
       return res.status(400).json({
         success: false,
         message: "Routine title is required.",
+      });
+    }
+    if (title.length > MAX_ROUTINE_TITLE_LENGTH) {
+      return res.status(400).json({
+        success: false,
+        message: `Routine title must be no more than ${MAX_ROUTINE_TITLE_LENGTH} characters.`,
       });
     }
 
@@ -93,6 +101,12 @@ router.put("/:id", authMiddleware, async (req, res) => {
         return res.status(400).json({
           success: false,
           message: "Routine title cannot be empty.",
+        });
+      }
+      if (title.length > MAX_ROUTINE_TITLE_LENGTH) {
+        return res.status(400).json({
+          success: false,
+          message: `Routine title must be no more than ${MAX_ROUTINE_TITLE_LENGTH} characters.`,
         });
       }
       updates.title = title.trim();
