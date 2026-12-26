@@ -290,6 +290,7 @@ test("an expired sender cannot release a lease reclaimed by a newer sender", asy
   let currentTime = new Date("2026-12-25T10:00:00.000Z");
   const NotificationLog = createFakeLog();
   let rejectFirstDelivery;
+  let resolveSecondDelivery;
   let secondDeliveryStarted;
   const secondStarted = new Promise((resolve) => {
     secondDeliveryStarted = resolve;
@@ -315,7 +316,9 @@ test("an expired sender cannot release a lease reclaimed by a newer sender", asy
     now: () => currentTime,
     sendPushNotification: () => {
       secondDeliveryStarted();
-      return new Promise(() => {});
+      return new Promise((resolve) => {
+        resolveSecondDelivery = resolve;
+      });
     },
   });
 
@@ -332,8 +335,10 @@ test("an expired sender cannot release a lease reclaimed by a newer sender", asy
   assert.equal(NotificationLog.record.status, "processing");
   assert.equal(NotificationLog.record.lockedUntil.getTime(), secondLease.getTime());
 
-  // The second attempt intentionally remains pending to model an in-flight push.
-  void secondAttempt;
+  // Finish the competing delivery so its heartbeat timer is cleaned up.
+  resolveSecondDelivery({ sent: 1, failed: 0 });
+  await secondAttempt;
+  assert.equal(NotificationLog.record.status, "sent");
 });
 
 test("a push error does not reject the reminder check and retains its retry lease", async () => {
