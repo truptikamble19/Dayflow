@@ -127,3 +127,88 @@ test("malformed push payload still displays a safe default Dayflow notification"
   assert.equal(shownNotification.options.data.url, "https://dayflow.example/");
   assert.equal(shownNotification.options.tag, undefined);
 });
+
+
+test("push events without a payload display the default reminder notification", async () => {
+  let shownNotification;
+  const listeners = loadServiceWorker({
+    showNotification: async (title, options) => {
+      shownNotification = { title, options };
+    },
+  });
+  let completion;
+
+  listeners.get("push")({
+    data: null,
+    waitUntil: (promise) => { completion = promise; },
+  });
+
+  await completion;
+  assert.equal(shownNotification.title, "Dayflow");
+  assert.equal(shownNotification.options.body, "You have a reminder.");
+  assert.equal(shownNotification.options.data.url, "https://dayflow.example/");
+});
+
+test("notification clicks ignore foreign and malformed clients and use the Dayflow tab", async () => {
+  const calls = [];
+  const clients = [
+    {
+      url: "https://outside.example/tasks",
+      navigate: async () => calls.push(["foreign-navigate"]),
+      focus: async () => calls.push(["foreign-focus"]),
+    },
+    {
+      url: "not a valid URL",
+      navigate: async () => calls.push(["invalid-navigate"]),
+      focus: async () => calls.push(["invalid-focus"]),
+    },
+    {
+      url: "https://dayflow.example/calendar",
+      navigate: async (url) => calls.push(["navigate", url]),
+      focus: async () => calls.push(["focus"]),
+    },
+  ];
+  const listeners = loadServiceWorker({
+    clients: {
+      matchAll: async () => clients,
+      openWindow: async (url) => calls.push(["openWindow", url]),
+    },
+  });
+  let completion;
+
+  listeners.get("notificationclick")({
+    notification: {
+      data: { url: "/routines?filter=today" },
+      close: () => {},
+    },
+    waitUntil: (promise) => { completion = promise; },
+  });
+
+  await completion;
+  assert.deepEqual(calls, [
+    ["navigate", "https://dayflow.example/routines?filter=today"],
+    ["focus"],
+  ]);
+});
+
+test("notification clicks fall back to the Dayflow root for malformed target URLs", async () => {
+  const calls = [];
+  const listeners = loadServiceWorker({
+    clients: {
+      matchAll: async () => [],
+      openWindow: async (url) => calls.push(url),
+    },
+  });
+  let completion;
+
+  listeners.get("notificationclick")({
+    notification: {
+      data: { url: "http://[invalid-url" },
+      close: () => {},
+    },
+    waitUntil: (promise) => { completion = promise; },
+  });
+
+  await completion;
+  assert.deepEqual(calls, ["https://dayflow.example/"]);
+});
