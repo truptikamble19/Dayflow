@@ -48,6 +48,21 @@ const getDateTimeForTimeZone = (timeZone, date = new Date()) => {
 
 // Group account IDs by their saved IANA time zone. Older accounts without a
 // preference continue using the app's original India time zone.
+const getNotificationPreferencesByUserIds = async (userIds) => {
+  if (!userIds.length) return new Map();
+
+  const users = await User.find({ _id: { $in: userIds } })
+    .select("_id notificationPreferences");
+
+  return new Map(users.map((user) => [
+    String(user._id),
+    user.notificationPreferences || {},
+  ]));
+};
+
+const isPreferenceEnabled = (preferencesByUserId, userId, preference) =>
+  preferencesByUserId.get(String(userId))?.[preference] !== false;
+
 const getUsersByTimeZone = async () => {
   const users = await User.find({}).select("_id timeZone");
   const groups = new Map();
@@ -85,6 +100,7 @@ const checkScheduledTasks = async (usersByTimeZone) => {
     async (timeZone, userIds) => {
       const { date, time } = getDateTimeForTimeZone(timeZone);
 
+      const preferencesByUserId = await getNotificationPreferencesByUserIds(userIds);
       const tasks = await Task.find({
         user: { $in: userIds },
         dueDate: date,
@@ -93,6 +109,10 @@ const checkScheduledTasks = async (usersByTimeZone) => {
       });
 
       for (const task of tasks) {
+        if (!isPreferenceEnabled(preferencesByUserId, task.user, "taskReminders")) {
+          continue;
+        }
+
         const dedupeKey =
           `task-scheduled:${task._id}:${task.dueDate}:${task.time}`;
 
@@ -118,9 +138,15 @@ const checkEstimatedTime = async () => {
     lastTimerStartedAt: { $ne: null },
   });
 
+  const preferencesByUserId = await getNotificationPreferencesByUserIds(
+    [...new Set(tasks.map((task) => String(task.user))) ]
+  );
   const now = Date.now();
 
   for (const task of tasks) {
+    if (!isPreferenceEnabled(preferencesByUserId, task.user, "estimatedTimeAlerts")) {
+      continue;
+    }
     const startedAt = new Date(task.lastTimerStartedAt).getTime();
 
     if (!Number.isFinite(startedAt)) continue;
@@ -260,3 +286,5 @@ module.exports = startReminderScheduler;
 module.exports.getDateTimeForTimeZone = getDateTimeForTimeZone;
 module.exports.runReminderChecks = runReminderChecks;
 module.exports.runTimeZoneChecks = runTimeZoneChecks;
+module.exports.getNotificationPreferencesByUserIds = getNotificationPreferencesByUserIds;
+module.exports.isPreferenceEnabled = isPreferenceEnabled;
