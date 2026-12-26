@@ -1,4 +1,15 @@
 
+const getSafeTargetUrl = (value) => {
+  try {
+    const target = new URL(value || "/", self.location.origin);
+    return target.origin === self.location.origin
+      ? target.href
+      : new URL("/", self.location.origin).href;
+  } catch {
+    return new URL("/", self.location.origin).href;
+  }
+};
+
 self.addEventListener("push", (event) => {
   console.log("Push event received by Dayflow service worker");
 
@@ -10,15 +21,15 @@ self.addEventListener("push", (event) => {
     console.error("Push payload parsing failed:", error);
   }
 
-  const title = data.title || "Dayflow Test";
+  const title = data.title || "Dayflow";
   const options = {
-    body: data.body || "Your push notification reached the service worker!",
+    body: data.body || "You have a reminder.",
     icon: "/favicon.svg",
     badge: "/favicon.svg",
     data: {
-      url: data.url || "/"
+      url: getSafeTargetUrl(data.url),
     },
-    silent: false
+    silent: false,
   };
 
   event.waitUntil(
@@ -29,9 +40,29 @@ self.addEventListener("push", (event) => {
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
 
-  const targetUrl = event.notification.data?.url || "/";
+  const targetUrl = getSafeTargetUrl(event.notification.data?.url);
 
-  event.waitUntil(
-    clients.openWindow(targetUrl)
-  );
+  event.waitUntil((async () => {
+    const windowClients = await self.clients.matchAll({
+      type: "window",
+      includeUncontrolled: true,
+    });
+    const existingClient = windowClients.find((client) => {
+      try {
+        return new URL(client.url).origin === self.location.origin;
+      } catch {
+        return false;
+      }
+    });
+
+    if (existingClient) {
+      if (typeof existingClient.navigate === "function") {
+        await existingClient.navigate(targetUrl);
+      }
+      await existingClient.focus();
+      return;
+    }
+
+    await self.clients.openWindow(targetUrl);
+  })());
 });
