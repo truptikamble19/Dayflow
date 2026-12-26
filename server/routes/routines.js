@@ -5,6 +5,7 @@ const router = express.Router();
 
 const Routine = require("../models/Routine");
 const authMiddleware = require("../middleware/authMiddleware");
+const isValidDateString = require("../utils/dateValidation");
 
 // GET: Fetch all routines belonging to the logged-in user
 router.get("/", authMiddleware, async (req, res) => {
@@ -122,7 +123,7 @@ router.put("/:id", authMiddleware, async (req, res) => {
     }
 
     if (date !== undefined && completed !== undefined) {
-      if (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+      if (!isValidDateString(date)) {
         return res.status(400).json({
           success: false,
           message: "Invalid date format. Use YYYY-MM-DD.",

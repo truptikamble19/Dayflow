@@ -3,6 +3,7 @@ const express = require("express");
 const mongoose = require("mongoose");
 const Task = require("../models/Task");
 const protect = require("../middleware/authMiddleware");
+const isValidDateString = require("../utils/dateValidation");
 
 const router = express.Router();
 
@@ -77,9 +78,9 @@ router.post("/", protect, async (req, res) => {
       estimatedDuration
     } = body;
 
-    if (typeof title !== "string" || !title.trim() || typeof dueDate !== "string" || !dueDate.trim()) {
+    if (typeof title !== "string" || !title.trim() || !isValidDateString(dueDate)) {
       return res.status(400).json({
-        message: "Task title and due date are required."
+        message: "Task title and a valid due date (YYYY-MM-DD) are required."
       });
     }
 
@@ -182,6 +183,12 @@ router.put("/:id", protect, async (req, res) => {
     if (invalidStringField) {
       return res.status(400).json({
         message: `Task ${invalidStringField} must be a string.`
+      });
+    }
+
+    if (updates.dueDate !== undefined && !isValidDateString(updates.dueDate)) {
+      return res.status(400).json({
+        message: "Task due date must be a valid date in YYYY-MM-DD format."
       });
     }
 
