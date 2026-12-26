@@ -3,6 +3,7 @@ const express = require("express");
 const { GoogleGenAI } = require("@google/genai");
 const Task = require("../models/Task");
 const protect = require("../middleware/authMiddleware");
+const normalizeAiSuggestions = require("../utils/normalizeAiSuggestions");
 
 const router = express.Router();
 
@@ -94,9 +95,7 @@ If there is insufficient information, provide fewer suggestions.
     const result = JSON.parse(response.text);
 
     return res.json({
-      suggestions: Array.isArray(result.suggestions)
-        ? result.suggestions
-        : []
+      suggestions: normalizeAiSuggestions(result.suggestions)
     });
 
   
