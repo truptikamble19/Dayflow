@@ -239,3 +239,36 @@ test("push unsubscribe rejects malformed endpoints without touching the database
     PushSubscription.deleteOne = originalDeleteOne;
   }
 });
+
+
+test("push subscription conflict lookup failures return a controlled server error", async () => {
+  const originalFindOneAndUpdate = PushSubscription.findOneAndUpdate;
+  const originalFindOne = PushSubscription.findOne;
+
+  PushSubscription.findOneAndUpdate = async () => {
+    const error = new Error("duplicate endpoint");
+    error.code = 11000;
+    throw error;
+  };
+  PushSubscription.findOne = async () => {
+    throw new Error("database unavailable");
+  };
+
+  try {
+    await withPushServer(async (baseUrl, token) => {
+      const response = await postJson(`${baseUrl}/subscribe`, token, {
+        endpoint: "https://push.example/subscription",
+        keys: { p256dh: "browser-public-key", auth: "browser-auth-secret" }
+      });
+
+      assert.equal(response.status, 500);
+      assert.match(response.headers.get("content-type") || "", /application\\/json/);
+      assert.deepEqual(await response.json(), {
+        message: "Unable to verify push subscription ownership."
+      });
+    });
+  } finally {
+    PushSubscription.findOneAndUpdate = originalFindOneAndUpdate;
+    PushSubscription.findOne = originalFindOne;
+  }
+});
