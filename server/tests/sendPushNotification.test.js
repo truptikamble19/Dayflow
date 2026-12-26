@@ -111,3 +111,32 @@ test("push sender refuses to run without VAPID configuration", async () => {
     /Web Push is not configured/
   );
 });
+
+ 
+test("a stalled device times out and does not block delivery to later devices", async () => {
+  const deliveredEndpoints = [];
+  const sender = createPushNotificationSender({
+    isConfigured: () => true,
+    deliveryTimeoutMs: 5,
+    subscriptionStore: {
+      find: async () => subscriptions,
+      deleteOne: async () => {},
+    },
+    pushClient: {
+      sendNotification: async (subscription) => {
+        if (subscription.endpoint.endsWith("/stale")) {
+          return new Promise(() => {});
+        }
+        deliveredEndpoints.push(subscription.endpoint);
+      },
+    },
+  });
+
+  const result = await sender("user-1", {
+    title: "Reminder",
+    body: "Time to work",
+  });
+
+  assert.deepEqual(deliveredEndpoints, ["https://push.example/working"]);
+  assert.deepEqual(result, { sent: 1, failed: 1 });
+});
