@@ -100,6 +100,17 @@ async function withTaskApi(run) {
   }
 }
 
+async function completeTask(url, token) {
+  return fetch(`${url}/${TASK_ID}`, {
+    method: "PUT",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({ completed: true })
+  });
+}
+
 async function startTimer(url, token) {
   return fetch(`${url}/${TASK_ID}/timer/start`, {
     method: "POST",
@@ -178,5 +189,29 @@ test("concurrent timer starts and pauses only apply one atomic transition", asyn
       state.totalTimeSpentSeconds,
       state.timeSessions.reduce((total, session) => total + session.durationSeconds, 0)
     );
+  });
+});
+
+test("task completion and timer start cannot both win concurrently", async () => {
+  await withTaskApi(async (baseUrl, token, state) => {
+    const [completion, start] = await Promise.all([
+      completeTask(baseUrl, token),
+      startTimer(baseUrl, token)
+    ]);
+
+    const statuses = [completion.status, start.status].sort();
+    assert.equal(statuses.filter((status) => status === 200).length, 1);
+    assert.ok(statuses.every((status) => [200, 400, 409].includes(status)));
+
+    if (completion.status === 200) {
+      assert.equal(state.completed, true);
+      assert.equal(state.timerStatus, "idle");
+      assert.equal(state.timeSessions.length, 0);
+    } else {
+      assert.equal(start.status, 200);
+      assert.equal(state.completed, false);
+      assert.equal(state.timerStatus, "running");
+      assert.equal(state.timeSessions.length, 1);
+    }
   });
 });
