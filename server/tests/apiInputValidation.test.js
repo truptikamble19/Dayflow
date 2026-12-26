@@ -92,6 +92,30 @@ test("task and routine endpoints reject malformed title and completion fields", 
           body: null
         },
         {
+          name: "impossible task due date",
+          url: `${baseUrl}/tasks`,
+          method: "POST",
+          body: { title: "Study", dueDate: "2026-02-30" }
+        },
+        {
+          name: "non-ISO task due date",
+          url: `${baseUrl}/tasks`,
+          method: "POST",
+          body: { title: "Study", dueDate: "12/25/2026" }
+        },
+        {
+          name: "impossible task update due date",
+          url: `${baseUrl}/tasks/507f1f77bcf86cd799439011`,
+          method: "PUT",
+          body: { dueDate: "2026-13-01" }
+        },
+        {
+          name: "impossible routine completion date",
+          url: `${baseUrl}/routines/507f1f77bcf86cd799439011`,
+          method: "PUT",
+          body: { date: "2026-02-30", completed: true }
+        },
+        {
           name: "object task description",
           url: `${baseUrl}/tasks`,
           method: "POST",
