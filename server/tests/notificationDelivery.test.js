@@ -60,16 +60,15 @@ function createFakeLog(initialRecord = null) {
     },
 
     async updateOne(filter, update) {
-      if (
+      const matches = Boolean(
         record &&
         record._id === filter._id &&
         record.status === filter.status &&
         (!filter.lockedUntil ||
           record.lockedUntil.getTime() === filter.lockedUntil.getTime())
-      ) {
-        Object.assign(record, update.$set);
-      }
-      return { acknowledged: true };
+      );
+      if (matches) Object.assign(record, update.$set);
+      return { acknowledged: true, matchedCount: matches ? 1 : 0 };
     },
 
     async deleteOne(filter) {
@@ -416,4 +415,41 @@ test("an expired sender cannot mark a reclaimed lease sent after a late success"
   resolveSecondDelivery({ sent: 1, failed: 0 });
   await secondAttempt;
   assert.equal(NotificationLog.record.status, "sent");
+});
+
+
+test("an in-flight delivery renews its lease and blocks a competing scheduler pass", async () => {
+  const NotificationLog = createFakeLog();
+  let resolveDelivery;
+  const sendOnce = createNotificationSender({
+    NotificationLog,
+    leaseMs: 30,
+    heartbeatIntervalMs: 5,
+    sendPushNotification: () => new Promise((resolve) => {
+      resolveDelivery = resolve;
+    }),
+  });
+
+  const firstAttempt = sendOnce(reminder());
+  await new Promise((resolve) => setTimeout(resolve, 18));
+  const renewedLease = NotificationLog.record.lockedUntil;
+  assert.ok(renewedLease.getTime() > Date.now() + 5,
+    "heartbeat should move the lease beyond its original expiry");
+
+  let competingDeliveries = 0;
+  const competingSender = createNotificationSender({
+    NotificationLog,
+    sendPushNotification: async () => {
+      competingDeliveries++;
+      return { sent: 1, failed: 0 };
+    },
+  });
+  await competingSender(reminder());
+  assert.equal(competingDeliveries, 0,
+    "a second scheduler pass must not take over the renewed reservation");
+
+  resolveDelivery({ sent: 1, failed: 0 });
+  await firstAttempt;
+  assert.equal(NotificationLog.record.status, "sent");
+  assert.equal(NotificationLog.record.lockedUntil, null);
 });
