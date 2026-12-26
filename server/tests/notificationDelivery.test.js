@@ -498,3 +498,44 @@ test("a sender that loses lease ownership during heartbeat cannot complete the r
     "a sender that lost its lease must not attempt to mark the reservation sent");
   assert.equal(NotificationLog.record.status, "processing");
 });
+
+
+test("a transient heartbeat database error is retried before delivery completes", async () => {
+  const NotificationLog = createFakeLog();
+  const originalUpdateOne = NotificationLog.updateOne;
+  let updateCalls = 0;
+  let resolveDelivery;
+  let heartbeatRecovered;
+  const recovered = new Promise((resolve) => {
+    heartbeatRecovered = resolve;
+  });
+
+  NotificationLog.updateOne = async (filter, update) => {
+    updateCalls++;
+    if (updateCalls === 1) {
+      throw new Error("temporary heartbeat database failure");
+    }
+
+    const result = await originalUpdateOne(filter, update);
+    if (result.matchedCount === 1) heartbeatRecovered();
+    return result;
+  };
+
+  const sendOnce = createNotificationSender({
+    NotificationLog,
+    leaseMs: 300,
+    heartbeatIntervalMs: 10,
+    sendPushNotification: () => new Promise((resolve) => {
+      resolveDelivery = resolve;
+    }),
+  });
+
+  const attempt = sendOnce(reminder());
+  await recovered;
+  resolveDelivery({ sent: 1, failed: 0 });
+  await attempt;
+
+  assert.ok(updateCalls >= 2, "heartbeat should retry after a transient database error");
+  assert.equal(NotificationLog.record.status, "sent");
+  assert.equal(NotificationLog.record.lockedUntil, null);
+});
