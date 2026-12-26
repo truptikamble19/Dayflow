@@ -123,7 +123,7 @@ router.put("/:id", authMiddleware, async (req, res) => {
     }
 
     if (date !== undefined && completed !== undefined) {
-      if (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+      if (!isValidDateString(date)) {
         return res.status(400).json({
           success: false,
           message: "Invalid date format. Use YYYY-MM-DD.",
