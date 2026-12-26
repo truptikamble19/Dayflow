@@ -1,6 +1,8 @@
 const webpush = require("web-push");
 const PushSubscription = require("../models/PushSubscription");
 
+const DEFAULT_DELIVERY_TIMEOUT_MS = 15 * 1000;
+
 const hasVapidConfiguration = () =>
   Boolean(
     process.env.VAPID_SUBJECT &&
@@ -8,10 +10,26 @@ const hasVapidConfiguration = () =>
     process.env.VAPID_PRIVATE_KEY
   );
 
+const sendWithTimeout = (send, timeoutMs) => {
+  let timeoutId;
+  const timeout = new Promise((_, reject) => {
+    timeoutId = setTimeout(() => {
+      const error = new Error(`Push delivery timed out after ${timeoutMs}ms`);
+      error.code = "ETIMEDOUT";
+      reject(error);
+    }, timeoutMs);
+  });
+
+  return Promise.race([send, timeout]).finally(() => {
+    clearTimeout(timeoutId);
+  });
+};
+
 const createPushNotificationSender = ({
   pushClient,
   subscriptionStore,
   isConfigured = hasVapidConfiguration,
+  deliveryTimeoutMs = DEFAULT_DELIVERY_TIMEOUT_MS,
 }) => async function sendPushNotification(userId, payload) {
   if (!isConfigured()) {
     throw new Error(
@@ -39,16 +57,19 @@ const createPushNotificationSender = ({
       };
 
       try {
-        await pushClient.sendNotification(
-          subscription,
-          JSON.stringify({
-            title: payload.title || "Dayflow",
-            body: payload.body || "You have a reminder.",
-            url: payload.url || "/",
-            ...(typeof payload.tag === "string" && payload.tag
-              ? { tag: payload.tag }
-              : {}),
-          })
+        await sendWithTimeout(
+          pushClient.sendNotification(
+            subscription,
+            JSON.stringify({
+              title: payload.title || "Dayflow",
+              body: payload.body || "You have a reminder.",
+              url: payload.url || "/",
+              ...(typeof payload.tag === "string" && payload.tag
+                ? { tag: payload.tag }
+                : {}),
+            })
+          ),
+          deliveryTimeoutMs
         );
 
         sent++;
@@ -57,7 +78,7 @@ const createPushNotificationSender = ({
 
         console.error(
           "Push delivery failed with status:",
-          error.statusCode || "unknown"
+          error.statusCode || error.code || "unknown"
         );
 
         // A stale endpoint must not interrupt delivery to other devices.
@@ -90,3 +111,4 @@ const sendPushNotification = createPushNotificationSender({
 
 module.exports = sendPushNotification;
 module.exports.createPushNotificationSender = createPushNotificationSender;
+module.exports.DEFAULT_DELIVERY_TIMEOUT_MS = DEFAULT_DELIVERY_TIMEOUT_MS;
