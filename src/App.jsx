@@ -180,6 +180,8 @@ const [routineSnoozedUntil, setRoutineSnoozedUntil] = useState({});
 
 useEffect(() => {
   const checkReminders = () => {
+    if (!reminderSettings.estimatedTimeAlerts) return;
+
     const now = Date.now();
 
     const eligibleTask = tasks.find((task) => {
@@ -224,7 +226,7 @@ useEffect(() => {
   checkReminders();
 
   return () => clearInterval(interval);
-}, [tasks, remindedTaskIds, snoozedUntil, activeTimeReminder]);
+}, [tasks, remindedTaskIds, snoozedUntil, activeTimeReminder, reminderSettings.estimatedTimeAlerts]);
 
 // ----------------------------------------
 // DAILY ROUTINE REMINDER DETECTION
