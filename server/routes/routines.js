@@ -81,22 +81,12 @@ router.put("/:id", authMiddleware, async (req, res) => {
       });
     }
 
-    const routine = await Routine.findOne({
-      _id: req.params.id,
-      user: req.userId,
-    });
-
-    if (!routine) {
-      return res.status(404).json({
-        success: false,
-        message: "Routine not found.",
-      });
-    }
-
     const body = req.body && typeof req.body === "object" && !Array.isArray(req.body)
       ? req.body
       : {};
     const { title, time, date, completed } = body;
+    const updates = {};
+    const updateOperators = {};
 
     if (title !== undefined) {
       if (typeof title !== "string" || !title.trim()) {
@@ -105,8 +95,7 @@ router.put("/:id", authMiddleware, async (req, res) => {
           message: "Routine title cannot be empty.",
         });
       }
-
-      routine.title = title.trim();
+      updates.title = title.trim();
     }
 
     if (time !== undefined) {
@@ -119,7 +108,7 @@ router.put("/:id", authMiddleware, async (req, res) => {
       if (time !== "" && !isValidTimeString(time)) {
         return res.status(400).json({ success: false, message: "Routine time must use 24-hour HH:mm format." });
       }
-      routine.time = time;
+      updates.time = time;
     }
 
     if ((date !== undefined && completed === undefined) ||
@@ -145,24 +134,53 @@ router.put("/:id", authMiddleware, async (req, res) => {
         });
       }
 
-      if (completed && !routine.completedDates.includes(date)) {
-        routine.completedDates.push(date);
-      }
-
-      if (!completed) {
-        routine.completedDates = routine.completedDates.filter(
-          (completedDate) => completedDate !== date
-        );
-      }
+      updateOperators[completed ? "$addToSet" : "$pull"] = {
+        completedDates: date,
+      };
     }
 
-    await routine.save();
+    if (Object.keys(updates).length) {
+      updateOperators.$set = updates;
+    }
+
+    if (!Object.keys(updateOperators).length) {
+      const routine = await Routine.findOne({
+        _id: req.params.id,
+        user: req.userId,
+      });
+      if (!routine) {
+        return res.status(404).json({
+          success: false,
+          message: "Routine not found.",
+        });
+      }
+      return res.json({ success: true, routine });
+    }
+
+    // Use atomic array operators so simultaneous check-ins cannot add duplicate
+    // dates or overwrite another request's completion for a different date.
+    const routine = await Routine.findOneAndUpdate(
+      {
+        _id: req.params.id,
+        user: req.userId,
+      },
+      updateOperators,
+      { returnDocument: "after", runValidators: true }
+    );
+
+    if (!routine) {
+      return res.status(404).json({
+        success: false,
+        message: "Routine not found.",
+      });
+    }
 
     res.json({
       success: true,
       routine,
     });
   } catch (error) {
+    console.error("Update routine error:", error);
     res.status(500).json({
       success: false,
       message: "Failed to update routine.",
