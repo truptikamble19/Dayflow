@@ -36,17 +36,20 @@ const taskSchema = new mongoose.Schema(
     title: {
       type: String,
       required: true,
-      trim: true
+      trim: true,
+      maxlength: 200
     },
 
     description: {
       type: String,
-      default: ""
+      default: "",
+      maxlength: 5000
     },
 
     category: {
       type: String,
-      default: "Personal"
+      default: "Personal",
+      maxlength: 80
     },
 
     dueDate: {
