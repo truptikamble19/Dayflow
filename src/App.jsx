@@ -41,6 +41,7 @@
   import "./App.css";
   import Auth from "./Auth";
   import { getNextScheduledTask } from "./utils/nextTask";
+  import { playReminderTone } from "./utils/reminderSound";
 
   const API = (import.meta.env.VITE_API_BASE_URL || "http://localhost:5000/api").replace(/\/+$/, "");
 
@@ -430,6 +431,24 @@ useEffect(() => {
   activeTimeReminder,
   reminderSettings.routineReminders,
 ]);
+
+    // Play a short in-app tone when a task or routine reminder appears.
+    useEffect(() => {
+      if (
+        !reminderSettings.reminderSound ||
+        (!activeTimeReminder && !activeRoutineReminder)
+      ) {
+        return;
+      }
+
+      const AudioContextClass =
+        window.AudioContext || window.webkitAudioContext;
+      playReminderTone(AudioContextClass);
+    }, [
+      activeTimeReminder?.id,
+      activeRoutineReminder?.reminderKey,
+      reminderSettings.reminderSound,
+    ]);
 
     // ----------------------------------------
     // RESTORE LOGIN SESSION
@@ -3445,7 +3464,7 @@ async function enablePushNotifications() {
 
           <ReminderToggle
             label="Notification sound"
-            description="Play a sound when a task reminder appears."
+            description="Play a short in-app sound when a task or routine reminder appears."
             setting="reminderSound"
           />
 
