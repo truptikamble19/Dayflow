@@ -40,6 +40,7 @@
 
   import "./App.css";
   import Auth from "./Auth";
+  import { getNextScheduledTask } from "./utils/nextTask";
 
   const API = (import.meta.env.VITE_API_BASE_URL || "http://localhost:5000/api").replace(/\/+$/, "");
 
@@ -1007,6 +1008,35 @@ async function enablePushNotifications() {
       }
     }
 
+    async function notifyNextScheduledTask(completedTaskId) {
+      if (!reminderSettings.nextTaskAlerts) return;
+      if (typeof Notification === "undefined" || Notification.permission !== "granted") return;
+
+      const nextTask = getNextScheduledTask(tasks, completedTaskId, new Date());
+      if (!nextTask) return;
+
+      const body = `${nextTask.title} is scheduled for ${nextTask.time} on ${nextTask.dueDate}.`;
+
+      try {
+        if ("serviceWorker" in navigator) {
+          const registration = await navigator.serviceWorker.getRegistration();
+          if (registration?.showNotification) {
+            await registration.showNotification("Up next in Dayflow", {
+              body,
+              icon: "/favicon.svg",
+              tag: `dayflow-next-task-${nextTask.id}`,
+              data: { url: "/" },
+            });
+            return;
+          }
+        }
+
+        new Notification("Up next in Dayflow", { body, icon: "/favicon.svg" });
+      } catch (error) {
+        console.warn("Unable to show next-task notification:", error);
+      }
+    }
+
     async function toggleTask(id) {
       const task = tasks.find((item) => item.id === id);
 
@@ -1037,6 +1067,10 @@ async function enablePushNotifications() {
               : item
           )
         );
+
+        if (data.task.completed) {
+          void notifyNextScheduledTask(id);
+        }
       } catch (error) {
         console.error("Update task:", error);
         alert(error.message);
