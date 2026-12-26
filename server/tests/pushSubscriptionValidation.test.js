@@ -262,7 +262,7 @@ test("push subscription conflict lookup failures return a controlled server erro
       });
 
       assert.equal(response.status, 500);
-      assert.match(response.headers.get("content-type") || "", /application\\/json/);
+      assert.ok((response.headers.get("content-type") || "").includes("application/json"));
       assert.deepEqual(await response.json(), {
         message: "Unable to verify push subscription ownership."
       });
