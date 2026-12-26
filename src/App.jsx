@@ -938,7 +938,11 @@ async function enablePushNotifications() {
     const data = await response.json();
 
     if (!response.ok) {
-      throw new Error(data.message || "Unable to save push subscription.");
+      const message = response.status === 409
+        ? "This browser's push subscription is still linked to another Dayflow account. Sign in to that account and log out while online, then return here and enable notifications again. Dayflow will not transfer subscriptions between accounts automatically."
+        : data.message || "Unable to save push subscription.";
+
+      throw new Error(message);
     }
 
     // Verify the complete server-to-browser Web Push path rather than
