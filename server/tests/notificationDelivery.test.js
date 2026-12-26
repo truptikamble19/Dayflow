@@ -151,7 +151,7 @@ test("an active processing lease is not taken over by another scheduler pass", a
   assert.equal(NotificationLog.record.status, "processing");
 });
 
-test("a reminder with no successful push delivery releases its reservation", async () => {
+test("a reminder with no successful push delivery keeps a lease for a later retry", async () => {
   const NotificationLog = createFakeLog();
   const sendOnce = createNotificationSender({
     NotificationLog,
@@ -160,10 +160,11 @@ test("a reminder with no successful push delivery releases its reservation", asy
 
   await sendOnce(reminder());
 
-  assert.equal(NotificationLog.record, null);
+  assert.equal(NotificationLog.record.status, "processing");
+  assert.ok(NotificationLog.record.lockedUntil instanceof Date);
 });
 
-test("a push delivery error releases its reservation for retry", async () => {
+test("a push delivery error keeps a lease for a later retry", async () => {
   const NotificationLog = createFakeLog();
   const sendOnce = createNotificationSender({
     NotificationLog,
@@ -174,7 +175,37 @@ test("a push delivery error releases its reservation for retry", async () => {
 
   await sendOnce(reminder());
 
-  assert.equal(NotificationLog.record, null);
+  assert.equal(NotificationLog.record.status, "processing");
+  assert.ok(NotificationLog.record.lockedUntil instanceof Date);
+});
+
+
+test("a failed delivery is retried only after its lease expires", async () => {
+  let currentTime = new Date("2026-12-25T10:00:00.000Z");
+  const NotificationLog = createFakeLog();
+  let deliveries = 0;
+  const sendOnce = createNotificationSender({
+    NotificationLog,
+    now: () => currentTime,
+    sendPushNotification: async () => {
+      deliveries++;
+      return deliveries === 1
+        ? { sent: 0, failed: 0 }
+        : { sent: 1, failed: 0 };
+    },
+  });
+
+  await sendOnce(reminder());
+  assert.equal(deliveries, 1);
+  assert.equal(NotificationLog.record.status, "processing");
+
+  await sendOnce(reminder());
+  assert.equal(deliveries, 1, "active lease should suppress rapid retries");
+
+  currentTime = new Date(NotificationLog.record.lockedUntil.getTime() + 1);
+  await sendOnce(reminder());
+  assert.equal(deliveries, 2);
+  assert.equal(NotificationLog.record.status, "sent");
 });
 
 
@@ -259,11 +290,8 @@ test("an expired sender cannot release a lease reclaimed by a newer sender", asy
 });
 
 
-test("reservation cleanup failure after a push error does not reject the reminder check", async () => {
+test("a push error does not reject the reminder check and retains its retry lease", async () => {
   const NotificationLog = createFakeLog();
-  NotificationLog.deleteOne = async () => {
-    throw new Error("temporary database delete failure");
-  };
   const sendOnce = createNotificationSender({
     NotificationLog,
     sendPushNotification: async () => {
@@ -276,7 +304,7 @@ test("reservation cleanup failure after a push error does not reject the reminde
   assert.ok(NotificationLog.record.lockedUntil instanceof Date);
 });
 
-test("reservation cleanup failure after zero deliveries does not reject the reminder check", async () => {
+test("zero delivery does not reject the reminder check and retains its retry lease", async () => {
   const NotificationLog = createFakeLog();
   NotificationLog.deleteOne = async () => {
     throw new Error("temporary database delete failure");
