@@ -6,6 +6,7 @@ const router = express.Router();
 const Routine = require("../models/Routine");
 const authMiddleware = require("../middleware/authMiddleware");
 const isValidDateString = require("../utils/dateValidation");
+const isValidTimeString = require("../utils/timeValidation");
 
 // GET: Fetch all routines belonging to the logged-in user
 router.get("/", authMiddleware, async (req, res) => {
@@ -46,6 +47,10 @@ router.post("/", authMiddleware, async (req, res) => {
         success: false,
         message: "Routine time must be a string.",
       });
+    }
+
+    if (time !== undefined && time !== "" && !isValidTimeString(time)) {
+      return res.status(400).json({ success: false, message: "Routine time must use 24-hour HH:mm format." });
     }
 
     const routine = await Routine.create({
@@ -110,6 +115,9 @@ router.put("/:id", authMiddleware, async (req, res) => {
           success: false,
           message: "Routine time must be a string.",
         });
+      }
+      if (time !== "" && !isValidTimeString(time)) {
+        return res.status(400).json({ success: false, message: "Routine time must use 24-hour HH:mm format." });
       }
       routine.time = time;
     }
