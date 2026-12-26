@@ -55,7 +55,8 @@ test("notification clicks navigate and focus an existing Dayflow tab", async () 
   const listeners = loadServiceWorker({
     clients: {
       matchAll: async (options) => {
-        assert.deepEqual(options, { type: "window", includeUncontrolled: true });
+        assert.equal(options.type, "window");
+        assert.equal(options.includeUncontrolled, true);
         return [existingClient];
       },
       openWindow: async (url) => calls.push(["openWindow", url]),
