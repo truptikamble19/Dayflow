@@ -41,6 +41,11 @@ const educationProfileSchema = new mongoose.Schema(
     preferredCategories: {
       type: [String],
       default: ["Industry News", "Student Opportunities"],
+      validate: {
+        validator: (categories) =>
+          categories.length <= 5 && new Set(categories).size === categories.length,
+        message: "Preferred categories must contain up to five unique values.",
+      },
     },
 
     preferredRegion: {
@@ -77,6 +82,7 @@ const userSchema = new mongoose.Schema(
       type: String,
       required: true,
       trim: true,
+      maxlength: 80,
     },
 
     email: {
