@@ -112,6 +112,6 @@ test("education profile rejects oversized specialization and preferred region", 
 });
 
 test("education profile schema enforces text length limits", () => {
-  assert.equal(User.schema.path("educationProfile.specialization").options.maxlength, 120);
-  assert.equal(User.schema.path("educationProfile.preferredRegion").options.maxlength, 100);
+  assert.equal(User.schema.path("educationProfile").schema.path("specialization").options.maxlength, 120);
+  assert.equal(User.schema.path("educationProfile").schema.path("preferredRegion").options.maxlength, 100);
 });
