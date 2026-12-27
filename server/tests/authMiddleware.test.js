@@ -94,3 +94,22 @@ test("auth middleware rejects signed tokens without a valid string user id", asy
     }
   });
 });
+
+test("auth middleware rejects tokens signed with an alternate HMAC algorithm", async () => {
+  await withProtectedServer(async (url) => {
+    const token = jwt.sign(
+      { id: "auth-test-user" },
+      JWT_SECRET,
+      { algorithm: "HS512" }
+    );
+    const response = await fetch(url, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+
+    assert.equal(response.status, 401);
+    assert.equal(
+      (await response.json()).message,
+      "Invalid or expired token. Please log in again."
+    );
+  });
+});
