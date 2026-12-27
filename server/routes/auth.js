@@ -9,6 +9,11 @@ const router = express.Router();
 const isValidEmail = (email) =>
   email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 
+const EDUCATION_PROFILE_TEXT_LIMITS = {
+  specialization: 120,
+  preferredRegion: 100,
+};
+
 // Generate authentication token
 const generateToken = (userId) => {
   return jwt.sign(
@@ -464,6 +469,26 @@ router.put("/education-profile", authMiddleware, async (req, res) => {
       return res.status(400).json({
         success: false,
         message: "Invalid preferred categories.",
+      });
+    }
+
+    if (
+      specialization !== undefined &&
+      specialization.trim().length > EDUCATION_PROFILE_TEXT_LIMITS.specialization
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: `Specialization must be ${EDUCATION_PROFILE_TEXT_LIMITS.specialization} characters or fewer.`,
+      });
+    }
+
+    if (
+      preferredRegion !== undefined &&
+      preferredRegion.trim().length > EDUCATION_PROFILE_TEXT_LIMITS.preferredRegion
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: `Preferred region must be ${EDUCATION_PROFILE_TEXT_LIMITS.preferredRegion} characters or fewer.`,
       });
     }
 
