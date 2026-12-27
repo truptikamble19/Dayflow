@@ -88,6 +88,11 @@ test("registration and login reject malformed payload types without querying use
           body: { name: "   ", email: "user@example.com", password: "password123" }
         },
         {
+          name: "oversized registration name",
+          url: `${baseUrl}/register`,
+          body: { name: "N".repeat(81), email: "user@example.com", password: "password123" }
+        },
+        {
           name: "null login body",
           url: `${baseUrl}/login`,
           body: null
@@ -141,4 +146,9 @@ test("registration accepts a password exactly 72 UTF-8 bytes long", async () => 
   } finally {
     User.findOne = originalFindOne;
   }
+});
+
+
+test("user schema limits account names to 80 characters", () => {
+  assert.equal(User.schema.path("name").options.maxlength, 80);
 });
