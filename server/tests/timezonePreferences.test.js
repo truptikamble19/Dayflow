@@ -49,7 +49,7 @@ test("time zone endpoint rejects malformed and unsupported values", async () => 
 
   try {
     await withAuthServer(async (baseUrl) => {
-      for (const timeZone of [null, "", "Not/A_Time_Zone", 42]) {
+      for (const timeZone of [null, "", "Not/A_Time_Zone", 42, "A".repeat(101)]) {
         const response = await putTimeZone(`${baseUrl}/timezone`, token, timeZone);
         assert.equal(response.status, 400);
       }
@@ -117,4 +117,9 @@ test("reminder clock falls back safely for an unsupported time zone", () => {
     getDateTimeForTimeZone("Not/A_Time_Zone", instant),
     getDateTimeForTimeZone("Asia/Kolkata", instant)
   );
+});
+
+
+test("user schema limits stored time zones to 100 characters", () => {
+  assert.equal(User.schema.path("timeZone").options.maxlength, 100);
 });
