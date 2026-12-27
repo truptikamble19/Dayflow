@@ -9,6 +9,8 @@ const router = express.Router();
 const isValidEmail = (email) =>
   email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 
+const MAX_ACCOUNT_NAME_LENGTH = 80;
+
 const EDUCATION_PROFILE_TEXT_LIMITS = {
   specialization: 120,
   preferredRegion: 100,
@@ -38,6 +40,12 @@ router.post("/register", async (req, res) => {
     ) {
       return res.status(400).json({
         message: "Please fill in all fields.",
+      });
+    }
+
+    if (name.trim().length > MAX_ACCOUNT_NAME_LENGTH) {
+      return res.status(400).json({
+        message: `Name must be ${MAX_ACCOUNT_NAME_LENGTH} characters or fewer.`,
       });
     }
 
@@ -489,6 +497,26 @@ router.put("/education-profile", authMiddleware, async (req, res) => {
       return res.status(400).json({
         success: false,
         message: `Preferred region must be ${EDUCATION_PROFILE_TEXT_LIMITS.preferredRegion} characters or fewer.`,
+      });
+    }
+
+    if (
+      preferredCategories !== undefined &&
+      preferredCategories.length > allowedCategories.length
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: `Select no more than ${allowedCategories.length} preferred categories.`,
+      });
+    }
+
+    if (
+      preferredCategories !== undefined &&
+      new Set(preferredCategories).size !== preferredCategories.length
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Preferred categories must not contain duplicates.",
       });
     }
 
