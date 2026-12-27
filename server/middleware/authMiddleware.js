@@ -1,16 +1,9 @@
-
 const jwt = require("jsonwebtoken");
 
 const protect = (req, res, next) => {
-  let token;
-
-  // Check whether the request contains a Bearer token
-  if (
-    req.headers.authorization &&
-    req.headers.authorization.startsWith("Bearer ")
-  ) {
-    token = req.headers.authorization.split(" ")[1];
-  }
+  const authorization = req.headers.authorization || "";
+  const bearerMatch = authorization.match(/^Bearer\s+(\S+)$/i);
+  const token = bearerMatch?.[1];
 
   if (!token) {
     return res.status(401).json({
@@ -19,20 +12,31 @@ const protect = (req, res, next) => {
   }
 
   try {
-    // Verify the token
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
 
-    // Attach authenticated user's ID to the request
-    req.userId = decoded.id;
+    // Only tokens carrying a non-empty string user ID can establish a session.
+    // Reject malformed claims here instead of letting downstream database
+    // queries fail with cast errors or operate on an unexpected identifier.
+    if (
+      !decoded ||
+      typeof decoded !== "object" ||
+      typeof decoded.id !== "string" ||
+      !decoded.id.trim()
+    ) {
+      return res.status(401).json({
+        message: "Invalid or expired token. Please log in again."
+      });
+    }
 
-    next();
+    req.userId = decoded.id;
+    return next();
   } catch (error) {
     console.error("JWT Verification Error:", error.name, error.message);
 
     return res.status(401).json({
       message: "Invalid or expired token. Please log in again."
     });
-}
+  }
 };
 
 module.exports = protect;
