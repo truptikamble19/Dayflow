@@ -4,6 +4,8 @@ const { GoogleGenAI } = require("@google/genai");
 const Task = require("../models/Task");
 const protect = require("../middleware/authMiddleware");
 const normalizeAiSuggestions = require("../utils/normalizeAiSuggestions");
+const buildSmartTimeCoachContext = require("../utils/smartTimeCoachContext");
+const { MAX_SMART_COACH_TASKS } = buildSmartTimeCoachContext;
 
 const router = express.Router();
 
@@ -24,30 +26,26 @@ router.post("/suggestions", protect, async (req, res) => {
       });
     }
 
-    // Fetch only the logged-in user's tasks
+    // Keep the AI prompt bounded and focused on unfinished work. Selecting only
+    // the fields below also avoids loading unrelated task metadata into memory.
     const tasks = await Task.find({
-      user: req.userId
-    }).sort({ dueDate: 1 });
+      user: req.userId,
+      completed: false
+    })
+      .select("title description category dueDate time priority estimatedDuration totalTimeSpentSeconds completed")
+      .sort({ dueDate: 1, time: 1 })
+      .limit(MAX_SMART_COACH_TASKS);
 
     if (tasks.length === 0) {
       return res.json({
         suggestions: [],
-        message: "Add some tasks to receive personalized suggestions."
+        message: "Add some active tasks to receive personalized suggestions."
       });
     }
 
-    // Share only the task information needed by the AI
-    const taskData = tasks.map((task) => ({
-      title: task.title,
-      description: task.description,
-      category: task.category,
-      dueDate: task.dueDate,
-      time: task.time,
-      priority: task.priority,
-      estimatedDuration: task.estimatedDuration,
-      totalTimeSpentSeconds: task.totalTimeSpentSeconds,
-      completed: task.completed
-    }));
+    // Keep each description short so a large task list cannot create an
+    // unexpectedly large prompt or expose fields the coach does not need.
+    const taskData = buildSmartTimeCoachContext(tasks);
 
     const prompt = `
 You are Dayflow's Smart Time Coach, a helpful productivity assistant.
