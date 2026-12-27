@@ -2,7 +2,7 @@ const jwt = require("jsonwebtoken");
 
 const protect = (req, res, next) => {
   const authorization = req.headers.authorization || "";
-  const bearerMatch = authorization.match(/^Bearer\\s+(\\S+)$/i);
+  const bearerMatch = authorization.match(/^Bearer\s+(\S+)$/i);
   const token = bearerMatch?.[1];
 
   if (!token) {
