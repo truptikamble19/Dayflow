@@ -12,11 +12,13 @@ const protect = (req, res, next) => {
   }
 
   try {
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
+    // The application signs sessions with HS256; do not accept alternate
+    // algorithms merely because they can be verified with the same secret.
+    const decoded = jwt.verify(token, process.env.JWT_SECRET, {
+      algorithms: ["HS256"]
+    });
 
     // Only tokens carrying a non-empty string user ID can establish a session.
-    // Reject malformed claims here instead of letting downstream database
-    // queries fail with cast errors or operate on an unexpected identifier.
     if (
       !decoded ||
       typeof decoded !== "object" ||
