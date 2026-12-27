@@ -66,3 +66,52 @@ test("education profile rejects an empty preferred category list", async () => {
     }
   }
 });
+
+
+test("education profile rejects oversized specialization and preferred region", async () => {
+  const previousSecret = process.env.JWT_SECRET;
+  const originalFindByIdAndUpdate = User.findByIdAndUpdate;
+  let updateCalls = 0;
+
+  process.env.JWT_SECRET = JWT_SECRET;
+  User.findByIdAndUpdate = () => {
+    updateCalls += 1;
+    throw new Error("Database update should not run for oversized text");
+  };
+
+  try {
+    await withAuthServer(async (url) => {
+      const token = jwt.sign({ id: "education-profile-test-user" }, JWT_SECRET);
+      const invalidProfiles = [
+        { specialization: "x".repeat(121) },
+        { preferredRegion: "x".repeat(101) }
+      ];
+
+      for (const profile of invalidProfiles) {
+        const response = await fetch(url, {
+          method: "PUT",
+          headers: {
+            Authorization: `Bearer ${token}`,
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify(profile)
+        });
+        const body = await response.json();
+
+        assert.equal(response.status, 400);
+        assert.equal(body.success, false);
+      }
+
+      assert.equal(updateCalls, 0);
+    });
+  } finally {
+    User.findByIdAndUpdate = originalFindByIdAndUpdate;
+    if (previousSecret === undefined) delete process.env.JWT_SECRET;
+    else process.env.JWT_SECRET = previousSecret;
+  }
+});
+
+test("education profile schema enforces text length limits", () => {
+  assert.equal(User.schema.path("educationProfile").schema.path("specialization").options.maxlength, 120);
+  assert.equal(User.schema.path("educationProfile").schema.path("preferredRegion").options.maxlength, 100);
+});
