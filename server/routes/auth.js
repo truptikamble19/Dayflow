@@ -10,6 +10,7 @@ const isValidEmail = (email) =>
   email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 
 const MAX_ACCOUNT_NAME_LENGTH = 80;
+const MAX_TIME_ZONE_LENGTH = 100;
 
 const EDUCATION_PROFILE_TEXT_LIMITS = {
   specialization: 120,
@@ -220,6 +221,12 @@ router.put("/timezone", authMiddleware, async (req, res) => {
     }
 
     const normalizedTimeZone = timeZone.trim();
+    if (normalizedTimeZone.length > MAX_TIME_ZONE_LENGTH) {
+      return res.status(400).json({
+        success: false,
+        message: `Time zone must be ${MAX_TIME_ZONE_LENGTH} characters or fewer.`,
+      });
+    }
 
     try {
       new Intl.DateTimeFormat("en-US", {
