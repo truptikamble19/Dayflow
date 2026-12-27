@@ -59,7 +59,8 @@ test("auth middleware rejects missing, malformed, and expired Bearer tokens", as
     const cases = [
       { name: "missing token", headers: {} },
       { name: "malformed token", headers: { Authorization: "Bearer not-a-jwt" } },
-      { name: "expired token", headers: { Authorization: `Bearer ${expiredToken}` } }
+      { name: "expired token", headers: { Authorization: `Bearer ${expiredToken}` } },
+      { name: "extra token segment", headers: { Authorization: `Bearer ${jwt.sign({ id: "auth-test-user" }, JWT_SECRET)} extra` } }
     ];
 
     for (const scenario of cases) {
@@ -68,6 +69,28 @@ test("auth middleware rejects missing, malformed, and expired Bearer tokens", as
 
       assert.equal(response.status, 401, scenario.name);
       assert.match(body.message, /not authorized|invalid or expired token/i, scenario.name);
+    }
+  });
+});
+
+test("auth middleware rejects signed tokens without a valid string user id", async () => {
+  await withProtectedServer(async (url) => {
+    const invalidClaims = [
+      { name: "missing user id", payload: { role: "user" } },
+      { name: "numeric user id", payload: { id: 123 } },
+      { name: "blank user id", payload: { id: "   " } },
+      { name: "null user id", payload: { id: null } }
+    ];
+
+    for (const scenario of invalidClaims) {
+      const token = jwt.sign(scenario.payload, JWT_SECRET);
+      const response = await fetch(url, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      const body = await response.json();
+
+      assert.equal(response.status, 401, scenario.name);
+      assert.equal(body.message, "Invalid or expired token. Please log in again.");
     }
   });
 });
