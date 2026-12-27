@@ -95,6 +95,7 @@ const userSchema = new mongoose.Schema(
 
     timeZone: {
       type: String,
+      maxlength: 100,
       default: "Asia/Kolkata",
       trim: true,
     },
