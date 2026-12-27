@@ -34,6 +34,7 @@ const educationProfileSchema = new mongoose.Schema(
     specialization: {
       type: String,
       trim: true,
+      maxlength: 120,
       default: "",
     },
 
@@ -44,6 +45,7 @@ const educationProfileSchema = new mongoose.Schema(
 
     preferredRegion: {
       type: String,
+      maxlength: 100,
       default: "India",
       trim: true,
     },
