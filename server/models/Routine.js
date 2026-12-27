@@ -13,6 +13,7 @@ const routineSchema = new mongoose.Schema(
       type: String,
       required: true,
       trim: true,
+      maxlength: 200,
     },
 
     time: {

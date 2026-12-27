@@ -204,6 +204,42 @@ test("task and routine endpoints reject malformed title and completion fields", 
           url: `${baseUrl}/routines/507f1f77bcf86cd799439011`,
           method: "PUT",
           body: { completed: true }
+        },
+        {
+          name: "oversized task title",
+          url: `${baseUrl}/tasks`,
+          method: "POST",
+          body: { title: "T".repeat(201), dueDate: "2026-12-25" }
+        },
+        {
+          name: "oversized task description",
+          url: `${baseUrl}/tasks`,
+          method: "POST",
+          body: { title: "Study", dueDate: "2026-12-25", description: "D".repeat(5001) }
+        },
+        {
+          name: "oversized task category",
+          url: `${baseUrl}/tasks`,
+          method: "POST",
+          body: { title: "Study", dueDate: "2026-12-25", category: "C".repeat(81) }
+        },
+        {
+          name: "oversized task update title",
+          url: `${baseUrl}/tasks/507f1f77bcf86cd799439011`,
+          method: "PUT",
+          body: { title: "T".repeat(201) }
+        },
+        {
+          name: "oversized routine title",
+          url: `${baseUrl}/routines`,
+          method: "POST",
+          body: { title: "R".repeat(201) }
+        },
+        {
+          name: "oversized routine update title",
+          url: `${baseUrl}/routines/507f1f77bcf86cd799439011`,
+          method: "PUT",
+          body: { title: "R".repeat(201) }
         }
       ];
 
