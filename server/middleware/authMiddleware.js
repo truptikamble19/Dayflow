@@ -12,10 +12,11 @@ const protect = (req, res, next) => {
   }
 
   try {
-    // The application signs sessions with HS256; do not accept alternate
-    // algorithms merely because they can be verified with the same secret.
+    // The application signs sessions with HS256 and limits them to seven days.
+    // Enforce both rules during verification, including for tokens missing exp.
     const decoded = jwt.verify(token, process.env.JWT_SECRET, {
-      algorithms: ["HS256"]
+      algorithms: ["HS256"],
+      maxAge: "7d"
     });
 
     // Only tokens carrying a non-empty string user ID can establish a session.

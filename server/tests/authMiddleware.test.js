@@ -38,7 +38,7 @@ async function withProtectedServer(run) {
 
 test("auth middleware accepts a valid Bearer token and exposes its user id", async () => {
   await withProtectedServer(async (url) => {
-    const token = jwt.sign({ id: "auth-test-user" }, JWT_SECRET);
+    const token = jwt.sign({ id: "auth-test-user" }, JWT_SECRET, { expiresIn: "7d" });
     const response = await fetch(url, {
       headers: { Authorization: `Bearer ${token}` }
     });
@@ -83,7 +83,7 @@ test("auth middleware rejects signed tokens without a valid string user id", asy
     ];
 
     for (const scenario of invalidClaims) {
-      const token = jwt.sign(scenario.payload, JWT_SECRET);
+      const token = jwt.sign(scenario.payload, JWT_SECRET, { expiresIn: "7d" });
       const response = await fetch(url, {
         headers: { Authorization: `Bearer ${token}` }
       });
@@ -100,7 +100,28 @@ test("auth middleware rejects tokens signed with an alternate HMAC algorithm", a
     const token = jwt.sign(
       { id: "auth-test-user" },
       JWT_SECRET,
-      { algorithm: "HS512" }
+      { algorithm: "HS512", expiresIn: "7d" }
+    );
+    const response = await fetch(url, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+
+    assert.equal(response.status, 401);
+    assert.equal(
+      (await response.json()).message,
+      "Invalid or expired token. Please log in again."
+    );
+  });
+});
+
+test("auth middleware rejects tokens older than seven days even without an exp claim", async () => {
+  await withProtectedServer(async (url) => {
+    const token = jwt.sign(
+      {
+        id: "auth-test-user",
+        iat: Math.floor(Date.now() / 1000) - (8 * 24 * 60 * 60)
+      },
+      JWT_SECRET
     );
     const response = await fetch(url, {
       headers: { Authorization: `Bearer ${token}` }
