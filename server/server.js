@@ -13,6 +13,7 @@ const aiRoutes = require("./routes/ai");
 const pulseRoutes = require("./routes/pulse");
 const pushRoutes = require("./routes/push");
 const startReminderScheduler = require("./utils/reminderScheduler");
+const jsonErrorHandler = require("./middleware/jsonErrorHandler");
 const app = express();
 
 // Middleware
@@ -80,6 +81,9 @@ app.use("/api/routines", routineRoutes);
 app.use("/api/ai", aiRoutes);
 app.use("/api/pulse", pulseRoutes);
 app.use("/api/push", pushRoutes);
+
+// Keep malformed JSON responses consistent with the rest of the API.
+app.use(jsonErrorHandler);
 
 // Start Server
 const startServer = async () => {
