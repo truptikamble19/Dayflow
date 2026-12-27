@@ -22,7 +22,7 @@ async function withProtectedServer(run) {
 
   try {
     const address = server.address();
-    await run(\`http://127.0.0.1:\${address.port}/protected\`);
+    await run(`http://127.0.0.1:${address.port}/protected`);
   } finally {
     await new Promise((resolve, reject) => {
       server.close((error) => error ? reject(error) : resolve());
@@ -40,7 +40,7 @@ test("auth middleware accepts a valid Bearer token and exposes its user id", asy
   await withProtectedServer(async (url) => {
     const token = jwt.sign({ id: "auth-test-user" }, JWT_SECRET, { expiresIn: "7d" });
     const response = await fetch(url, {
-      headers: { Authorization: \`Bearer \${token}\` }
+      headers: { Authorization: `Bearer ${token}` }
     });
 
     assert.equal(response.status, 200);
@@ -59,8 +59,8 @@ test("auth middleware rejects missing, malformed, and expired Bearer tokens", as
     const cases = [
       { name: "missing token", headers: {} },
       { name: "malformed token", headers: { Authorization: "Bearer not-a-jwt" } },
-      { name: "expired token", headers: { Authorization: \`Bearer \${expiredToken}\` } },
-      { name: "extra token segment", headers: { Authorization: \`Bearer \${jwt.sign({ id: "auth-test-user" }, JWT_SECRET)} extra\` } }
+      { name: "expired token", headers: { Authorization: `Bearer ${expiredToken}` } },
+      { name: "extra token segment", headers: { Authorization: `Bearer ${jwt.sign({ id: "auth-test-user" }, JWT_SECRET)} extra` } }
     ];
 
     for (const scenario of cases) {
@@ -85,7 +85,7 @@ test("auth middleware rejects signed tokens without a valid string user id", asy
     for (const scenario of invalidClaims) {
       const token = jwt.sign(scenario.payload, JWT_SECRET, { expiresIn: "7d" });
       const response = await fetch(url, {
-        headers: { Authorization: \`Bearer \${token}\` }
+        headers: { Authorization: `Bearer ${token}` }
       });
       const body = await response.json();
 
@@ -103,7 +103,7 @@ test("auth middleware rejects tokens signed with an alternate HMAC algorithm", a
       { algorithm: "HS512", expiresIn: "7d" }
     );
     const response = await fetch(url, {
-      headers: { Authorization: \`Bearer \${token}\` }
+      headers: { Authorization: `Bearer ${token}` }
     });
 
     assert.equal(response.status, 401);
@@ -124,7 +124,7 @@ test("auth middleware rejects tokens older than seven days even without an exp c
       JWT_SECRET
     );
     const response = await fetch(url, {
-      headers: { Authorization: \`Bearer \${token}\` }
+      headers: { Authorization: `Bearer ${token}` }
     });
 
     assert.equal(response.status, 401);
@@ -146,7 +146,7 @@ test("auth middleware enforces max age even when the token expiry is later", asy
       { expiresIn: "30d" }
     );
     const response = await fetch(url, {
-      headers: { Authorization: \`Bearer \${token}\` }
+      headers: { Authorization: `Bearer ${token}` }
     });
 
     assert.equal(response.status, 401);
