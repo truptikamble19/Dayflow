@@ -14,7 +14,7 @@ const MODES = ["learn", "exam", "quiz", "interview", "general"];
 
 function sanitizeProfileValue(value, maxLength = 240) {
   if (typeof value !== "string") return "";
-  return value.replace(/[\\u0000-\\u001F\\u007F]/g, " ").replace(/\\s+/g, " ").trim().slice(0, maxLength);
+  return value.replace(/[\u0000-\u001F\u007F]/g, " ").replace(/\s+/g, " ").trim().slice(0, maxLength);
 }
 
 function buildStudentAssistantInstruction(user, mode = "general") {
@@ -33,7 +33,6 @@ function buildStudentAssistantInstruction(user, mode = "general") {
   const studentContext = fields.length
     ? fields.map(([label, value]) => `${label}: ${value}`).join("\n")
     : "The student has not completed their education profile yet.";
-
 
   const modeInstructions = {
     learn: "TEACHING MODE: First establish the learner's current understanding when needed. Break topics into clear steps, use examples from their discipline, check understanding with short questions, and adjust depth based on their responses. Do not overwhelm them with an entire textbook chapter at once.",
@@ -360,4 +359,5 @@ function createStudentAssistantRouter({
 module.exports = createStudentAssistantRouter();
 module.exports.createStudentAssistantRouter = createStudentAssistantRouter;
 module.exports.buildStudentAssistantInstruction = buildStudentAssistantInstruction;
+module.exports.sanitizeProfileValue = sanitizeProfileValue;
 module.exports.isValidHistory = isValidHistory;
