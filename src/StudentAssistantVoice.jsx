@@ -12,6 +12,7 @@ const LANGUAGES = [
 function StudentAssistantVoice({ API, mode = "general", conversationId, onTranscriptSaved }) {
   const [phase, setPhase] = useState("offline");
   const [muted, setMuted] = useState(false);
+  const mutedRef = useRef(false);
   const [language, setLanguage] = useState("en-IN");
   const [error, setError] = useState("");
   const [captions, setCaptions] = useState([]);
@@ -25,6 +26,7 @@ function StudentAssistantVoice({ API, mode = "general", conversationId, onTransc
   const completedCaptionsRef = useRef([]);
   const conversationIdRef = useRef(conversationId);
   const callConversationIdRef = useRef("");
+  const transcriptSaveRef = useRef(null);
 
   useEffect(() => { conversationIdRef.current = conversationId; }, [conversationId]);
 
@@ -46,7 +48,7 @@ function StudentAssistantVoice({ API, mode = "general", conversationId, onTransc
       { transport, api_version: "v1beta" },
       { timeout_ms: 30000 },
     );
-    if (muted) session.transport.setAudioEnabled(false);
+    if (mutedRef.current) session.transport.setAudioEnabled(false);
     sessionRef.current = session;
     return session;
   }
@@ -164,7 +166,7 @@ function StudentAssistantVoice({ API, mode = "general", conversationId, onTransc
     }
   }
 
-  async function saveTranscript() {
+  async function saveTranscript(notify = true) {
     const allCaptions = [
       ...completedCaptionsRef.current,
       ...activeCaptionsRef.current.values(),
