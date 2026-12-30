@@ -259,17 +259,20 @@ function StudentAssistantVoice({ API, mode = "general", conversationId, onTransc
     sessionRef.current?.transport?.setAudioEnabled(!next);
   }
 
-  useEffect(() => () => {
-    mountedRef.current = false;
-    stopRequestedRef.current = true;
-    const activeSession = sessionRef.current;
-    sessionRef.current = null;
-    if (activeSession) {
-      void activeSession.complete().catch(() => {}).finally(() => saveTranscript(false));
-    } else {
-      void saveTranscript(false);
-    }
-    releaseMedia();
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      stopRequestedRef.current = true;
+      const activeSession = sessionRef.current;
+      sessionRef.current = null;
+      if (activeSession) {
+        void activeSession.complete().catch(() => {}).finally(() => saveTranscript(false));
+      } else {
+        void saveTranscript(false);
+      }
+      releaseMedia();
+    };
   }, []);
 
   const active = phase !== "offline";
