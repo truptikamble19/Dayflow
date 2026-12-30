@@ -37,11 +37,20 @@ function normalizeVoiceTranscript(incoming) {
   if (!Array.isArray(incoming) || incoming.length < 1 || incoming.length > 40) return null;
   const messages = [];
   for (const item of incoming) {
-    if (!item || !["user", "model"].includes(item.role) || typeof item.text !== "string" || !item.text.trim() || item.text.trim().length > 3000) {
-      return null;
-    }
-    messages.push({ role: item.role, text: item.text.trim() });
+    const clientMessageId = typeof item?.clientMessageId === "string" ? item.clientMessageId.trim() : "";
+    if (
+      !item ||
+      !["user", "model"].includes(item.role) ||
+      typeof item.text !== "string" ||
+      !item.text.trim() ||
+      item.text.trim().length > 3000 ||
+      clientMessageId.length < 8 ||
+      clientMessageId.length > 100 ||
+      !/^[a-zA-Z0-9._:-]+$/.test(clientMessageId)
+    ) return null;
+    messages.push({ clientMessageId, role: item.role, text: item.text.trim() });
   }
+  if (new Set(messages.map((item) => item.clientMessageId)).size !== messages.length) return null;
   return messages;
 }
 
@@ -69,40 +78,67 @@ function createStudentAssistantVoiceRouter({
   router.post("/:conversationId/transcript", authenticate, transcriptRateLimit, async (req, res) => {
     const messages = normalizeVoiceTranscript(req.body?.messages);
     if (!messages) {
-      return res.status(400).json({ message: "The voice transcript must contain 1–40 valid user or assistant messages, each up to 3000 characters." });
+      return res.status(400).json({ message: "The voice transcript must contain 1–40 unique, valid messages with client IDs, each up to 3000 characters." });
     }
     try {
+      const conversationFilter = { _id: req.params.conversationId, user: req.userId };
+      const conversation = await Conversation.findOne(conversationFilter).select("title messages");
+      if (!conversation) return res.status(404).json({ message: "Conversation not found." });
+
+      const existingIds = new Set((conversation.messages || []).map((item) => item.clientMessageId).filter(Boolean));
+      const missing = messages.filter((item) => !existingIds.has(item.clientMessageId));
+      if (!missing.length) {
+        const existingById = new Map((conversation.messages || []).map((item) => [item.clientMessageId, item]));
+        return res.json({
+          saved: true,
+          duplicate: true,
+          messages: messages.map((item) => {
+            const savedMessage = existingById.get(item.clientMessageId);
+            return { id: savedMessage._id, clientMessageId: item.clientMessageId, role: item.role === "model" ? "assistant" : "user", text: item.text };
+          }),
+        });
+      }
+
       const lastMessageAt = new Date();
       const update = {
-        $push: { messages: { $each: messages } },
+        $push: { messages: { $each: missing } },
         $set: { lastMessageAt },
       };
-      const conversation = await Conversation.findOne({
-        _id: req.params.conversationId,
-        user: req.userId,
-      }).select("title");
-      if (!conversation) return res.status(404).json({ message: "Conversation not found." });
       if (conversation.title === "New conversation") {
         const firstUserMessage = messages.find((item) => item.role === "user");
         if (firstUserMessage) update.$set.title = firstUserMessage.text.replace(/\s+/g, " ").slice(0, 72);
       }
       const saved = await Conversation.findOneAndUpdate(
         {
-          _id: req.params.conversationId,
-          user: req.userId,
-          [`messages.${200 - messages.length}`]: { $exists: false },
+          ...conversationFilter,
+          [`messages.${200 - missing.length}`]: { $exists: false },
+          $nor: [{ messages: { $elemMatch: { clientMessageId: { $in: missing.map((item) => item.clientMessageId) } } } }],
         },
         update,
         { new: true, runValidators: true }
       );
-      if (!saved) return res.status(409).json({ message: "This conversation reached its message limit. Start a new conversation before saving more voice messages." });
+      if (!saved) {
+        const latest = await Conversation.findOne(conversationFilter).select("messages");
+        const latestById = new Map((latest?.messages || []).map((item) => [item.clientMessageId, item]));
+        if (messages.every((item) => latestById.has(item.clientMessageId))) {
+          return res.json({
+            saved: true,
+            duplicate: true,
+            messages: messages.map((item) => {
+              const savedMessage = latestById.get(item.clientMessageId);
+              return { id: savedMessage._id, clientMessageId: item.clientMessageId, role: item.role === "model" ? "assistant" : "user", text: item.text };
+            }),
+          });
+        }
+        return res.status(409).json({ message: "This conversation changed or reached its message limit. Reload it before saving more voice messages." });
+      }
+      const savedById = new Map(saved.messages.map((item) => [item.clientMessageId, item]));
       return res.json({
         saved: true,
-        messages: messages.map((item, index) => ({
-          id: saved.messages[saved.messages.length - messages.length + index]._id,
-          role: item.role === "model" ? "assistant" : "user",
-          text: item.text,
-        })),
+        messages: messages.map((item) => {
+          const savedMessage = savedById.get(item.clientMessageId);
+          return { id: savedMessage._id, clientMessageId: item.clientMessageId, role: item.role === "model" ? "assistant" : "user", text: item.text };
+        }),
       });
     } catch (error) {
       if (error.name === "CastError") return res.status(400).json({ message: "Invalid conversation ID." });
