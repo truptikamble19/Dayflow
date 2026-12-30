@@ -611,7 +611,7 @@ function StudentAssistant({ API }) {
               )}
               {interview && (
                 <div className="df-assistant-interview-body">
-                  <div className="df-assistant-interview-heading"><div><strong>{interview.role}</strong><span>{interview.stream} · {interview.answeredCount || 0} answers evaluated</span></div><span className={`df-assistant-interview-state ${interview.status}`}>{interview.status === "completed" ? "Completed" : "In progress"}</span></div>
+                  <div className="df-assistant-interview-heading"><div><strong>{interview.role}</strong><span>{interview.stream} · {interview.answeredCount || 0} answers evaluated</span></div><div className="df-assistant-interview-heading-actions"><span className={`df-assistant-interview-state ${interview.status}`}>{interview.status === "completed" ? "Completed" : "In progress"}</span><button type="button" className="df-assistant-interview-new" onClick={() => { setInterview(null); setInterviewFeedback([]); setInterviewSummary(null); setInterviewAnswer(""); }}>New interview</button></div></div>
                   {interview.currentQuestion && (
                     <form className="df-assistant-interview-question" onSubmit={submitInterviewAnswer}>
                       <span>QUESTION {(interview.answeredCount || 0) + 1} · {interview.currentQuestion.competency}</span>
