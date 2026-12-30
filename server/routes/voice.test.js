@@ -1,0 +1,37 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { buildVoiceInstruction, LANGUAGES } = require("./voice");
+
+test("voice instructions personalize natural tutoring across streams", () => {
+  const instruction = buildVoiceInstruction({
+    name: "Learner",
+    educationProfile: {
+      educationLevel: "Undergraduate",
+      stream: "Medical & Healthcare",
+      specialization: "Physiotherapy",
+      targetRole: "Clinical physiotherapist",
+      skills: ["Anatomy"],
+      learningGoals: ["Prepare for practical exams"],
+    },
+  }, "learn");
+  assert.match(instruction, /voice-first Student Assistant/);
+  assert.match(instruction, /Medical & Healthcare/);
+  assert.match(instruction, /Physiotherapy/);
+  assert.match(instruction, /Clinical physiotherapist/);
+  assert.match(instruction, /Teach conversationally/);
+  assert.match(instruction, /Never assume the learner studies engineering/);
+});
+
+test("voice interview mode requires follow-up questions and specific feedback", () => {
+  const instruction = buildVoiceInstruction({ educationProfile: { stream: "Arts & Humanities" } }, "interview");
+  assert.match(instruction, /realistic professional interviewer/);
+  assert.match(instruction, /relevant follow-ups/);
+  assert.match(instruction, /specific feedback/);
+});
+
+test("voice language allowlist is intentionally limited to supported UI choices", () => {
+  assert.equal(LANGUAGES.has("en-IN"), true);
+  assert.equal(LANGUAGES.has("hi-IN"), true);
+  assert.equal(LANGUAGES.has("mr-IN"), true);
+  assert.equal(LANGUAGES.has("javascript"), false);
+});
