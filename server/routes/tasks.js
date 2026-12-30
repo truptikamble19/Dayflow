@@ -7,6 +7,7 @@ const protect = require("../middleware/authMiddleware");
 const isValidDateString = require("../utils/dateValidation");
 const isValidTimeString = require("../utils/timeValidation");
 const getCurrentDateInTimeZone = require("../utils/currentDateInTimeZone");
+const { parsePaginationQuery, buildPagination } = require("../utils/pagination");
 
 const router = express.Router();
 
@@ -24,22 +25,34 @@ async function getUserTask(taskId, userId) {
   });
 }
 
-// GET all tasks for the logged-in user
+// GET tasks for the logged-in user. Pagination is opt-in so existing clients
+// continue receiving the original complete response by default.
 router.get("/", protect, async (req, res) => {
   try {
-    const tasks = await Task.find({
-      user: req.userId
-    }).sort({ dueDate: 1, createdAt: -1 });
+    const pagination = parsePaginationQuery(req.query);
+    if (pagination.error) {
+      return res.status(400).json({ success: false, message: pagination.error });
+    }
 
-    res.json({
-      success: true,
-      tasks
-    });
+    let taskQuery = Task.find({ user: req.userId }).sort({ dueDate: 1, createdAt: -1 });
+    if (pagination.enabled) {
+      taskQuery = taskQuery.skip(pagination.skip).limit(pagination.limit);
+      const [tasks, total] = await Promise.all([
+        taskQuery,
+        Task.countDocuments({ user: req.userId }),
+      ]);
+      return res.json({
+        success: true,
+        tasks,
+        pagination: buildPagination(pagination.page, pagination.limit, total),
+      });
+    }
+
+    const tasks = await taskQuery;
+    return res.json({ success: true, tasks });
   } catch (error) {
     console.error("Fetch tasks error:", error);
-    res.status(500).json({
-      message: "Failed to fetch tasks."
-    });
+    res.status(500).json({ message: "Failed to fetch tasks." });
   }
 });
 
