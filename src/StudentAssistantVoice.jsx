@@ -66,7 +66,16 @@ function StudentAssistantVoice({ API, mode = "general", conversationId, onTransc
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SpeechRecognition) return;
 
-    const recognition = new SpeechRecognition();
+    let recognition;
+    try {
+      recognition = new SpeechRecognition();
+    } catch {
+      recognitionActiveRef.current = false;
+      if (mountedRef.current) {
+        setError("The browser could not start speech recognition. Check microphone access and try starting the call again.");
+      }
+      return;
+    }
     recognition.lang = language;
     recognition.continuous = true;
     recognition.interimResults = false;
@@ -116,9 +125,16 @@ function StudentAssistantVoice({ API, mode = "general", conversationId, onTransc
     recognitionActiveRef.current = true;
     try {
       recognition.start();
-    } catch {
+    } catch (startError) {
       recognitionActiveRef.current = false;
       recognitionRef.current = null;
+      if (mountedRef.current) {
+        setError(
+          startError?.name === "NotAllowedError" || startError?.name === "SecurityError"
+            ? "Microphone access is blocked. Allow microphone access for Dayflow in your browser settings, then start a new call."
+            : "The browser could not start listening. Check that another app is not using the microphone, then try again."
+        );
+      }
     }
   }
 
