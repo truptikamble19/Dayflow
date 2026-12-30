@@ -5,7 +5,10 @@ const User = require("../models/User");
 const authMiddleware = require("../middleware/authMiddleware");
 const { createRateLimiter } = require("../middleware/rateLimiter");
 
-const registrationRateLimiter = createRateLimiter({ limit: 10 });
+const registrationRateLimiter = createRateLimiter({
+  limit: 10,
+  message: "Too many registration attempts. Please try again later.",
+});
 const loginRateLimiter = createRateLimiter();
 
 const router = express.Router();
