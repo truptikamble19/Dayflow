@@ -48,6 +48,15 @@ function buildStudentAssistantInstruction(user, mode = "general", voiceLanguage 
     general: "GENERAL SUPPORT MODE: Help with learning, study decisions, academic skills and career preparation while adapting to the student's discipline.",
   };
 
+  const learningStyleInstructions = {
+    "step-by-step": "LEARNING STYLE: Teach in small, ordered steps. Pause at natural checkpoints and ask the learner to confirm understanding before moving on.",
+    "examples-first": "LEARNING STYLE: Begin with a concrete, discipline-relevant example, then explain the underlying concept and generalize it.",
+    "practice-first": "LEARNING STYLE: Start with a short, appropriately difficult practice task or question. Offer a hint before the explanation, then teach from the learner's attempt.",
+    balanced: "LEARNING STYLE: Balance a concise concept explanation, a practical example, and a short check for understanding.",
+  };
+  const learningStyleInstruction = learningStyleInstructions[profile.preferredLearningStyle]
+    || learningStyleInstructions.balanced;
+
   const voiceLanguageInstruction = VOICE_LANGUAGE_INSTRUCTIONS[voiceLanguage]
     ? `VOICE LANGUAGE PREFERENCE: ${VOICE_LANGUAGE_INSTRUCTIONS[voiceLanguage]} Keep technical terms accurate and explain them in that language.`
     : "";
@@ -60,6 +69,7 @@ Name: ${sanitizeProfileValue(user?.name, 80) || "Student"}
 ${studentContext}
 
 ${modeInstructions[mode] || modeInstructions.general}
+${learningStyleInstruction}
 ${voiceLanguageInstruction}
 
 HOW TO HELP:
