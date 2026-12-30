@@ -170,7 +170,7 @@ test("manual device-check page renders and uses its local sample reply", async (
   await page.getByRole("button", { name: "Start voice conversation" }).click();
   await page.waitForFunction(() => window.__recognizers.length === 1, null, { timeout: 5000 });
   await page.evaluate(() => window.__recognizers[0].emitFinal("Can you hear me?"));
-  await page.getByText(/I heard you clearly/, { exact: false }).waitFor();
+  await page.getByText(/I heard you clearly/, { exact: false }).last().waitFor();
   await page.getByText(/Local mock reply ready/, { exact: false }).waitFor();
   const result = await page.evaluate(() => ({
     savedRoles: window.__voiceSavedTurns.flatMap((turn) => turn.messages.map((message) => message.role)),
