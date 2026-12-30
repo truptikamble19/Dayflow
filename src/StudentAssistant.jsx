@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import {
-  ArrowUp, BookOpen, Bot, ChevronRight, GraduationCap, MessageCircle,
+  ArrowUp, BookOpen, Bot, GraduationCap, MessageCircle,
   Plus, Sparkles, Trash2, UserRound, Volume2,
 } from "lucide-react";
 import "./StudentAssistant.css";
