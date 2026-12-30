@@ -273,27 +273,35 @@
   max-height: 340px;
   overflow-y: auto;
 }
-.df-assistant-conversation-list > button {
+.df-assistant-conversation-item {
   position: relative;
   display: flex;
+  align-items: center;
+  min-width: 0;
+  border: 1px solid transparent;
+  border-radius: 9px;
+}
+.df-assistant-conversation-item:hover { background: #f1f5f0; }
+.df-assistant-conversation-item.active {
+  border-color: #dce8da;
+  background: #edf4ec;
+}
+.df-assistant-conversation-open {
+  display: flex;
+  flex: 1;
   flex-direction: column;
   align-items: flex-start;
   gap: 4px;
-  width: 100%;
   min-width: 0;
-  padding: 10px 34px 10px 10px;
-  border: 1px solid transparent;
+  padding: 10px 5px 10px 10px;
+  border: 0;
   border-radius: 9px;
   background: transparent;
   color: #435248;
   text-align: left;
   cursor: pointer;
 }
-.df-assistant-conversation-list > button:hover { background: #f1f5f0; }
-.df-assistant-conversation-list > button.active {
-  border-color: #dce8da;
-  background: #edf4ec;
-}
+.df-assistant-conversation-open:disabled { cursor: wait; opacity: .65; }
 .df-assistant-conversation-title {
   width: 100%;
   overflow: hidden;
@@ -305,18 +313,20 @@
 }
 .df-assistant-conversation-list small { color: #929b94; font-size: 9px; }
 .df-assistant-delete {
-  position: absolute;
-  top: 10px;
-  right: 8px;
   display: grid;
+  flex: 0 0 auto;
   place-items: center;
-  width: 23px;
-  height: 23px;
+  width: 27px;
+  height: 27px;
+  margin-right: 5px;
+  border: 0;
   border-radius: 7px;
+  background: transparent;
   color: #8a958d;
   cursor: pointer;
 }
 .df-assistant-delete:hover { background: #f8e9e7; color: #a3483d; }
+.df-assistant-delete:disabled { opacity: .45; cursor: wait; }
 .df-assistant-empty-history { margin: 4px; color: #8a958d; font-size: 10px; line-height: 1.5; }
 .df-assistant-profile-editor { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .df-assistant-profile-actions { grid-column: 1 / -1; justify-content: flex-end; }
