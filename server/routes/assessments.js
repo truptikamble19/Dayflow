@@ -169,7 +169,7 @@ function createStudentAssistantAssessmentRouter({
         contents: [{
           role: "user",
           parts: [{ text: `Create exactly ${count} high-quality multiple-choice questions about "${topic}".
-Learner context: stream ${stream}; specialization ${specialization}; education level ${profile.educationLevel || "not specified"}.
+Learner context: stream ${stream}; specialization ${specialization}; education level ${profile.educationLevel || "not specified"}; skills ${Array.isArray(profile.skills) ? profile.skills.join(", ") : "not specified"}; learning goals ${Array.isArray(profile.learningGoals) ? profile.learningGoals.join(", ") : "not specified"}.
 Difficulty: ${difficulty}. Adapt examples and terminology to this learner's field without assuming engineering.
 Return ONLY valid JSON with this exact shape:
 {"questions":[{"prompt":"...","options":["A","B","C","D"],"correctAnswer":0,"explanation":"..."}]}
