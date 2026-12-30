@@ -392,7 +392,16 @@ Use up to four concise strengths and improvements. followUpQuestion should be on
       });
     } catch (error) {
       if (error.name === "CastError") return res.status(400).json({ message: "Invalid interview ID." });
-      if (error.status) return res.status(error.status).json({ message: error.message });
+      if (error.status) {
+        console.error("Student Assistant interview response failed:", {
+          stage: failureStage,
+          status: error.status,
+          providerStatus: error.providerStatus || error.cause?.status || error.cause?.statusCode || null,
+          providerCode: error.providerCode || error.cause?.code || null,
+          providerMessage: String(error.cause?.message || error.message || "Unknown provider error").slice(0, 500),
+        });
+        return res.status(error.status).json({ message: error.message });
+      }
       console.error("Student Assistant interview response failed:", {
         stage: failureStage,
         name: error.name,
