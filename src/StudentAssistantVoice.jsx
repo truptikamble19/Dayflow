@@ -149,6 +149,7 @@ function StudentAssistantVoice({ API, mode = "general", conversationId, onTransc
         body: JSON.stringify({ language, mode }),
       });
       const data = await response.json();
+      if (stopRequestedRef.current) return;
       if (!response.ok) throw new Error(data.message || "Unable to create a voice session.");
 
       if (!navigator.mediaDevices?.getUserMedia) {
@@ -158,9 +159,16 @@ function StudentAssistantVoice({ API, mode = "general", conversationId, onTransc
         audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
         video: false,
       });
+      if (stopRequestedRef.current) { releaseMedia(); return; }
       interactionIdRef.current = data.interactionId;
       clientRef.current = new GoogleGenAI({ apiKey: data.authToken, apiVersion: "v1beta" });
       const session = await connectTransport();
+      if (stopRequestedRef.current) {
+        await session.complete().catch(() => {});
+        releaseMedia();
+        sessionRef.current = null;
+        return;
+      }
       setPhase("connected");
       void receiveLoop(session);
     } catch (startError) {
