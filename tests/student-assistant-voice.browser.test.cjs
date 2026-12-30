@@ -106,8 +106,7 @@ after(async () => {
 test("voice waits through pauses between words and ends a turn only after sustained silence", async () => {
   await page.getByRole("button", { name: "Start voice conversation" }).click();
   await page.waitForFunction(() => window.__recognizers.length === 1, null, { timeout: 5000 });
-  const recognizer = window.__recognizers[0];
-  assert.equal(recognizer.continuous, true);
+  assert.equal(await page.evaluate(() => window.__recognizers[0].continuous), true);
   await page.evaluate(() => window.__recognizers[0].emitResult("Hello", false));
   await new Promise((resolve) => setTimeout(resolve, 1500));
   assert.equal(await page.evaluate(() => Boolean(window.__lastVoiceRequest)), false,
