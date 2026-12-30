@@ -14,6 +14,8 @@ Dayflow is a full-stack productivity application for managing tasks, daily routi
 - **Student Assistant:** account-owned conversations for every supported education stream, guided learning/exam modes, scored adaptive quizzes, structured mock interviews, competency progress, and browser-based spoken conversations with saved chat turns.
 - **Push reminders:** Web Push notifications for supported browsers when service-worker and VAPID configuration are available.
 
+The Student Assistant supports learners across education streams with personalized tutoring, exam preparation, adaptive quizzes, mock interviews, persistent conversations, and browser-based voice conversations. Gemini API access is configured on the backend only; see the [Student Assistant setup and live acceptance guide](docs/student-assistant-setup.md) before enabling AI features.
+
 ## Technology
 
 - Frontend: React, Vite, JavaScript, and Lucide icons.
