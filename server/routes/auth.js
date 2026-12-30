@@ -411,6 +411,10 @@ router.put("/education-profile", authMiddleware, async (req, res) => {
       specialization,
       preferredCategories,
       preferredRegion,
+      skills,
+      learningGoals,
+      targetRole,
+      preferredLearningStyle,
     } = body;
 
     const allowedLevels = [
@@ -439,6 +443,7 @@ router.put("/education-profile", authMiddleware, async (req, res) => {
       "Education Updates",
       "Career Radar",
     ];
+    const allowedLearningStyles = ["step-by-step", "examples-first", "practice-first", "balanced"];
 
     if (
       educationLevel !== undefined &&
@@ -545,6 +550,22 @@ router.put("/education-profile", authMiddleware, async (req, res) => {
       });
     }
 
+    if (skills !== undefined && (!Array.isArray(skills) || skills.length > 20 || !skills.every((item) => typeof item === "string" && item.trim().length > 0 && item.trim().length <= 80) || new Set(skills.map((item) => item.trim().toLowerCase())).size !== skills.length)) {
+      return res.status(400).json({ success: false, message: "Enter up to 20 unique skills, each 1–80 characters." });
+    }
+
+    if (learningGoals !== undefined && (!Array.isArray(learningGoals) || learningGoals.length > 10 || !learningGoals.every((item) => typeof item === "string" && item.trim().length > 0 && item.trim().length <= 120) || new Set(learningGoals.map((item) => item.trim().toLowerCase())).size !== learningGoals.length)) {
+      return res.status(400).json({ success: false, message: "Enter up to 10 unique learning goals, each 1–120 characters." });
+    }
+
+    if (targetRole !== undefined && (typeof targetRole !== "string" || targetRole.trim().length > 120)) {
+      return res.status(400).json({ success: false, message: "Target role must be 120 characters or fewer." });
+    }
+
+    if (preferredLearningStyle !== undefined && !allowedLearningStyles.includes(preferredLearningStyle)) {
+      return res.status(400).json({ success: false, message: "Invalid preferred learning style." });
+    }
+
     const updates = {};
 
     if (educationLevel !== undefined) {
@@ -568,6 +589,18 @@ router.put("/education-profile", authMiddleware, async (req, res) => {
     if (preferredRegion !== undefined) {
       updates["educationProfile.preferredRegion"] =
         preferredRegion.trim();
+    }
+    if (skills !== undefined) {
+      updates["educationProfile.skills"] = skills.map((item) => item.trim());
+    }
+    if (learningGoals !== undefined) {
+      updates["educationProfile.learningGoals"] = learningGoals.map((item) => item.trim());
+    }
+    if (targetRole !== undefined) {
+      updates["educationProfile.targetRole"] = targetRole.trim();
+    }
+    if (preferredLearningStyle !== undefined) {
+      updates["educationProfile.preferredLearningStyle"] = preferredLearningStyle;
     }
 
     const user = await User.findByIdAndUpdate(
