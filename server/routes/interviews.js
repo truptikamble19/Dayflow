@@ -7,7 +7,8 @@ const { createRateLimiter } = require("../middleware/rateLimiter");
 
 function validateInterviewQuestions(value) {
   return Array.isArray(value) && value.length >= 5 && value.length <= 8 &&
-    new Set(value.map((item) => item?.question?.trim().toLowerCase())).size === value.length &&
+    value.every((item) => typeof item?.question === "string" && item.question.trim()) &&
+    new Set(value.map((item) => item.question.trim().toLowerCase())).size === value.length &&
     value.every((item) =>
       item &&
       typeof item.question === "string" && item.question.trim().length > 0 && item.question.length <= 1200 &&
