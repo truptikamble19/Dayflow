@@ -7,24 +7,25 @@ const normalizeAiSuggestions = require("../utils/normalizeAiSuggestions");
 const buildSmartTimeCoachContext = require("../utils/smartTimeCoachContext");
 const { MAX_SMART_COACH_TASKS } = buildSmartTimeCoachContext;
 
-const router = express.Router();
+const createAiRouter = ({
+  getApiKey = () => process.env.GEMINI_API_KEY,
+  createClient = (apiKey) => new GoogleGenAI({ apiKey, apiVersion: "v1beta" }),
+  authenticate = protect,
+} = {}) => {
+  const router = express.Router();
 
-// Initialize Gemini using the backend API key
-
-const ai = new GoogleGenAI({
-  apiKey: process.env.GEMINI_API_KEY,
-  apiVersion: "v1beta"
-});
-
-
-// Generate optional Smart Time Coach suggestions
-router.post("/suggestions", protect, async (req, res) => {
+  // Generate optional Smart Time Coach suggestions. The Gemini SDK client is
+  // created only after a request confirms that the optional key is configured.
+  router.post("/suggestions", authenticate, async (req, res) => {
   try {
-    if (!process.env.GEMINI_API_KEY) {
-      return res.status(500).json({
+    const apiKey = getApiKey();
+    if (!apiKey) {
+      return res.status(503).json({
         message: "Gemini API key is not configured."
       });
     }
+
+    const ai = createClient(apiKey);
 
     // Keep the AI prompt bounded and focused on unfinished work. Selecting only
     // the fields below also avoids loading unrelated task metadata into memory.
@@ -105,6 +106,10 @@ If there is insufficient information, provide fewer suggestions.
   });
 }
 
-});
+  });
 
-module.exports = router;
+  return router;
+};
+
+module.exports = createAiRouter();
+module.exports.createAiRouter = createAiRouter;
