@@ -592,13 +592,13 @@ test("Pulse manual refresh is limited per account without restricting normal cac
       };
 
       for (let attempt = 1; attempt <= 3; attempt += 1) {
-        const response = await fetch(`${url}?refresh=true`, { headers });
+        const response = await originalFetch(`${url}?refresh=true`, { headers });
         assert.equal(response.status, 200, `manual refresh ${attempt}`);
         assert.equal(response.headers.get("ratelimit-limit"), "3");
         assert.equal(response.headers.get("ratelimit-remaining"), String(3 - attempt));
       }
 
-      const blocked = await fetch(`${url}?refresh=true`, { headers });
+      const blocked = await originalFetch(`${url}?refresh=true`, { headers });
       assert.equal(blocked.status, 429);
       assert.ok(Number(blocked.headers.get("retry-after")) > 0);
       assert.deepEqual(await blocked.json(), {
@@ -606,7 +606,7 @@ test("Pulse manual refresh is limited per account without restricting normal cac
       });
       assert.equal(upstreamCalls, 3, "blocked refreshes must not call Google News");
 
-      const ordinaryRead = await fetch(url, { headers });
+      const ordinaryRead = await originalFetch(url, { headers });
       assert.equal(ordinaryRead.status, 200);
       assert.equal(upstreamCalls, 3, "ordinary reads should use the existing cache");
     });
