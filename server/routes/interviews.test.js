@@ -189,7 +189,7 @@ test("mock interview response API inserts a probing follow-up and uses an atomic
     const response = await fetch(`${baseUrl}/interviews/interview-1/respond`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ answer: "I would build trust with the learner and adapt the lesson." }),
+      body: JSON.stringify({ answer: "I would build trust with the learner and adapt the lesson.", requestId: "answer-req-001" }),
     });
     const data = await response.json();
     assert.equal(response.status, 200);
@@ -199,6 +199,7 @@ test("mock interview response API inserts a probing follow-up and uses an atomic
     assert.equal(query.user, "student-1");
     assert.equal(update.filter.currentQuestionIndex, 0);
     assert.equal(update.updateDoc.$push.questions.$position, 1);
+    assert.equal(update.updateDoc.$push.responses.requestId, "answer-req-001");
   });
 });
 
@@ -241,5 +242,55 @@ test("mock interview completion returns a saved overall score after the final an
     assert.equal(data.completed, true);
     assert.equal(data.overallScore, 72);
     assert.equal(data.nextQuestion, null);
+  });
+});
+
+test("mock interview answer retries return the stored evaluation without advancing twice", async () => {
+  const previous = {
+    requestId: "answer-req-001",
+    question: "Question 1",
+    answer: "I adapted the lesson.",
+    score: 80,
+    clarity: 4,
+    structure: 4,
+    domainKnowledge: 3,
+    communication: 4,
+    strengths: ["Relevant example."],
+    improvements: ["Explain the result."],
+    feedback: "Clear answer.",
+  };
+  const interview = {
+    _id: "interview-1",
+    user: "student-1",
+    role: "Teacher",
+    stream: "Education",
+    status: "in-progress",
+    currentQuestionIndex: 1,
+    questions: [{ question: "Question 1" }, { question: "Follow-up question" }],
+    responses: [previous],
+  };
+  let aiCalled = false;
+  let updateCalled = false;
+  const router = createStudentAssistantInterviewRouter({
+    authenticate: testAuth,
+    createClient: () => { aiCalled = true; throw new Error("should not regenerate"); },
+    Session: {
+      findOne: async () => interview,
+      findOneAndUpdate: async () => { updateCalled = true; return null; },
+    },
+  });
+  await withInterviewRouter(router, async (baseUrl) => {
+    const response = await fetch(`${baseUrl}/interviews/interview-1/respond`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ answer: "I adapted the lesson.", requestId: "answer-req-001" }),
+    });
+    const data = await response.json();
+    assert.equal(response.status, 200);
+    assert.equal(data.evaluation.score, 80);
+    assert.equal(data.nextQuestion.question, "Follow-up question");
+    assert.equal(data.answeredCount, 1);
+    assert.equal(aiCalled, false);
+    assert.equal(updateCalled, false);
   });
 });
