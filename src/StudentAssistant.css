@@ -489,3 +489,7 @@
 
 .df-assistant-interview-progress { display: flex; flex-wrap: wrap; gap: 7px; padding-top: 11px; border-top: 1px solid var(--border-color, #edf0ed); }
 .df-assistant-interview-progress span { padding: 5px 8px; border-radius: 7px; background: #edf2ed; color: #45614c; font-size: 10px; }
+
+
+.df-assistant-voice-error-wrap { display: grid; gap: 7px; }
+.df-assistant-voice-retry { justify-self: start; border: 0; border-radius: 8px; padding: 7px 10px; background: #edf2ed; color: #315b46; font: inherit; font-size: 11px; font-weight: 650; cursor: pointer; }
