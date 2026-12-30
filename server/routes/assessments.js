@@ -26,6 +26,45 @@ function validateQuizQuestions(value) {
   );
 }
 
+function summarizeQuizProgress(attempts) {
+  const topicStats = new Map();
+  for (const item of attempts) {
+    const key = item.topic.toLowerCase();
+    const existing = topicStats.get(key) || {
+      topic: item.topic,
+      attempts: 0,
+      latestScore: null,
+      previousScore: null,
+      bestScore: 0,
+      totalScore: 0,
+    };
+    if (existing.attempts === 0) existing.latestScore = item.score;
+    else if (existing.attempts === 1) existing.previousScore = item.score;
+    existing.attempts += 1;
+    existing.totalScore += item.score;
+    existing.bestScore = Math.max(existing.bestScore, item.score);
+    topicStats.set(key, existing);
+  }
+  const topics = [...topicStats.values()].map((item) => ({
+    topic: item.topic,
+    attempts: item.attempts,
+    latestScore: item.latestScore,
+    previousScore: item.previousScore,
+    averageScore: Math.round(item.totalScore / item.attempts),
+    bestScore: item.bestScore,
+    improvement: item.previousScore === null ? null : item.latestScore - item.previousScore,
+  })).sort((a, b) => a.averageScore - b.averageScore);
+  return {
+    completedQuizzes: attempts.length,
+    averageScore: attempts.length
+      ? Math.round(attempts.reduce((sum, item) => sum + item.score, 0) / attempts.length)
+      : null,
+    topics,
+    weakAreas: topics.filter((item) => item.averageScore < 70 || item.latestScore < 60).slice(0, 5),
+    recentAttempts: attempts.slice(0, 10),
+  };
+}
+
 function calculateQuizScore(questions, answers) {
   if (!Array.isArray(answers) || answers.length !== questions.length) {
     const error = new Error("Submit one answer for every question.");
@@ -88,27 +127,7 @@ function createStudentAssistantAssessmentRouter({
         .sort({ createdAt: -1 })
         .limit(50)
         .lean();
-      const total = attempts.length;
-      const averageScore = total
-        ? Math.round(attempts.reduce((sum, item) => sum + item.score, 0) / total)
-        : null;
-      const topicStats = new Map();
-      for (const item of attempts) {
-        const key = item.topic.toLowerCase();
-        const existing = topicStats.get(key) || { topic: item.topic, attempts: 0, latestScore: null, bestScore: 0 };
-        existing.attempts += 1;
-        if (existing.latestScore === null) existing.latestScore = item.score;
-        existing.bestScore = Math.max(existing.bestScore, item.score);
-        topicStats.set(key, existing);
-      }
-      return res.json({
-        progress: {
-          completedQuizzes: total,
-          averageScore,
-          topics: [...topicStats.values()].sort((a, b) => a.latestScore - b.latestScore),
-          recentAttempts: attempts.slice(0, 10),
-        },
-      });
+      return res.json({ progress: summarizeQuizProgress(attempts) });
     } catch (error) {
       console.error("Student Assistant progress fetch failed:", error.message);
       return res.status(500).json({ message: "Unable to load your learning progress." });
@@ -252,5 +271,6 @@ correctAnswer is a zero-based option index. Exactly four plausible options per q
 module.exports = createStudentAssistantAssessmentRouter();
 module.exports.createStudentAssistantAssessmentRouter = createStudentAssistantAssessmentRouter;
 module.exports.validateQuizQuestions = validateQuizQuestions;
+module.exports.summarizeQuizProgress = summarizeQuizProgress;
 module.exports.calculateQuizScore = calculateQuizScore;
 module.exports.publicQuiz = publicQuiz;
