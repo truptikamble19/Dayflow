@@ -281,11 +281,29 @@ function StudentAssistant({ API }) {
           <button type="button" className="df-assistant-tool" onClick={() => startNewChat(mode)}><span><Plus size={16} /></span><strong>Start new chat</strong></button>
           <div className="df-assistant-conversation-list">
             {conversations.map((item) => (
-              <button type="button" key={item.id} className={conversationId === item.id ? "active" : ""} onClick={() => selectConversation(item.id)} title={item.title}>
-                <span className="df-assistant-conversation-title">{item.title}</span>
-                <small>{item.messageCount || 0} messages</small>
-                <span className="df-assistant-delete" role="button" tabIndex={0} aria-label="Delete conversation" onClick={(event) => deleteConversation(event, item.id)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") deleteConversation(event, item.id); }}><Trash2 size={13} /></span>
-              </button>
+              <div key={item.id} className={`df-assistant-conversation-item ${conversationId === item.id ? "active" : ""}`}>
+                <button
+                  type="button"
+                  className="df-assistant-conversation-open"
+                  onClick={() => selectConversation(item.id)}
+                  disabled={sending || conversationLoading}
+                  aria-current={conversationId === item.id ? "page" : undefined}
+                  title={item.title}
+                >
+                  <span className="df-assistant-conversation-title">{item.title}</span>
+                  <small>{item.messageCount || 0} messages</small>
+                </button>
+                <button
+                  type="button"
+                  className="df-assistant-delete"
+                  aria-label={`Delete conversation: ${item.title}`}
+                  title="Delete conversation"
+                  onClick={(event) => deleteConversation(event, item.id)}
+                  disabled={sending}
+                >
+                  <Trash2 size={13} />
+                </button>
+              </div>
             ))}
             {!conversations.length && <p className="df-assistant-empty-history">Your saved chats will appear here.</p>}
           </div>
