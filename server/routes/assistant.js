@@ -1,4 +1,5 @@
 const express = require("express");
+const mongoose = require("mongoose");
 const { GoogleGenAI } = require("@google/genai");
 const { getGeminiModel, generateGeminiContent } = require("../config/ai");
 const User = require("../models/User");
@@ -153,11 +154,23 @@ function createStudentAssistantRouter({
 
   router.get("/conversations", authenticate, async (req, res) => {
     try {
-      const conversations = await Conversation.find({ user: req.userId })
-        .select("title mode lastMessageAt updatedAt messages")
-        .sort({ lastMessageAt: -1 })
-        .limit(30)
-        .lean();
+      // Count messages in MongoDB instead of transferring every message body
+      // just to render the sidebar. A user may have 30 conversations with up
+      // to 200 messages each, so this keeps list responses small and fast.
+      const conversations = await Conversation.aggregate([
+        { $match: { user: new mongoose.Types.ObjectId(req.userId) } },
+        { $sort: { lastMessageAt: -1 } },
+        { $limit: 30 },
+        {
+          $project: {
+            title: 1,
+            mode: 1,
+            lastMessageAt: 1,
+            updatedAt: 1,
+            messageCount: { $size: { $ifNull: ["$messages", []] } },
+          },
+        },
+      ]);
 
       return res.json({
         conversations: conversations.map((item) => ({
@@ -166,7 +179,7 @@ function createStudentAssistantRouter({
           mode: item.mode,
           lastMessageAt: item.lastMessageAt,
           updatedAt: item.updatedAt,
-          messageCount: item.messages?.length || 0,
+          messageCount: item.messageCount,
         })),
       });
     } catch (error) {
