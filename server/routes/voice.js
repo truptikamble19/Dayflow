@@ -33,6 +33,18 @@ function buildVoiceInstruction(user, mode) {
   ].join("\n");
 }
 
+function normalizeVoiceTranscript(incoming) {
+  if (!Array.isArray(incoming) || incoming.length < 1 || incoming.length > 40) return null;
+  const messages = [];
+  for (const item of incoming) {
+    if (!item || !["user", "model"].includes(item.role) || typeof item.text !== "string" || !item.text.trim() || item.text.trim().length > 3000) {
+      return null;
+    }
+    messages.push({ role: item.role, text: item.text.trim() });
+  }
+  return messages;
+}
+
 function createStudentAssistantVoiceRouter({
   getApiKey = () => process.env.GEMINI_API_KEY,
   createClient = (apiKey) => new GoogleGenAI({ apiKey, apiVersion: "v1beta" }),
@@ -49,16 +61,9 @@ function createStudentAssistantVoiceRouter({
   const router = express.Router();
 
   router.post("/:conversationId/transcript", authenticate, async (req, res) => {
-    const incoming = req.body?.messages;
-    if (!Array.isArray(incoming) || incoming.length < 1 || incoming.length > 40) {
-      return res.status(400).json({ message: "A voice transcript must contain between 1 and 40 messages." });
-    }
-    const messages = [];
-    for (const item of incoming) {
-      if (!item || !["user", "model"].includes(item.role) || typeof item.text !== "string" || !item.text.trim() || item.text.trim().length > 3000) {
-        return res.status(400).json({ message: "The voice transcript contains an invalid message." });
-      }
-      messages.push({ role: item.role, text: item.text.trim() });
+    const messages = normalizeVoiceTranscript(req.body?.messages);
+    if (!messages) {
+      return res.status(400).json({ message: "The voice transcript must contain 1–40 valid user or assistant messages, each up to 3000 characters." });
     }
     try {
       const lastMessageAt = new Date();
@@ -161,4 +166,5 @@ function createStudentAssistantVoiceRouter({
 module.exports = createStudentAssistantVoiceRouter();
 module.exports.createStudentAssistantVoiceRouter = createStudentAssistantVoiceRouter;
 module.exports.buildVoiceInstruction = buildVoiceInstruction;
+module.exports.normalizeVoiceTranscript = normalizeVoiceTranscript;
 module.exports.LANGUAGES = LANGUAGES;
