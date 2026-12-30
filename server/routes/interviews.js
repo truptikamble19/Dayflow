@@ -142,7 +142,7 @@ function createStudentAssistantInterviewRouter({
         contents: [{
           role: "user",
           parts: [{ text: `Create exactly five realistic mock interview questions for the target role or discipline: "${role}".
-Learner stream: ${stream}. Specialization: ${profile.specialization || "not specified"}. Education level: ${profile.educationLevel || "not specified"}.
+Learner stream: ${stream}. Specialization: ${profile.specialization || "not specified"}. Education level: ${profile.educationLevel || "not specified"}. Skills: ${Array.isArray(profile.skills) ? profile.skills.join(", ") : "not specified"}. Learning goals: ${Array.isArray(profile.learningGoals) ? profile.learningGoals.join(", ") : "not specified"}.
 Questions must be relevant to this role, appropriate for this learner's level, diverse across core knowledge, practical judgement and communication, and answerable without assuming a specific employer.
 Return ONLY valid JSON: {"questions":[{"question":"...","competency":"...","difficulty":"introductory|intermediate|advanced"}]}. Do not include answers or evaluation keys.` }] }],
         config: { responseMimeType: "application/json", temperature: 0.45, maxOutputTokens: 3000 },
