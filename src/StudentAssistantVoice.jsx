@@ -219,7 +219,7 @@ function StudentAssistantVoice({ API, mode = "general", conversationId, onTransc
         activeCaptionsRef.current.clear();
         callConversationIdRef.current = "";
       } catch (saveError) {
-        if (notify && savedMessages.length) onTranscriptSaved?.(callConversationIdRef.current, savedMessages);
+        if (notify && mountedRef.current && savedMessages.length) onTranscriptSaved?.(callConversationIdRef.current, savedMessages);
         if (notify && mountedRef.current) setError(`Call ended, but part of its transcript could not be saved: ${saveError.message}`);
       }
     })();
