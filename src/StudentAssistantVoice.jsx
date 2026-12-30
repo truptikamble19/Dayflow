@@ -226,7 +226,7 @@ function StudentAssistantVoice({ API, mode = "general", conversationId, onTransc
       const response = await fetch(`${API}/assistant/conversations/${targetConversationId}/messages`, {
         method: "POST",
         headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ message: text }),
+        body: JSON.stringify({ message: text, language }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.message || "The Student Assistant could not reply.");
