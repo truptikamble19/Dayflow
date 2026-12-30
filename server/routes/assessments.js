@@ -95,6 +95,29 @@ function calculateQuizScore(questions, answers) {
   };
 }
 
+function savedQuizResult(attempt) {
+  const responses = attempt.responses || [];
+  const responseByIndex = new Map(responses.map((item) => [item.questionIndex, item]));
+  const correct = responses.filter((item) => item.isCorrect).length;
+  return {
+    score: attempt.score,
+    correct,
+    total: attempt.questions.length,
+    difficulty: attempt.difficulty,
+    review: attempt.questions.map((question, index) => {
+      const response = responseByIndex.get(index);
+      return {
+        prompt: question.prompt,
+        options: question.options,
+        selectedOption: response?.selectedOption,
+        correctAnswer: question.correctAnswer,
+        isCorrect: Boolean(response?.isCorrect),
+        explanation: question.explanation,
+      };
+    }),
+  };
+}
+
 function publicQuiz(attempt) {
   return {
     id: attempt._id,
@@ -206,7 +229,8 @@ correctAnswer is a zero-based option index. Exactly four plausible options per q
     try {
       const attempt = await Attempt.findOne({ _id: req.params.quizId, user: req.userId });
       if (!attempt) return res.status(404).json({ message: "Quiz not found." });
-      if (attempt.status !== "in-progress") return res.status(409).json({ message: "This quiz has already been submitted." });
+      if (attempt.status === "completed") return res.json({ result: savedQuizResult(attempt) });
+      if (attempt.status !== "in-progress") return res.status(409).json({ message: "This quiz cannot be submitted in its current state." });
       const result = calculateQuizScore(attempt.questions, req.body?.answers);
       const completed = await Attempt.findOneAndUpdate(
         { _id: attempt._id, user: req.userId, status: "in-progress" },
@@ -277,3 +301,4 @@ module.exports.validateQuizQuestions = validateQuizQuestions;
 module.exports.summarizeQuizProgress = summarizeQuizProgress;
 module.exports.calculateQuizScore = calculateQuizScore;
 module.exports.publicQuiz = publicQuiz;
+module.exports.savedQuizResult = savedQuizResult;
