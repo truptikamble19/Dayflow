@@ -171,6 +171,7 @@ function createStudentAssistantInterviewRouter({
       const role = roleInput || profile.targetRole || profile.specialization;
       if (!role) return res.status(400).json({ message: "Enter a target role or add one to your student profile before starting an interview." });
       const stream = profile.stream || "Other";
+      failureStage = "generate Gemini evaluation";
       const ai = createClient(apiKey);
       const response = await generateGeminiContent(ai, {
         model: getGeminiModel(),
@@ -248,6 +249,7 @@ Return ONLY valid JSON: {"questions":[{"question":"...","competency":"...","diff
       return res.status(400).json({ message: "Invalid interview answer request ID." });
     }
     if (!answer || answer.length > 3000) return res.status(400).json({ message: "Your answer must contain between 1 and 3000 characters." });
+    let failureStage = "load interview";
     try {
       const interview = await Session.findOne({ _id: req.params.interviewId, user: req.userId });
       if (!interview) return res.status(404).json({ message: "Mock interview not found." });
@@ -344,6 +346,7 @@ Use up to four concise strengths and improvements. followUpQuestion should be on
           $position: questionIndex + 1,
         };
       }
+      failureStage = "persist evaluated answer";
       const saved = await Session.findOneAndUpdate(
         {
           _id: interview._id,
@@ -391,6 +394,7 @@ Use up to four concise strengths and improvements. followUpQuestion should be on
       if (error.name === "CastError") return res.status(400).json({ message: "Invalid interview ID." });
       if (error.status) return res.status(error.status).json({ message: error.message });
       console.error("Student Assistant interview response failed:", {
+        stage: failureStage,
         name: error.name,
         message: error.message,
         code: error.code,
