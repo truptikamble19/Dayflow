@@ -33,7 +33,7 @@ jobs:
         run: npx playwright install --with-deps chromium
 
       - name: Run Student Assistant voice browser tests
-        run: node --test tests/student-assistant-voice.browser.test.cjs
+        run: node --test tests/student-assistant-*.browser.test.cjs
 
       - name: Run Oxlint
         run: npm run lint
