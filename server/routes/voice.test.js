@@ -46,6 +46,11 @@ test("voice transcripts accept only bounded user and assistant messages", () => 
     { clientMessageId: "voice-model-001", role: "model", text: "Hi there" },
   ]);
   assert.equal(normalizeVoiceTranscript([]), null);
+  assert.equal(normalizeVoiceTranscript([{ role: "user", text: "Missing client ID" }]), null);
+  assert.equal(normalizeVoiceTranscript([
+    { clientMessageId: "duplicate-id", role: "user", text: "One" },
+    { clientMessageId: "duplicate-id", role: "model", text: "Two" },
+  ]), null);
   assert.equal(normalizeVoiceTranscript([{ clientMessageId: "voice-system-001", role: "system", text: "hidden" }]), null);
   assert.equal(normalizeVoiceTranscript([{ clientMessageId: "voice-user-002", role: "user", text: " " }]), null);
   assert.equal(normalizeVoiceTranscript([{ clientMessageId: "voice-model-002", role: "model", text: "x".repeat(3001) }]), null);
@@ -175,5 +180,41 @@ test("voice transcript endpoint persists only to the authenticated student's con
     assert.equal(updateArgs.update.$push.messages.$each.length, 2);
     assert.equal(data.messages[0].clientMessageId, "voice-user-001");
     assert.match(updateArgs.update.$set.title, /Hello/);
+  });
+});
+
+test("repeated voice transcript batches return existing messages without appending duplicates", async () => {
+  let updateCalled = false;
+  const Conversation = {
+    findOne: () => ({
+      select: async () => ({
+        title: "Existing conversation",
+        messages: [
+          { _id: "saved-1", clientMessageId: "voice-user-001" },
+          { _id: "saved-2", clientMessageId: "voice-model-001" },
+        ],
+      }),
+    }),
+    findOneAndUpdate: async () => { updateCalled = true; return null; },
+  };
+  const router = createStudentAssistantVoiceRouter({
+    authenticate: authenticateTestUser,
+    rateLimit: allowTestRequest,
+    Conversation,
+  });
+  await withRouter(router, async (baseUrl) => {
+    const response = await fetch(`${baseUrl}/voice/conversation-1/transcript`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ messages: [
+        { clientMessageId: "voice-user-001", role: "user", text: "Hello" },
+        { clientMessageId: "voice-model-001", role: "model", text: "Welcome" },
+      ] }),
+    });
+    const data = await response.json();
+    assert.equal(response.status, 200);
+    assert.equal(data.duplicate, true);
+    assert.equal(data.messages.length, 2);
+    assert.equal(updateCalled, false);
   });
 });
