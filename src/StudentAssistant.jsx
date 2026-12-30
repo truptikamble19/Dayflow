@@ -9,7 +9,6 @@ import {
   Sparkles,
   UserRound,
   Volume2,
-  X,
 } from "lucide-react";
 import "./StudentAssistant.css";
 
