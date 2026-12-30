@@ -67,6 +67,7 @@ PORT=5000
 MONGODB_URI=mongodb://127.0.0.1:27017/dayflow
 JWT_SECRET=replace-with-a-long-random-secret
 GEMINI_API_KEY=
+GEMINI_MODEL=gemini-3.5-flash-lite
 CLIENT_ORIGIN=http://localhost:5173
 VAPID_SUBJECT=mailto:you@example.com
 VAPID_PUBLIC_KEY=
