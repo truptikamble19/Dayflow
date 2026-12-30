@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { validateInterviewQuestions, validateEvaluation, calculateInterviewScore, publicInterview } = require("./interviews");
+const { validateInterviewQuestions, validateEvaluation, calculateInterviewScore, publicInterview, summarizeInterviewProgress } = require("./interviews");
 
 const questions = Array.from({ length: 5 }, (_, index) => ({
   question: `Interview question ${index + 1}`,
@@ -54,4 +54,29 @@ test("public interview response does not expose future questions or evaluation a
   assert.equal(item.currentQuestion.question, "Interview question 3");
   assert.equal("responses" in item, false);
   assert.equal("idealAnswer" in item.currentQuestion, false);
+});
+
+test("interview progress reports average scores and weakest competencies", () => {
+  const progress = summarizeInterviewProgress([{
+    status: "completed",
+    overallScore: 76,
+    responses: [
+      { clarity: 4, structure: 2, domainKnowledge: 3, communication: 4 },
+      { clarity: 3, structure: 3, domainKnowledge: 2, communication: 4 },
+    ],
+  }, {
+    status: "completed",
+    overallScore: 84,
+    responses: [{ clarity: 5, structure: 3, domainKnowledge: 4, communication: 5 }],
+  }, {
+    status: "in-progress",
+    overallScore: null,
+    responses: [],
+  }]);
+  assert.equal(progress.completedInterviews, 2);
+  assert.equal(progress.averageScore, 80);
+  assert.equal(progress.bestScore, 84);
+  assert.equal(progress.rubric[0].dimension, "structure");
+  assert.equal(progress.rubric[0].average, 2.7);
+  assert.equal(progress.focusAreas[0].dimension, "structure");
 });
