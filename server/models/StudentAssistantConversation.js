@@ -11,7 +11,7 @@ const messageSchema = new mongoose.Schema(
       type: String,
       required: true,
       trim: true,
-      maxlength: 4000,
+      maxlength: 12000,
     },
   },
   { timestamps: true }
