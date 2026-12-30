@@ -256,8 +256,20 @@ test("Student Assistant profile, persistent chat, quiz and mock interview workfl
   await page.getByText("A clear and well-structured answer.").waitFor();
   assert.equal(interviewAnswered, true);
 
-  // Changing conversations must lock the composer until the new history loads.
+  // Moving between activities must clear stale in-memory results without a
+  // browser reload; completed interviews remain available in saved history.
+  await page.getByRole("button", { name: /Adaptive quiz/ }).click();
+  await page.getByRole("textbox", { name: "Quiz topic" }).waitFor();
+  assert.equal(await page.getByText("Interview complete · 84/100").count(), 0);
+  await page.getByRole("button", { name: /Mock interview/ }).click();
+  await page.getByLabel("Target role or discipline").waitFor();
+  assert.equal(await page.getByText("Interview complete · 84/100").count(), 0);
+
+  // Changing conversations must lock the composer until the new history loads
+  // and must also present a clean interview workspace without a page refresh.
   await page.getByRole("button", { name: "New conversation", exact: true }).click();
+  await page.getByLabel("Target role or discipline").waitFor();
+  assert.equal(await page.getByText("Interview complete · 84/100").count(), 0);
   await page.waitForFunction(() => {
     const composer = document.querySelector('textarea[aria-label="Message the Student Assistant"]');
     return composer && !composer.disabled;

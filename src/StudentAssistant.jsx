@@ -352,9 +352,17 @@ function StudentAssistant({ API }) {
     const item = data.conversation;
     setConversationId(item.id);
     setMode(item.mode);
+    // A new mode/conversation is a fresh activity workspace. The previous
+    // quiz or interview remains saved on the server and can be resumed from
+    // its history, but stale in-memory results must not leak into this view.
     setQuiz(null);
     setQuizResult(null);
     setQuizAnswers({});
+    setInterview(null);
+    setInterviewFeedback([]);
+    setInterviewSummary(null);
+    setInterviewAnswer("");
+    interviewAnswerRequestIdRef.current = "";
     setMessages([]);
     setDraft("");
     setError("");
@@ -485,6 +493,7 @@ function StudentAssistant({ API }) {
     }
   }
 
+  const activityBusy = quizBusy || interviewBusy;
   const activeMode = MODES.find((item) => item.id === mode) || MODES[4];
 
   return (
@@ -495,7 +504,7 @@ function StudentAssistant({ API }) {
           <h1>Student Assistant</h1>
           <p>A personal study and career companion that adapts to your field.</p>
         </div>
-        <button className="df-assistant-new-chat" type="button" onClick={() => startNewChat(mode)} disabled={sending || conversationLoading}><Plus size={16} /> New conversation</button>
+        <button className="df-assistant-new-chat" type="button" onClick={() => startNewChat(mode)} disabled={sending || conversationLoading || activityBusy}><Plus size={16} /> New conversation</button>
       </div>
 
       <div className="df-assistant-profile-strip">
@@ -523,7 +532,7 @@ function StudentAssistant({ API }) {
 
       <div className="df-assistant-mode-row" aria-label="Choose assistant mode">
         {MODES.map(({ id, label, icon: Icon }) => (
-          <button key={id} type="button" className={mode === id ? "active" : ""} onClick={() => startNewChat(id)} disabled={sending || conversationLoading}>
+          <button key={id} type="button" className={mode === id ? "active" : ""} onClick={() => startNewChat(id)} disabled={sending || conversationLoading || activityBusy}>
             <Icon size={15} /> {label}
           </button>
         ))}
@@ -532,7 +541,7 @@ function StudentAssistant({ API }) {
       <div className="df-assistant-workspace">
         <aside className="df-assistant-tools">
           <div className="df-assistant-tools-title">SAVED CONVERSATIONS</div>
-          <button type="button" className="df-assistant-tool" onClick={() => startNewChat(mode)} disabled={sending || conversationLoading}><span><Plus size={16} /></span><strong>Start new chat</strong></button>
+          <button type="button" className="df-assistant-tool" onClick={() => startNewChat(mode)} disabled={sending || conversationLoading || activityBusy}><span><Plus size={16} /></span><strong>Start new chat</strong></button>
           <div className="df-assistant-conversation-list">
             {conversations.map((item) => (
               <div key={item.id} className={`df-assistant-conversation-item ${conversationId === item.id ? "active" : ""}`}>
@@ -540,7 +549,7 @@ function StudentAssistant({ API }) {
                   type="button"
                   className="df-assistant-conversation-open"
                   onClick={() => selectConversation(item.id)}
-                  disabled={sending || conversationLoading}
+                  disabled={sending || conversationLoading || activityBusy}
                   aria-current={conversationId === item.id ? "page" : undefined}
                   title={item.title}
                 >
@@ -553,7 +562,7 @@ function StudentAssistant({ API }) {
                   aria-label={`Delete conversation: ${item.title}`}
                   title="Delete conversation"
                   onClick={(event) => deleteConversation(event, item.id)}
-                  disabled={sending || conversationLoading}
+                  disabled={sending || conversationLoading || activityBusy}
                 >
                   <Trash2 size={13} />
                 </button>
