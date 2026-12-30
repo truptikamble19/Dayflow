@@ -1,6 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { validateQuizQuestions, calculateQuizScore, publicQuiz, summarizeQuizProgress } = require("./assessments");
+const { validateQuizQuestions, calculateQuizScore, publicQuiz, summarizeQuizProgress, createStudentAssistantAssessmentRouter } = require("./assessments");
+const express = require("express");
 
 const questions = Array.from({ length: 5 }, (_, index) => ({
   prompt: `Question ${index + 1}`,
@@ -53,4 +54,98 @@ test("quiz progress highlights weak topics and improvement between attempts", ()
   assert.equal(algebra.improvement, -20);
   assert.equal(algebra.averageScore, 67);
   assert.equal(progress.weakAreas[0].topic, "Algebra");
+});
+
+async function withAssessmentRouter(router, callback) {
+  const app = express();
+  app.use(express.json());
+  app.use("/assessments", router);
+  const server = app.listen(0);
+  await new Promise((resolve) => server.once("listening", resolve));
+  const address = server.address();
+  try {
+    return await callback(`http://127.0.0.1:${address.port}`);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+}
+
+const testAuth = (req, res, next) => { req.userId = "student-1"; next(); };
+const noRateLimit = (req, res, next) => next();
+const generatedQuestions = Array.from({ length: 5 }, (_, index) => ({
+  prompt: `Question ${index + 1}`,
+  options: ["A", "B", "C", "D"],
+  correctAnswer: index % 4,
+  explanation: "Concept explanation.",
+}));
+
+test("quiz creation API stores answer keys but never returns them before submission", async () => {
+  let created;
+  const router = createStudentAssistantAssessmentRouter({
+    getApiKey: () => "server-key",
+    authenticate: testAuth,
+    rateLimit: noRateLimit,
+    findUser: async () => ({ educationProfile: { stream: "Business & Commerce", specialization: "Accounting" } }),
+    createClient: () => ({
+      models: { generateContent: async () => ({ text: JSON.stringify({ questions: generatedQuestions }) }) },
+    }),
+    Attempt: {
+      create: async (data) => {
+        created = data;
+        return { ...data, _id: "quiz-1", createdAt: new Date(0) };
+      },
+    },
+  });
+  await withAssessmentRouter(router, async (baseUrl) => {
+    const response = await fetch(`${baseUrl}/assessments/quizzes`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ topic: "Balance sheets" }),
+    });
+    const data = await response.json();
+    assert.equal(response.status, 201);
+    assert.equal(data.quiz.questions.length, 5);
+    assert.equal("correctAnswer" in data.quiz.questions[0], false);
+    assert.equal("explanation" in data.quiz.questions[0], false);
+    assert.equal(created.stream, "Business & Commerce");
+    assert.equal(created.difficulty, "easy");
+    assert.equal(created.questions[0].correctAnswer, 0);
+  });
+});
+
+test("quiz submission API scores answers and returns explanations only after submission", async () => {
+  let query;
+  let update;
+  const attempt = {
+    _id: "quiz-1",
+    user: "student-1",
+    topic: "Algebra",
+    stream: "Science & Research",
+    difficulty: "medium",
+    status: "in-progress",
+    questions: generatedQuestions,
+    responses: [],
+  };
+  const router = createStudentAssistantAssessmentRouter({
+    authenticate: testAuth,
+    Attempt: {
+      findOne: async (filter) => { query = filter; return attempt; },
+      findOneAndUpdate: async (filter, updateDoc) => { update = { filter, updateDoc }; return { ...attempt, status: "completed" }; },
+    },
+  });
+  await withAssessmentRouter(router, async (baseUrl) => {
+    const response = await fetch(`${baseUrl}/assessments/quizzes/quiz-1/submit`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ answers: [0, 1, 2, 3, 0] }),
+    });
+    const data = await response.json();
+    assert.equal(response.status, 200);
+    assert.equal(data.result.score, 100);
+    assert.equal(data.result.correct, 5);
+    assert.equal(data.result.review[0].explanation, "Concept explanation.");
+    assert.equal(query.user, "student-1");
+    assert.equal(update.filter.status, "in-progress");
+    assert.equal(update.updateDoc.$set.status, "completed");
+  });
 });
