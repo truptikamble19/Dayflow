@@ -562,3 +562,54 @@ test("Pulse requests the Google News edition for the saved preferred region", as
   }
 });
 
+
+test("Pulse manual refresh is limited per account without restricting normal cached reads", async () => {
+  process.env.JWT_SECRET = JWT_SECRET;
+  const profile = {
+    educationLevel: "Undergraduate",
+    stream: "Engineering & Technology",
+    specialization: "Pulse Refresh Rate Limit Test",
+    preferredCategories: ["Industry News"],
+    preferredRegion: "India"
+  };
+  const restoreUserLookup = mockUserLookup({ educationProfile: profile });
+  const originalFetch = global.fetch;
+  let upstreamCalls = 0;
+
+  global.fetch = async () => {
+    upstreamCalls += 1;
+    return {
+      ok: true,
+      status: 200,
+      text: async () => "<rss version=\\"2.0\\"><channel></channel></rss>"
+    };
+  };
+
+  try {
+    await withPulseServer(async (url) => {
+      const headers = {
+        Authorization: `Bearer ${tokenFor("pulse-refresh-limit-user")}`
+      };
+
+      for (let attempt = 1; attempt <= 3; attempt += 1) {
+        const response = await fetch(`${url}?refresh=true`, { headers });
+        assert.equal(response.status, 200, `manual refresh ${attempt}`);
+      }
+
+      const blocked = await fetch(`${url}?refresh=true`, { headers });
+      assert.equal(blocked.status, 429);
+      assert.ok(Number(blocked.headers.get("retry-after")) > 0);
+      assert.deepEqual(await blocked.json(), {
+        message: "Too many Pulse refresh requests. Please try again later.",
+      });
+      assert.equal(upstreamCalls, 3, "blocked refreshes must not call Google News");
+
+      const ordinaryRead = await fetch(url, { headers });
+      assert.equal(ordinaryRead.status, 200);
+      assert.equal(upstreamCalls, 3, "ordinary reads should use the existing cache");
+    });
+  } finally {
+    global.fetch = originalFetch;
+    restoreUserLookup();
+  }
+});
