@@ -231,3 +231,25 @@ test("manual device-check page renders and uses its local sample reply", async (
   assert.match(result.spoken[0], /I heard you clearly/);
   await page.getByRole("button", { name: "End call" }).click();
 });
+
+
+test("provider configuration and quota errors stop voice instead of reopening the microphone", async () => {
+  await page.evaluate(() => {
+    window.__voiceResponse = {
+      ok: false,
+      status: 503,
+      json: async () => ({ message: "The Student Assistant is not configured yet." }),
+    };
+  });
+  const recognizerStart = await page.evaluate(() => window.__recognizers.length);
+  await page.getByRole("button", { name: "Start voice conversation" }).click();
+  await page.waitForFunction((count) => window.__recognizers.length > count, recognizerStart, { timeout: 5000 });
+  const recognizerIndex = await page.evaluate(() => window.__recognizers.length - 1);
+  await page.evaluate((index) => window.__recognizers[index].emitFinal("Explain photosynthesis."), recognizerIndex);
+  await page.getByText("The Student Assistant is not configured yet.").waitFor();
+  await page.getByRole("button", { name: "Start voice conversation" }).waitFor();
+  assert.equal(await page.getByRole("button", { name: "End call" }).count(), 0);
+  await new Promise((resolve) => setTimeout(resolve, 500));
+  assert.equal(await page.evaluate(() => window.__recognizers.length), recognizerStart + 1,
+    "voice must not reopen the microphone after a non-retryable provider error");
+});
