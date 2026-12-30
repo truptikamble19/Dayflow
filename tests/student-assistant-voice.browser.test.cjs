@@ -20,6 +20,8 @@ before(async () => {
 
   browser = await chromium.launch({ headless: true });
   page = await browser.newPage();
+  page.setDefaultTimeout(5000);
+  page.setDefaultNavigationTimeout(5000);
   await page.addInitScript(() => {
     window.__recognizers = [];
     window.__utterances = [];
