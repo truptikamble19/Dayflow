@@ -247,7 +247,7 @@ test("Student Assistant profile, persistent chat, quiz and mock interview workfl
   assert.equal(interviewAnswered, true);
 
   // Changing conversations must lock the composer until the new history loads.
-  await page.getByRole("button", { name: "New conversation" }).click();
+  await page.getByRole("button", { name: "New conversation", exact: true }).click();
   await page.waitForFunction(() => {
     const composer = document.querySelector('textarea[aria-label="Message the Student Assistant"]');
     return composer && !composer.disabled;
