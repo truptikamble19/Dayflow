@@ -209,18 +209,27 @@ function StudentAssistantVoice({ API, mode = "general", conversationId, onTransc
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.message || "The Student Assistant could not reply.");
-      if (phaseRef.current !== "connected" || callConversationIdRef.current !== targetConversationId) return;
-      addCaption("assistant", data.reply);
+      // The API has persisted this turn even if the user ended the call while
+      // the request was in flight. Keep the visible conversation in sync.
       onTranscriptSaved?.(targetConversationId, [
         { id: makeId(), role: "user", text },
         { id: makeId(), role: "assistant", text: data.reply },
       ]);
+      const callIsStillActive =
+        phaseRef.current === "connected" &&
+        callConversationIdRef.current === targetConversationId;
+      if (!callIsStillActive) return;
+      addCaption("assistant", data.reply);
       speakReply(data.reply);
     } catch (requestError) {
       busyRef.current = false;
-      if (mountedRef.current) setThinking(false);
-      setError(requestError.message || "Unable to send your spoken message.");
-      startRecognition();
+      if (phaseRef.current === "connected" && callConversationIdRef.current === targetConversationId) {
+        if (mountedRef.current) {
+          setThinking(false);
+          setError(requestError.message || "Unable to send your spoken message.");
+        }
+        startRecognition();
+      }
     }
   }
 
