@@ -258,6 +258,13 @@ function createStudentAssistantRouter({
         message: `Message must contain between 1 and ${MAX_MESSAGE_LENGTH} characters.`,
       });
     }
+    // Fail fast before database reads when the external AI provider is not
+    // configured; the UI can show the setup guidance without touching chats.
+    if (!getApiKey()) {
+      return res.status(503).json({
+        message: "The Student Assistant is not configured yet. Add GEMINI_API_KEY to the server environment.",
+      });
+    }
 
     try {
       const conversation = await Conversation.findOne({
