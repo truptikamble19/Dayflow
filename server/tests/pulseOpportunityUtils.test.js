@@ -679,3 +679,31 @@ test("does not mark a future open for applications announcement as already open"
     assert.equal(result.applicationStatus, "Check source");
   }
 });
+
+
+test("does not mark an opening date written directly after open as currently open", () => {
+  const examples = [
+    "Summer internship applications open January 15, 2027",
+    "Research fellowship applications are open 15 January 2027",
+    "Scholarship registration open 2027-02-01"
+  ];
+
+  for (const title of examples) {
+    const result = getOpportunityMetadata(
+      { title, description: "" },
+      "Undergraduate",
+      new Date("2026-12-30T00:00:00Z")
+    );
+    assert.equal(result.isOpportunity, true, title);
+    assert.equal(result.applicationStatus, "Check source", title);
+  }
+});
+
+test("does not downgrade an opening that is explicitly open without a future date", () => {
+  const result = getOpportunityMetadata(
+    { title: "Summer internship applications are open", description: "Apply now." },
+    "Undergraduate",
+    new Date("2026-12-30T00:00:00Z")
+  );
+  assert.equal(result.applicationStatus, "Open");
+});
