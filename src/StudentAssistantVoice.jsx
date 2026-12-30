@@ -56,14 +56,15 @@ function StudentAssistantVoice({ API, mode = "general", conversationId, onTransc
 
   function handleEvent(event) {
     const eventType = event?.event_type;
-    const transcriptId = `${event?.source || "model"}:${event?.transcript_id || "default"}`;
+    const source = event?.source || "model";
+    const transcriptId = `${source}:${event?.transcript_id || `fallback-${Date.now()}-${Math.random().toString(36).slice(2)}`}`;
     if (eventType === "output.transcript.start") {
-      activeCaptionsRef.current.set(transcriptId, { role: event.source === "user" ? "user" : "assistant", text: "" });
+      activeCaptionsRef.current.set(transcriptId, { id: transcriptId, clientMessageId: `voice-${transcriptId}`, role: event.source === "user" ? "user" : "assistant", text: "" });
     } else if (eventType === "output.transcript.delta" && event.transcription_type !== "interim") {
       const text = typeof event.text === "string" ? event.text : event.delta?.text;
       if (typeof text === "string" && text) {
         const current = activeCaptionsRef.current.get(transcriptId) || {
-          role: event.source === "user" ? "user" : "assistant", text: "",
+          id: transcriptId, clientMessageId: `voice-${transcriptId}`, role: event.source === "user" ? "user" : "assistant", text: "",
         };
         current.text += text;
         activeCaptionsRef.current.set(transcriptId, current);
@@ -201,7 +202,7 @@ function StudentAssistantVoice({ API, mode = "general", conversationId, onTransc
         for (let offset = 0; offset < pendingCaptions.length; offset += 20) {
           const batch = pendingCaptions.slice(offset, offset + 20)
             .filter((item) => item.text.trim())
-            .map((item) => ({ role: item.role === "assistant" ? "model" : "user", text: item.text.trim() }));
+            .map((item) => ({ clientMessageId: item.clientMessageId || item.id, role: item.role === "assistant" ? "model" : "user", text: item.text.trim() }));
           if (!batch.length) continue;
           const response = await fetch(`${API}/assistant/voice/${callConversationIdRef.current}/transcript`, {
             method: "POST",
