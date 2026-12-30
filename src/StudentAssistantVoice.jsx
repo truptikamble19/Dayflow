@@ -25,10 +25,9 @@ function StudentAssistantVoice({ API, mode = "general", conversationId, onTransc
   const activeCaptionsRef = useRef(new Map());
   const completedCaptionsRef = useRef([]);
   const conversationIdRef = useRef(conversationId);
+  conversationIdRef.current = conversationId;
   const callConversationIdRef = useRef("");
   const transcriptSaveRef = useRef(null);
-
-  useEffect(() => { conversationIdRef.current = conversationId; }, [conversationId]);
 
   function releaseMedia() {
     if (streamRef.current) {
