@@ -244,7 +244,11 @@ correctAnswer is a zero-based option index. Exactly four plausible options per q
         },
         { new: true, runValidators: true }
       );
-      if (!completed) return res.status(409).json({ message: "This quiz has already been submitted." });
+      if (!completed) {
+        const latest = await Attempt.findOne({ _id: attempt._id, user: req.userId }).lean();
+        if (latest?.status === "completed") return res.json({ result: savedQuizResult(latest) });
+        return res.status(409).json({ message: "This quiz changed while your answers were being submitted. Reload it before continuing." });
+      }
       return res.json({
         result: {
           score: result.score,
