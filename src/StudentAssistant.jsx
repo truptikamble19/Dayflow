@@ -4,6 +4,7 @@ import {
   Plus, Sparkles, Trash2, UserRound, Volume2, Trophy, RotateCcw,
 } from "lucide-react";
 import "./StudentAssistant.css";
+import StudentAssistantVoice from "./StudentAssistantVoice";
 
 const STREAMS = [
   "Engineering & Technology", "Medical & Healthcare", "Business & Commerce",
@@ -152,6 +153,22 @@ function StudentAssistant({ API }) {
     } finally {
       setQuizBusy(false);
     }
+  }
+
+  function handleVoiceTranscriptSaved(targetConversationId, savedMessages) {
+    if (targetConversationId === conversationId) {
+      setMessages((current) => [
+        ...current,
+        ...savedMessages.map((message) => ({
+          id: message.id || createMessageId(),
+          role: message.role,
+          text: message.text,
+        })),
+      ]);
+    }
+    refreshConversationList().catch(() => {
+      setError("The voice transcript was saved, but the conversation list could not refresh.");
+    });
   }
 
   async function refreshConversationList() {
@@ -377,11 +394,12 @@ function StudentAssistant({ API }) {
             ))}
             {!conversations.length && <p className="df-assistant-empty-history">Your saved chats will appear here.</p>}
           </div>
-          <div className="df-assistant-voice-card">
-            <div className="df-assistant-voice-icon"><Volume2 size={19} /></div>
-            <strong>Talk naturally</strong>
-            <p>Real-time two-way voice is a separate milestone. This version does not pretend voice calling is available.</p>
-          </div>
+          <StudentAssistantVoice
+            API={API}
+            mode={mode}
+            conversationId={conversationId}
+            onTranscriptSaved={handleVoiceTranscriptSaved}
+          />
         </aside>
 
         <div className="df-assistant-chat">
