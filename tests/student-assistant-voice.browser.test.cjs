@@ -26,6 +26,9 @@ before(async () => {
     window.__recognizers = [];
     window.__utterances = [];
     window.__voiceSavedTurns = [];
+    window.__lastVoiceRequest = null;
+    window.__holdVoiceRequests = false;
+    window.__resolveVoiceRequest = null;
     class MockSpeechRecognition {
       constructor() {
         this.started = false;
@@ -160,8 +163,8 @@ test("mute, unmute, interrupt and end call control recognition and speech", asyn
   await page.waitForFunction(() => window.__recognizers.length === 1, null, { timeout: 5000 });
   const recognizerIndex = await page.evaluate(() => window.__recognizers.length - 1);
   await page.evaluate((index) => window.__recognizers[index].emitFinal("Give me a quick example."), recognizerIndex);
-  await page.waitForFunction(() => window.__utterances.length === 2, null, { timeout: 5000 });
-  await page.evaluate(() => window.__utterances[1].onstart());
+  await page.waitForFunction(() => window.__utterances.length === 1, null, { timeout: 5000 });
+  await page.evaluate(() => window.__utterances[0].onstart());
   await page.getByRole("button", { name: "Interrupt" }).click();
   await page.waitForFunction(() => window.__recognizers.length === 2, null, { timeout: 5000 });
 
@@ -178,11 +181,11 @@ test("stale speech events from an ended call cannot affect a restarted call", as
   await page.waitForFunction(() => window.__recognizers.length === 1, null, { timeout: 5000 });
   const recognizerIndex = await page.evaluate(() => window.__recognizers.length - 1);
   await page.evaluate((index) => window.__recognizers[index].emitFinal("Summarize gravity."), recognizerIndex);
-  await page.waitForFunction(() => window.__utterances.length === 3, null, { timeout: 5000 });
+  await page.waitForFunction(() => window.__utterances.length === 1, null, { timeout: 5000 });
   await page.getByRole("button", { name: "End call" }).click();
   await page.getByRole("button", { name: "Start voice conversation" }).click();
   await page.waitForFunction(() => window.__recognizers.length === 2, null, { timeout: 5000 });
-  await page.evaluate(() => window.__utterances[2].onerror({ error: "canceled" }));
+  await page.evaluate(() => window.__utterances[0].onerror({ error: "canceled" }));
   await page.getByText("Listening", { exact: true }).waitFor();
   await page.getByRole("button", { name: "End call" }).click();
 });
