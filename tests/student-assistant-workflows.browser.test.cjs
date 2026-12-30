@@ -263,7 +263,7 @@ test("Student Assistant profile, persistent chat, quiz and mock interview workfl
     return composer && !composer.disabled;
   });
   delayedConversationId = "conversation-1";
-  await page.getByRole("button", { name: /Explain cells in simple terms/ }).click();
+  await page.locator(".df-assistant-conversation-open").filter({ hasText: "Explain cells in simple terms." }).click();
   assert.equal(await composer.isDisabled(), true);
   await page.waitForFunction(() => {
     const composer = document.querySelector('textarea[aria-label="Message the Student Assistant"]');
@@ -275,7 +275,7 @@ test("Student Assistant profile, persistent chat, quiz and mock interview workfl
   // replacement conversation's messages have loaded.
   delayedConversationId = "conversation-2";
   page.once("dialog", (dialog) => dialog.accept());
-  await page.getByRole("button", { name: /Delete conversation: Explain cells in simple terms/ }).click();
+  await page.getByRole("button", { name: "Delete conversation: Explain cells in simple terms." }).click();
   assert.equal(await composer.isDisabled(), true);
   await page.waitForFunction(() => {
     const activeComposer = document.querySelector('textarea[aria-label="Message the Student Assistant"]');
