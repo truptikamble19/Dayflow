@@ -707,3 +707,47 @@ test("does not downgrade an opening that is explicitly open without a future dat
   );
   assert.equal(result.applicationStatus, "Open");
 });
+
+
+test("extracts deadlines from common applications-close and registration-closes wording", () => {
+  assert.equal(
+    extractApplicationDeadline("Applications close 15 January 2027."),
+    "2027-01-15"
+  );
+  assert.equal(
+    extractApplicationDeadline("Registration closes on February 2, 2027."),
+    "2027-02-02"
+  );
+  assert.equal(
+    extractApplicationDeadline("Application period ends 2027-03-10."),
+    "2027-03-10"
+  );
+});
+
+test("marks an opportunity closed when its applications-close date has passed", () => {
+  const result = getOpportunityMetadata(
+    {
+      title: "Research fellowship applications close 15 December 2026",
+      description: "Applications invited from undergraduate students."
+    },
+    "Undergraduate",
+    new Date("2026-12-30T00:00:00Z")
+  );
+
+  assert.equal(result.deadline, "2026-12-15");
+  assert.equal(result.applicationStatus, "Closed");
+});
+
+test("does not claim a future applications-close deadline is already closed", () => {
+  const result = getOpportunityMetadata(
+    {
+      title: "Research fellowship applications close 15 January 2027",
+      description: "Applications invited from undergraduate students."
+    },
+    "Undergraduate",
+    new Date("2026-12-30T00:00:00Z")
+  );
+
+  assert.equal(result.deadline, "2027-01-15");
+  assert.equal(result.applicationStatus, "Check source");
+});
