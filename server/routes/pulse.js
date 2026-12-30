@@ -15,10 +15,13 @@ const limitManualRefresh = createRateLimiter({
   message: "Too many Pulse refresh requests. Please try again later.",
 });
 
-const refreshRateLimit = (req, res, next) => {
+const isManualRefreshRequested = (req) => {
   const queryString = String(req.originalUrl || "").split("?")[1] || "";
-  const refreshRequested = new URLSearchParams(queryString).get("refresh") === "true";
-  if (!refreshRequested) return next();
+  return new URLSearchParams(queryString).get("refresh") === "true";
+};
+
+const refreshRateLimit = (req, res, next) => {
+  if (!isManualRefreshRequested(req)) return next();
   return limitManualRefresh(req, res, next);
 };
 
@@ -168,7 +171,7 @@ router.get("/opportunities", protect, refreshRateLimit, async (req, res) => {
         return categoryFeedCache.get(
           cacheKey,
           () => limitFeedFetch(() => fetchCategoryNews(category, profile)),
-          { forceRefresh: req.query.refresh === "true" }
+          { forceRefresh: isManualRefreshRequested(req) }
         );
       })
     );
