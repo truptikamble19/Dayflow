@@ -296,3 +296,37 @@ test("persistent chat reports missing Gemini configuration without touching conv
     assert.equal(aiCalled, false);
   });
 });
+
+
+test("conversation sidebar counts messages in MongoDB without fetching message bodies", async () => {
+  let pipeline;
+  const router = createStudentAssistantRouter({
+    authenticate: assistantTestAuth,
+    Conversation: {
+      aggregate: async (stages) => {
+        pipeline = stages;
+        return [{
+          _id: "conversation-1",
+          title: "Biology revision",
+          mode: "learn",
+          messageCount: 12,
+          lastMessageAt: new Date("2026-12-30T10:00:00Z"),
+          updatedAt: new Date("2026-12-30T10:00:00Z"),
+        }];
+      },
+    },
+  });
+
+  await withAssistantRouter(router, async (baseUrl) => {
+    const response = await fetch(`${baseUrl}/assistant/conversations`);
+    const data = await response.json();
+    assert.equal(response.status, 200);
+    assert.equal(data.conversations[0].messageCount, 12);
+    assert.equal(pipeline[0].$match.user.toString(), "student-1");
+    assert.equal(pipeline[2].$limit, 30);
+    assert.deepEqual(pipeline[3].$project.messageCount, {
+      $size: { $ifNull: ["$messages", []] },
+    });
+    assert.equal("messages" in pipeline[3].$project, false);
+  });
+});
