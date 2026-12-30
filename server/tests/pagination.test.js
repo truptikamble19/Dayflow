@@ -13,11 +13,11 @@ const { parsePaginationQuery, buildPagination } = require("../utils/pagination")
 const JWT_SECRET = "pagination-route-test-secret";
 const USER_ID = "pagination-test-user";
 
-function makeQuery(items) {
+function makeQuery(items, sortCalls) {
   let skip = 0;
   let limit = Infinity;
   const query = {
-    sort() { return this; },
+    sort(sortOptions) { sortCalls.push(sortOptions); return this; },
     skip(value) { skip = value; return this; },
     limit(value) { limit = value; return this; },
     then(resolve, reject) {
@@ -84,10 +84,12 @@ test("task and routine lists support opt-in pagination without changing default 
   const routineItems = Array.from({ length: 25 }, (_, index) => ({ id: `routine-${index + 1}` }));
   let taskCountCalls = 0;
   let routineCountCalls = 0;
+  const taskSortCalls = [];
+  const routineSortCalls = [];
 
-  Task.find = () => makeQuery(taskItems);
+  Task.find = () => makeQuery(taskItems, taskSortCalls);
   Task.countDocuments = async () => { taskCountCalls += 1; return taskItems.length; };
-  Routine.find = () => makeQuery(routineItems);
+  Routine.find = () => makeQuery(routineItems, routineSortCalls);
   Routine.countDocuments = async () => { routineCountCalls += 1; return routineItems.length; };
 
   try {
@@ -127,6 +129,8 @@ test("task and routine lists support opt-in pagination without changing default 
 
       assert.equal(taskCountCalls, 1, "count query runs only for paginated task requests");
       assert.equal(routineCountCalls, 1, "count query runs only for paginated routine requests");
+      assert.ok(taskSortCalls.every((sort) => sort._id === 1), "task pagination uses a unique stable tie-breaker");
+      assert.ok(routineSortCalls.every((sort) => sort._id === 1), "routine pagination uses a unique stable tie-breaker");
     });
   } finally {
     Task.find = originals.taskFind;

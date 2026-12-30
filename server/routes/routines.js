@@ -20,7 +20,7 @@ router.get("/", authMiddleware, async (req, res) => {
       return res.status(400).json({ success: false, message: pagination.error });
     }
 
-    let routineQuery = Routine.find({ user: req.userId }).sort({ createdAt: 1 });
+    let routineQuery = Routine.find({ user: req.userId }).sort({ createdAt: 1, _id: 1 });
     if (pagination.enabled) {
       routineQuery = routineQuery.skip(pagination.skip).limit(pagination.limit);
       const [routines, total] = await Promise.all([

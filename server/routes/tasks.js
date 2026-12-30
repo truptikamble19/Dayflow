@@ -34,7 +34,7 @@ router.get("/", protect, async (req, res) => {
       return res.status(400).json({ success: false, message: pagination.error });
     }
 
-    let taskQuery = Task.find({ user: req.userId }).sort({ dueDate: 1, createdAt: -1 });
+    let taskQuery = Task.find({ user: req.userId }).sort({ dueDate: 1, createdAt: -1, _id: 1 });
     if (pagination.enabled) {
       taskQuery = taskQuery.skip(pagination.skip).limit(pagination.limit);
       const [tasks, total] = await Promise.all([
