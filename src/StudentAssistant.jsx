@@ -23,7 +23,14 @@ const emptyProfile = {
   educationLevel: "Undergraduate", stream: "Other", specialization: "",
   skills: [], learningGoals: [], targetRole: "", preferredLearningStyle: "balanced",
 };
-const splitList = (value) => value.split(",").map((item) => item.trim()).filter(Boolean).slice(0, 20);
+const splitList = (value) => {
+  const unique = new Map();
+  value.split(",").map((item) => item.trim()).filter(Boolean).forEach((item) => {
+    const key = item.toLocaleLowerCase();
+    if (!unique.has(key)) unique.set(key, item);
+  });
+  return [...unique.values()].slice(0, 20);
+};
 const createMessageId = () => `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 
 function StudentAssistant({ API }) {
