@@ -13,6 +13,8 @@ const questions = Array.from({ length: 5 }, (_, index) => ({
 test("quiz generator validation rejects malformed or incomplete questions", () => {
   assert.equal(validateQuizQuestions(questions), true);
   assert.equal(validateQuizQuestions(questions.slice(0, 4)), false);
+  assert.equal(validateQuizQuestions(questions.map((item) => ({ ...item, options: ["Same", "Same", "Third", "Fourth"] })), false);
+  assert.equal(validateQuizQuestions(questions.map((item) => ({ ...item, prompt: "Duplicate prompt" })), false);
   assert.equal(validateQuizQuestions(questions.map((item, index) => index ? item : { ...item, options: ["Only one"] })), false);
   assert.equal(validateQuizQuestions(questions.map((item, index) => index ? item : { ...item, correctAnswer: 4 })), false);
   assert.equal(validateQuizQuestions(questions.map((item, index) => index ? item : { ...item, explanation: "" })), false);
