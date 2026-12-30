@@ -15,7 +15,6 @@ function StudentAssistantVoice({ API, mode = "general", conversationId, onTransc
   const [language, setLanguage] = useState("en-IN");
   const [error, setError] = useState("");
   const [captions, setCaptions] = useState([]);
-  const [saving, setSaving] = useState(false);
   const audioRef = useRef(null);
   const sessionRef = useRef(null);
   const streamRef = useRef(null);
