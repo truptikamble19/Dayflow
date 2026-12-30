@@ -16,7 +16,13 @@ const healthRoutes = require("./routes/health");
 const startReminderScheduler = require("./utils/reminderScheduler");
 const jsonErrorHandler = require("./middleware/jsonErrorHandler");
 const corsErrorHandler = require("./middleware/corsErrorHandler");
+const { getTrustedProxyHops } = require("./utils/trustedProxyConfig");
 const app = express();
+
+// Only trust the explicitly configured number of reverse-proxy hops. This
+// keeps req.ip accurate for per-client rate limits without trusting arbitrary
+// forwarded headers by default.
+app.set("trust proxy", getTrustedProxyHops(process.env.TRUST_PROXY_HOPS));
 
 // Middleware
 app.use(express.json());
