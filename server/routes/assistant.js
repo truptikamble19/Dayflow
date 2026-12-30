@@ -11,13 +11,19 @@ const MAX_HISTORY_MESSAGES = 16;
 const MAX_HISTORY_MESSAGE_LENGTH = 3000;
 const MAX_CONVERSATION_MESSAGES = 200;
 const MODES = ["learn", "exam", "quiz", "interview", "general"];
+const VOICE_LANGUAGE_INSTRUCTIONS = {
+  "en-IN": "Respond in natural Indian English.",
+  "hi-IN": "Respond in natural Hindi. Prefer Devanagari script unless the learner consistently writes Hindi in Latin script.",
+  "mr-IN": "Respond in natural Marathi. Prefer Devanagari script unless the learner consistently writes Marathi in Latin script.",
+  "en-US": "Respond in natural US English.",
+};
 
 function sanitizeProfileValue(value, maxLength = 240) {
   if (typeof value !== "string") return "";
   return value.replace(/[\u0000-\u001F\u007F]/g, " ").replace(/\s+/g, " ").trim().slice(0, maxLength);
 }
 
-function buildStudentAssistantInstruction(user, mode = "general") {
+function buildStudentAssistantInstruction(user, mode = "general", voiceLanguage = "") {
   const profile = user?.educationProfile || {};
   const fields = [
     ["education level", profile.educationLevel],
@@ -42,6 +48,10 @@ function buildStudentAssistantInstruction(user, mode = "general") {
     general: "GENERAL SUPPORT MODE: Help with learning, study decisions, academic skills and career preparation while adapting to the student's discipline.",
   };
 
+  const voiceLanguageInstruction = VOICE_LANGUAGE_INSTRUCTIONS[voiceLanguage]
+    ? `VOICE LANGUAGE PREFERENCE: ${VOICE_LANGUAGE_INSTRUCTIONS[voiceLanguage]} Keep technical terms accurate and explain them in that language.`
+    : "";
+
   return `
 You are Dayflow's Student Assistant: a friendly, thoughtful, academically supportive AI companion for learners across every educational stream.
 
@@ -50,6 +60,7 @@ Name: ${sanitizeProfileValue(user?.name, 80) || "Student"}
 ${studentContext}
 
 ${modeInstructions[mode] || modeInstructions.general}
+${voiceLanguageInstruction}
 
 HOW TO HELP:
 - Support school, undergraduate, postgraduate, doctoral and other learners.
@@ -96,7 +107,7 @@ function createStudentAssistantRouter({
 } = {}) {
   const router = express.Router();
 
-  async function generateReply({ user, message, history, mode }) {
+  async function generateReply({ user, message, history, mode, voiceLanguage }) {
     const apiKey = getApiKey();
     if (!apiKey) {
       const error = new Error("The Student Assistant is not configured yet. Add GEMINI_API_KEY to the server environment.");
@@ -116,7 +127,7 @@ function createStudentAssistantRouter({
       model: getGeminiModel(),
       contents,
       config: {
-        systemInstruction: buildStudentAssistantInstruction(user, mode),
+        systemInstruction: buildStudentAssistantInstruction(user, mode, voiceLanguage),
         maxOutputTokens: 1200,
         temperature: 0.65,
       },
@@ -228,6 +239,10 @@ function createStudentAssistantRouter({
 
   router.post("/conversations/:conversationId/messages", authenticate, rateLimit, async (req, res) => {
     const message = typeof req.body?.message === "string" ? req.body.message.trim() : "";
+    const voiceLanguage = typeof req.body?.language === "string" ? req.body.language : "";
+    if (voiceLanguage && !Object.hasOwn(VOICE_LANGUAGE_INSTRUCTIONS, voiceLanguage)) {
+      return res.status(400).json({ message: "Choose a supported voice language." });
+    }
     if (!message || message.length > MAX_MESSAGE_LENGTH) {
       return res.status(400).json({
         message: `Message must contain between 1 and ${MAX_MESSAGE_LENGTH} characters.`,
@@ -258,6 +273,7 @@ function createStudentAssistantRouter({
         message,
         history,
         mode: conversation.mode,
+        voiceLanguage,
       });
 
       const lastMessageAt = new Date();
