@@ -54,6 +54,7 @@ function StudentAssistant({ API }) {
   activeConversationIdRef.current = conversationId;
   const [conversationLoading, setConversationLoading] = useState(true);
   const conversationRequestIdRef = useRef(0);
+  const chatRequestIdRef = useRef(null);
   const [mode, setMode] = useState("general");
   const [quizTopic, setQuizTopic] = useState("");
   const [quiz, setQuiz] = useState(null);
@@ -410,6 +411,13 @@ function StudentAssistant({ API }) {
   async function sendMessage(text = draft) {
     const cleanText = text.trim();
     if (!cleanText || sending || !conversationId) return;
+    if (!chatRequestIdRef.current || chatRequestIdRef.current.text !== cleanText) {
+      chatRequestIdRef.current = {
+        text: cleanText,
+        id: globalThis.crypto?.randomUUID?.() || createMessageId(),
+      };
+    }
+    const clientMessageId = chatRequestIdRef.current.id;
     const userMessage = { id: createMessageId(), role: "user", text: cleanText };
     setMessages((current) => [...current, userMessage]);
     setDraft("");
@@ -417,10 +425,11 @@ function StudentAssistant({ API }) {
     setSending(true);
     try {
       const response = await fetch(`${API}/assistant/conversations/${conversationId}/messages`, {
-        method: "POST", headers: headers(), body: JSON.stringify({ message: cleanText }),
+        method: "POST", headers: headers(), body: JSON.stringify({ message: cleanText, clientMessageId }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.message || "Unable to send your message.");
+      chatRequestIdRef.current = null;
       setMessages((current) => [...current, { id: createMessageId(), role: "assistant", text: data.reply }]);
       // The message is already persisted. A sidebar refresh failure must not
       // roll back the successful chat turn or make the user resend it.
