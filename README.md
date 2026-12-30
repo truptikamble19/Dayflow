@@ -28,7 +28,7 @@ Dayflow is a full-stack productivity application for managing tasks, daily routi
 - Node.js (use a current LTS release).
 - npm.
 - A MongoDB connection string.
-- Optional: Gemini API key for Smart Time Coach and Student Assistant text, quiz, and interview features.
+- Optional: Gemini API key for Smart Time Coach and Student Assistant text, quiz, and interview features. The default model is `gemini-3.5-flash-lite`; free-tier eligibility and quotas depend on Google's project/account availability.
 - Student Assistant browser voice does not require paid-tier Gemini Live access; it uses browser speech APIs and the configured AI text endpoint. Browser support varies.
 - Optional: VAPID key pair for server-originated push notifications.
 
