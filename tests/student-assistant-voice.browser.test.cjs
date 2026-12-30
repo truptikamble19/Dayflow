@@ -29,6 +29,7 @@ before(async () => {
     window.__lastVoiceRequest = null;
     window.__holdVoiceRequests = false;
     window.__resolveVoiceRequest = null;
+    window.__voiceResponse = null;
     class MockSpeechRecognition {
       constructor() {
         this.started = false;
@@ -79,7 +80,7 @@ before(async () => {
     window.localStorage.setItem("dayflow_token", "browser-test-token");
     window.fetch = async (url, options) => {
       window.__lastVoiceRequest = { url, options };
-      const response = {
+      const response = window.__voiceResponse || {
         ok: true,
         status: 200,
         json: async () => ({ reply: "Hello from the Student Assistant." }),
