@@ -51,7 +51,7 @@ test("registration route returns 429 after ten requests from the same client", a
     assert.equal(lookupCount, 10, "blocked requests must not query the user database");
     assert.match(blockedResponse.headers.get("retry-after"), /^\\d+$/);
     assert.deepEqual(await blockedResponse.json(), {
-      message: "Too many login attempts. Please try again later.",
+      message: "Too many registration attempts. Please try again later.",
     });
   } finally {
     User.findOne = originalFindOne;
