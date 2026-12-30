@@ -89,9 +89,10 @@ function StudentAssistantVoice({ API, mode = "general", conversationId, onTransc
       return;
     }
     recognition.lang = language;
-    recognition.continuous = true;
-    // Interim results let us detect a natural pause even when Chrome keeps
-    // the continuous recognition session open instead of emitting onend.
+    // Use one recognition turn at a time. Continuous recognition can stay
+    // open indefinitely after the speaker pauses on some Chrome builds.
+    // A single-utterance session emits onend after the natural pause.
+    recognition.continuous = false;
     recognition.interimResults = true;
     recognition.maxAlternatives = 1;
     recognitionRef.current = recognition;
@@ -114,21 +115,8 @@ function StudentAssistantVoice({ API, mode = "general", conversationId, onTransc
           interimSpeechRef.current = transcript;
         }
       }
-      if (!speechBufferRef.current && !interimSpeechRef.current) return;
-      if (silenceTimerRef.current) window.clearTimeout(silenceTimerRef.current);
-      // Submit after a short quiet period, rather than waiting indefinitely
-      // for the browser to close a continuous recognition session.
-      silenceTimerRef.current = window.setTimeout(() => {
-        silenceTimerRef.current = null;
-        if (recognitionRef.current !== recognition || phaseRef.current !== "connected") return;
-        const phrase = `${speechBufferRef.current} ${interimSpeechRef.current}`.trim();
-        speechBufferRef.current = "";
-        interimSpeechRef.current = "";
-        if (!phrase) return;
-        restartDelayRef.current = 500;
-        if (mountedRef.current) setError("");
-        void sendSpokenMessage(phrase);
-      }, 1200);
+      // Final/interim text is buffered until this single-utterance
+      // recognizer emits onend after the speaker naturally pauses.
     };
     recognition.onerror = (event) => {
       if (recognitionRef.current !== recognition || phaseRef.current !== "connected") return;
@@ -153,10 +141,23 @@ function StudentAssistantVoice({ API, mode = "general", conversationId, onTransc
     recognition.onend = () => {
       if (recognitionRef.current !== recognition) return;
       recognitionActiveRef.current = false;
-      if (recognitionRef.current === recognition) recognitionRef.current = null;
-      if (phaseRef.current === "connected" && !mutedRef.current && !busyRef.current) {
-        restartTimerRef.current = window.setTimeout(startRecognition, restartDelayRef.current);
+      recognitionRef.current = null;
+      if (silenceTimerRef.current) {
+        window.clearTimeout(silenceTimerRef.current);
+        silenceTimerRef.current = null;
       }
+      const phrase = `${speechBufferRef.current} ${interimSpeechRef.current}`.trim();
+      speechBufferRef.current = "";
+      interimSpeechRef.current = "";
+      if (phaseRef.current !== "connected" || mutedRef.current || busyRef.current) return;
+      if (phrase) {
+        restartDelayRef.current = 500;
+        if (mountedRef.current) setError("");
+        void sendSpokenMessage(phrase);
+        return;
+      }
+      // No speech was recognized; reopen the microphone for the next turn.
+      restartTimerRef.current = window.setTimeout(startRecognition, restartDelayRef.current);
     };
     recognitionActiveRef.current = true;
     try {
