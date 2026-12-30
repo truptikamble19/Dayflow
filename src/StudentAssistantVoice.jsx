@@ -307,7 +307,7 @@ function StudentAssistantVoice({ API, mode = "general", conversationId, onTransc
         </div>
       )}
       {error && <p className="df-assistant-voice-error" role="alert">{error}</p>}
-      <p className="df-assistant-voice-disclaimer">Voice uses your browser's speech recognition and speech synthesis, plus Dayflow's configured AI text service. Browser speech support and language availability vary. Audio recognition may be processed by your browser provider; no audio recording is stored by Dayflow. Spoken messages and replies are saved in this conversation. AI text usage may have free-tier limits. End the call to stop microphone listening.</p>
+      <p className="df-assistant-voice-disclaimer">Voice uses turn-by-turn browser speech recognition and speech synthesis with Dayflow's configured AI text service; it is not a full-duplex live audio stream. Browser speech support and language availability vary. Audio recognition may be processed by your browser provider; Dayflow does not store raw audio recordings. Spoken messages and replies are saved in this conversation. AI text usage may have free-tier limits. End the call to stop microphone listening.</p>
     </div>
   );
 }
