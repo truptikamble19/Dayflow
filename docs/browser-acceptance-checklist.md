@@ -1,0 +1,98 @@
+# Dayflow browser acceptance checklist
+
+Use this checklist after starting the local MongoDB-backed API and Vite frontend. It is a manual end-to-end acceptance pass through the actual browser UI; automated CI currently covers backend tests, frontend utility tests, lint, and production build.
+
+## Test setup
+
+1. Start MongoDB.
+2. Start the backend from `C:\Projects\Calendar\server` with `npm run dev`.
+3. Start the frontend from `C:\Projects\Calendar` with `npm run dev`.
+4. Open the Vite URL shown in the terminal (normally `http://localhost:5173`).
+5. Use a dedicated test account. Do not use another person's account or production data.
+6. Open browser Developer Tools and keep the Console and Network tabs available. Never copy passwords, JWTs, cookies, or environment values into test reports.
+
+## Authentication and session
+
+- [ ] Existing login screen loads and remains visually/behaviourally unchanged.
+- [ ] Valid test-account credentials sign in successfully.
+- [ ] Invalid credentials show a clear error without exposing server details.
+- [ ] Refreshing the page preserves a valid signed-in session.
+- [ ] Signing out returns to the unauthenticated state and clears the local session.
+- [ ] A protected page does not expose account data after signing out.
+
+## Tasks and time tracking
+
+- [ ] Create a task with a title, date, priority, and estimated duration.
+- [ ] Edit the task and verify the updated values remain after a page refresh.
+- [ ] Start, pause, resume, and stop its timer; verify elapsed time is consistent.
+- [ ] Verify a task with an active timer cannot be completed until the timer is stopped.
+- [ ] Complete an idle task and verify its completed state persists.
+- [ ] Delete a dedicated test task and verify it disappears.
+- [ ] Verify another account cannot view or modify this account's task data, using a second test account if available.
+
+## Daily routines and calendar
+
+- [ ] Create a routine and verify it appears in the daily routine view.
+- [ ] Mark the routine complete for today and verify its check-in persists after refresh.
+- [ ] Verify the routine can be unchecked/rechecked according to the current UI rules.
+- [ ] Navigate between calendar months and verify monthly progress updates.
+- [ ] Select a day and verify the selected-day panel shows the correct tasks and routines.
+- [ ] Open a past date and verify it is view-only; do not allow scheduling new work in the past.
+- [ ] Verify changing a task date updates the calendar view.
+
+## Analytics and Smart Time Coach
+
+- [ ] Open Analytics and verify it loads without console or API errors.
+- [ ] Confirm analytics reflect the test tasks and completed routine check-ins.
+- [ ] Open Smart Time Coach and request suggestions.
+- [ ] Verify suggestions are advisory only: no task is created, rescheduled, reprioritized, or edited without an explicit user action.
+- [ ] If Gemini is not configured, verify the feature reports that it is unavailable while the rest of Dayflow remains usable.
+
+## Notifications
+
+- [ ] Open Settings and enable browser notifications after granting browser permission.
+- [ ] Subscribe to push notifications and use the app's test-notification action.
+- [ ] Verify the browser/OS notification appears when push is configured with a matching VAPID pair.
+- [ ] Verify notification preferences persist after reload.
+- [ ] Verify a task/routine reminder opens or focuses the Dayflow tab as intended.
+- [ ] If push is not configured, verify the rest of the app still works and the UI explains that notifications are unavailable.
+
+## Dayflow Pulse
+
+- [ ] Open Pulse and verify the saved education profile loads.
+- [ ] Change education level, stream, specialization, region, and categories; save and reload to confirm persistence.
+- [ ] Verify at least one category must remain selected.
+- [ ] Verify opportunities and general news tabs show the correct feed type.
+- [ ] Filter by category and verify unrelated articles are hidden.
+- [ ] Verify duplicate article links appear only once.
+- [ ] Verify opportunity cards distinguish **Open**, **Closed**, and **Check source**.
+- [ ] Verify missing eligibility/deadline details remain unknown rather than being invented.
+- [ ] Verify stale, failed, and empty feed warnings are worded differently.
+- [ ] Verify article and official-source links open the original HTTPS/HTTP source in a new tab.
+- [ ] Refresh once and verify the UI reports a rate-limit response clearly if the manual refresh limit is reached.
+
+For an API-level Pulse check against the signed-in browser session, use [the local Pulse verification checklist](pulse-local-verification.md).
+
+## Responsive and accessibility smoke checks
+
+- [ ] Check the main navigation and key pages at desktop width.
+- [ ] Check the same pages at a narrow mobile viewport; confirm content does not overflow horizontally.
+- [ ] Navigate primary controls with the keyboard and verify visible focus.
+- [ ] Confirm form labels and button text are understandable without relying only on icons.
+- [ ] Check that loading, empty, success, and error states are distinguishable.
+
+## Completion record
+
+Record only non-sensitive information:
+
+- Test date and browser/version.
+- Git commit SHA being tested.
+- Pass/fail for each section.
+- Any failing page, visible message, and HTTP status.
+- Whether the issue reproduces after a hard refresh.
+
+Do not attach screenshots that expose personal data, tokens, passwords, or private account details.
+
+## Current automation boundary
+
+GitHub Actions currently runs backend unit and MongoDB integration tests, JavaScript syntax checks, frontend utility tests, Oxlint, and the Vite production build. This checklist covers browser workflows that are not yet automated by a Playwright/Cypress suite. A successful CI run does not replace this manual browser acceptance pass.
