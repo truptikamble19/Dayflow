@@ -9,7 +9,7 @@ const DEFAULT_TIME_ZONE = "Asia/Kolkata";
 const CHECK_INTERVAL = 10 * 1000;
 
 let schedulerInterval = null;
-let isChecking = false;
+let activeCheckPromise = null;
 
 const sendOnce = createNotificationSender({
   NotificationLog,
@@ -231,20 +231,32 @@ const runReminderChecks = async ({
 };
 
 // Run all reminder checks.
-const checkAllReminders = async () => {
-  if (isChecking) return;
+const checkAllReminders = () => {
+  if (activeCheckPromise) return activeCheckPromise;
 
-  isChecking = true;
+  activeCheckPromise = runReminderChecks({
+    getUsersByTimeZone,
+    checkScheduledTasks,
+    checkEstimatedTime,
+    checkRoutineReminders,
+  }).finally(() => {
+    activeCheckPromise = null;
+  });
 
-  try {
-    await runReminderChecks({
-      getUsersByTimeZone,
-      checkScheduledTasks,
-      checkEstimatedTime,
-      checkRoutineReminders,
-    });
-  } finally {
-    isChecking = false;
+  return activeCheckPromise;
+};
+
+
+// Stop future ticks and wait for any in-flight reminder check before the
+// database connection is closed during process shutdown.
+const stopReminderScheduler = async () => {
+  if (schedulerInterval) {
+    clearInterval(schedulerInterval);
+    schedulerInterval = null;
+  }
+
+  if (activeCheckPromise) {
+    await activeCheckPromise;
   }
 };
 
@@ -267,6 +279,7 @@ const startReminderScheduler = () => {
 };
 
 module.exports = startReminderScheduler;
+module.exports.stopReminderScheduler = stopReminderScheduler;
 module.exports.getDateTimeForTimeZone = getDateTimeForTimeZone;
 module.exports.runReminderChecks = runReminderChecks;
 module.exports.runTimeZoneChecks = runTimeZoneChecks;
