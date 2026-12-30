@@ -18,6 +18,19 @@ test("notification logs have a TTL index for 90-day retention", () => {
   );
 });
 
+test("expired processing leases have a TTL index", () => {
+  const leaseIndex = NotificationLog.schema.indexes().find(
+    ([keys, options]) =>
+      keys.lockedUntil === 1 &&
+      options.expireAfterSeconds === 0
+  );
+
+  assert.ok(
+    leaseIndex,
+    "lockedUntil should have a TTL index that removes abandoned reservations after lease expiry"
+  );
+});
+
 test("notification sentAt remains empty until a delivery succeeds", () => {
   const sentAtPath = NotificationLog.schema.path("sentAt");
 

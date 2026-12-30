@@ -36,4 +36,12 @@ notificationLogSchema.index(
   { expireAfterSeconds: NOTIFICATION_LOG_RETENTION_SECONDS }
 );
 
+// Abandoned processing reservations are safe to remove after their lease
+// expires. Successful records clear lockedUntil and follow the 90-day sentAt
+// retention policy above.
+notificationLogSchema.index(
+  { lockedUntil: 1 },
+  { expireAfterSeconds: 0 }
+);
+
 module.exports = mongoose.model("NotificationLog", notificationLogSchema);
