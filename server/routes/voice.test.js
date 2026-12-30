@@ -39,17 +39,17 @@ test("voice language allowlist is intentionally limited to supported UI choices"
 
 test("voice transcripts accept only bounded user and assistant messages", () => {
   assert.deepEqual(normalizeVoiceTranscript([
-    { role: "user", text: " Hello " },
-    { role: "model", text: " Hi there " },
+    { clientMessageId: "voice-user-001", role: "user", text: " Hello " },
+    { clientMessageId: "voice-model-001", role: "model", text: " Hi there " },
   ]), [
-    { role: "user", text: "Hello" },
-    { role: "model", text: "Hi there" },
+    { clientMessageId: "voice-user-001", role: "user", text: "Hello" },
+    { clientMessageId: "voice-model-001", role: "model", text: "Hi there" },
   ]);
   assert.equal(normalizeVoiceTranscript([]), null);
-  assert.equal(normalizeVoiceTranscript([{ role: "system", text: "hidden" }]), null);
-  assert.equal(normalizeVoiceTranscript([{ role: "user", text: " " }]), null);
-  assert.equal(normalizeVoiceTranscript([{ role: "model", text: "x".repeat(3001) }]), null);
-  assert.equal(normalizeVoiceTranscript(Array.from({ length: 41 }, () => ({ role: "user", text: "Hi" }))), null);
+  assert.equal(normalizeVoiceTranscript([{ clientMessageId: "voice-system-001", role: "system", text: "hidden" }]), null);
+  assert.equal(normalizeVoiceTranscript([{ clientMessageId: "voice-user-002", role: "user", text: " " }]), null);
+  assert.equal(normalizeVoiceTranscript([{ clientMessageId: "voice-model-002", role: "model", text: "x".repeat(3001) }]), null);
+  assert.equal(normalizeVoiceTranscript(Array.from({ length: 41 }, (_, index) => ({ clientMessageId: `voice-user-${index.toString().padStart(3, "0")}`, role: "user", text: "Hi" }))), null);
 });
 
 async function withRouter(router, callback) {
@@ -144,10 +144,10 @@ test("voice session endpoint explains paid-tier access errors safely", async () 
 test("voice transcript endpoint persists only to the authenticated student's conversation", async () => {
   let updateArgs;
   const Conversation = {
-    findOne: () => ({ select: async () => ({ title: "New conversation" }) }),
+    findOne: () => ({ select: async () => ({ title: "New conversation", messages: [] }) }),
     findOneAndUpdate: async (filter, update) => {
       updateArgs = { filter, update };
-      return { messages: [{ _id: "saved-1" }, { _id: "saved-2" }] };
+      return { messages: [{ _id: "saved-1", clientMessageId: "voice-user-001" }, { _id: "saved-2", clientMessageId: "voice-model-001" }] };
     },
   };
   const router = createStudentAssistantVoiceRouter({
@@ -160,8 +160,8 @@ test("voice transcript endpoint persists only to the authenticated student's con
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ messages: [
-        { role: "user", text: "Hello" },
-        { role: "model", text: "Welcome" },
+        { clientMessageId: "voice-user-001", role: "user", text: "Hello" },
+        { clientMessageId: "voice-model-001", role: "model", text: "Welcome" },
       ] }),
     });
     const data = await response.json();
@@ -171,7 +171,9 @@ test("voice transcript endpoint persists only to the authenticated student's con
     assert.equal(data.messages[1].role, "assistant");
     assert.equal(updateArgs.filter.user, "student-1");
     assert.equal(updateArgs.filter["messages.198"].$exists, false);
+    assert.equal(updateArgs.filter.$nor[0].messages.$elemMatch.clientMessageId.$in.length, 2);
     assert.equal(updateArgs.update.$push.messages.$each.length, 2);
+    assert.equal(data.messages[0].clientMessageId, "voice-user-001");
     assert.match(updateArgs.update.$set.title, /Hello/);
   });
 });
