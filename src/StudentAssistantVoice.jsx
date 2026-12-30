@@ -130,6 +130,10 @@ function StudentAssistantVoice({ API, mode = "general", conversationId, onTransc
 
   async function startCall() {
     if (phase !== "offline" || !conversationIdRef.current) return;
+    if (callConversationIdRef.current && (completedCaptionsRef.current.length || activeCaptionsRef.current.size)) {
+      setError("A previous call still has an unsaved transcript. Retry saving it before starting another call.");
+      return;
+    }
     setPhase("connecting");
     setError("");
     setCaptions([]);
