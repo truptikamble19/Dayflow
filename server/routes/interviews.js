@@ -207,10 +207,28 @@ Return ONLY valid JSON: {"questions":[{"question":"...","competency":"...","diff
 
   router.post("/:interviewId/respond", authenticate, evaluationRateLimit, async (req, res) => {
     const answer = typeof req.body?.answer === "string" ? req.body.answer.trim() : "";
+    const requestId = typeof req.body?.requestId === "string" ? req.body.requestId.trim() : "";
+    if (requestId && (requestId.length < 8 || requestId.length > 100 || !/^[a-zA-Z0-9._:-]+$/.test(requestId))) {
+      return res.status(400).json({ message: "Invalid interview answer request ID." });
+    }
     if (!answer || answer.length > 3000) return res.status(400).json({ message: "Your answer must contain between 1 and 3000 characters." });
     try {
       const interview = await Session.findOne({ _id: req.params.interviewId, user: req.userId });
       if (!interview) return res.status(404).json({ message: "Mock interview not found." });
+      if (requestId) {
+        const previousResponse = interview.responses.find((item) => item.requestId === requestId);
+        if (previousResponse) {
+          const nextQuestion = interview.status === "in-progress" ? interview.questions[interview.currentQuestionIndex] : null;
+          return res.json({
+            evaluation: previousResponse,
+            nextQuestion: nextQuestion ? { question: nextQuestion.question, competency: nextQuestion.competency, difficulty: nextQuestion.difficulty } : null,
+            completed: interview.status === "completed",
+            overallScore: interview.overallScore,
+            answeredCount: interview.responses.length,
+            questionCount: interview.questions.length,
+          });
+        }
+      }
       if (interview.status !== "in-progress") return res.status(409).json({ message: "This interview has already been completed." });
       const questionIndex = interview.currentQuestionIndex;
       const question = interview.questions[questionIndex];
@@ -242,6 +260,7 @@ Use up to four concise strengths and improvements. followUpQuestion should be on
       }
 
       const responseRecord = {
+        requestId: requestId || null,
         question: question.question,
         answer,
         score: evaluation.score,
@@ -288,7 +307,24 @@ Use up to four concise strengths and improvements. followUpQuestion should be on
         update,
         { new: true, runValidators: true }
       );
-      if (!saved) return res.status(409).json({ message: "This interview changed while your answer was being evaluated. Reload it before continuing." });
+      if (!saved) {
+        if (requestId) {
+          const latest = await Session.findOne({ _id: interview._id, user: req.userId }).lean();
+          const previousResponse = latest?.responses?.find((item) => item.requestId === requestId);
+          if (previousResponse) {
+            const retryQuestion = latest.status === "in-progress" ? latest.questions[latest.currentQuestionIndex] : null;
+            return res.json({
+              evaluation: previousResponse,
+              nextQuestion: retryQuestion ? { question: retryQuestion.question, competency: retryQuestion.competency, difficulty: retryQuestion.difficulty } : null,
+              completed: latest.status === "completed",
+              overallScore: latest.overallScore,
+              answeredCount: latest.responses.length,
+              questionCount: latest.questions.length,
+            });
+          }
+        }
+        return res.status(409).json({ message: "This interview changed while your answer was being evaluated. Reload it before continuing." });
+      }
       const nextQuestion = saved.status === "in-progress"
         ? saved.questions[saved.currentQuestionIndex]
         : null;
