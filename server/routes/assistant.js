@@ -263,6 +263,14 @@ function createStudentAssistantRouter({
   router.post("/conversations/:conversationId/messages", authenticate, rateLimit, async (req, res) => {
     const message = typeof req.body?.message === "string" ? req.body.message.trim() : "";
     const voiceLanguage = typeof req.body?.language === "string" ? req.body.language : "";
+    const clientMessageId = typeof req.body?.clientMessageId === "string" ? req.body.clientMessageId.trim() : "";
+    if (clientMessageId && (
+      clientMessageId.length < 8 ||
+      clientMessageId.length > 100 ||
+      !/^[a-zA-Z0-9._:-]+$/.test(clientMessageId)
+    )) {
+      return res.status(400).json({ message: "Invalid chat message request ID." });
+    }
     if (voiceLanguage && !Object.hasOwn(VOICE_LANGUAGE_INSTRUCTIONS, voiceLanguage)) {
       return res.status(400).json({ message: "Choose a supported voice language." });
     }
@@ -285,6 +293,36 @@ function createStudentAssistantRouter({
         user: req.userId,
       });
       if (!conversation) return res.status(404).json({ message: "Conversation not found." });
+      if (clientMessageId) {
+        const previousIndex = conversation.messages.findIndex(
+          (item) => item.clientMessageId === clientMessageId
+        );
+        if (previousIndex >= 0) {
+          const previousUserMessage = conversation.messages[previousIndex];
+          const previousReply = conversation.messages[previousIndex + 1];
+          if (previousUserMessage.text !== message) {
+            return res.status(409).json({
+              message: "This chat request ID was already used for a different message. Start a new message and try again.",
+            });
+          }
+          if (!previousReply || previousReply.role !== "model") {
+            return res.status(409).json({
+              message: "This message is already being processed. Reload the conversation before retrying.",
+            });
+          }
+          return res.json({
+            reply: previousReply.text,
+            conversation: {
+              id: conversation._id,
+              title: conversation.title,
+              mode: conversation.mode,
+              messageCount: conversation.messages.length,
+              lastMessageAt: conversation.lastMessageAt,
+            },
+            replayed: true,
+          });
+        }
+      }
       if (conversation.messages.length > MAX_CONVERSATION_MESSAGES - 2) {
         return res.status(409).json({
           message: "This conversation has reached its message limit. Start a new conversation to continue.",
@@ -311,7 +349,7 @@ function createStudentAssistantRouter({
         $push: {
           messages: {
             $each: [
-              { role: "user", text: message },
+              { role: "user", text: message, clientMessageId: clientMessageId || null },
               { role: "model", text: reply },
             ],
           },
