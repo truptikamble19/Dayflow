@@ -125,12 +125,12 @@ test("voice waits through pauses between words and ends a turn only after sustai
   await new Promise((resolve) => setTimeout(resolve, 1500));
   assert.equal(await page.evaluate(() => Boolean(window.__lastVoiceRequest)), false,
     "a normal pause after the first word must not submit the turn");
+  const utteranceStart = await page.evaluate(() => window.__utterances.length);
   await page.evaluate((index) => window.__recognizers[index].emitResult("Hello, can you explain", false), recognizerIndex);
   await page.evaluate((index) => window.__recognizers[index].emitFinal("Hello, can you explain photosynthesis."), recognizerIndex);
   await page.waitForFunction(() => Boolean(window.__lastVoiceRequest), null, { timeout: 5000 });
   const requestBody = await page.evaluate(() => JSON.parse(window.__lastVoiceRequest.options.body));
   assert.equal(requestBody.message, "Hello, can you explain photosynthesis.");
-  const utteranceStart = await page.evaluate(() => window.__utterances.length - 1);
   await page.waitForFunction((count) => window.__utterances.length > count, utteranceStart, { timeout: 5000 });
   await page.getByRole("button", { name: "End call" }).click();
 });
