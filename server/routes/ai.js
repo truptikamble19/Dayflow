@@ -3,6 +3,7 @@ const express = require("express");
 const { GoogleGenAI } = require("@google/genai");
 const Task = require("../models/Task");
 const protect = require("../middleware/authMiddleware");
+const { createRateLimiter } = require("../middleware/rateLimiter");
 const normalizeAiSuggestions = require("../utils/normalizeAiSuggestions");
 const buildSmartTimeCoachContext = require("../utils/smartTimeCoachContext");
 const { MAX_SMART_COACH_TASKS } = buildSmartTimeCoachContext;
@@ -11,12 +12,18 @@ const createAiRouter = ({
   getApiKey = () => process.env.GEMINI_API_KEY,
   createClient = (apiKey) => new GoogleGenAI({ apiKey, apiVersion: "v1beta" }),
   authenticate = protect,
+  rateLimit = createRateLimiter({
+    limit: 10,
+    windowMs: 5 * 60 * 1000,
+    getClientKey: (req) => req.userId || "unknown",
+    message: "Too many Smart Time Coach requests. Please try again later.",
+  }),
 } = {}) => {
   const router = express.Router();
 
   // Generate optional Smart Time Coach suggestions. The Gemini SDK client is
   // created only after a request confirms that the optional key is configured.
-  router.post("/suggestions", authenticate, async (req, res) => {
+  router.post("/suggestions", authenticate, rateLimit, async (req, res) => {
   try {
     const apiKey = getApiKey();
     if (!apiKey) {
