@@ -31,7 +31,11 @@ function StudentAssistant({ API }) {
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
   const [profile, setProfile] = useState(emptyProfile);
-  const [profileDraft, setProfileDraft] = useState(emptyProfile);
+  const [profileDraft, setProfileDraft] = useState({
+    ...emptyProfile,
+    skills: "",
+    learningGoals: "",
+  });
   const [profileLoading, setProfileLoading] = useState(true);
   const [profileOpen, setProfileOpen] = useState(false);
   const [profileSaving, setProfileSaving] = useState(false);
