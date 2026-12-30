@@ -501,3 +501,7 @@
 .df-assistant-quiz-history button > span { display: grid; gap: 3px; }
 .df-assistant-quiz-history button small { color: var(--text-secondary, #69776d); font-size: 10px; font-weight: 400; }
 .df-assistant-quiz-history button b { color: #315b46; font-size: 11px; white-space: nowrap; }
+
+
+.df-assistant-interview-heading-actions { display: flex; align-items: center; gap: 7px; }
+.df-assistant-interview .df-assistant-interview-new { padding: 6px 8px; background: #edf2ed; color: #315b46; font-size: 10px; white-space: nowrap; }
