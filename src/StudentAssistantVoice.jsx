@@ -98,8 +98,11 @@ function StudentAssistantVoice({ API, mode = "general", conversationId, onTransc
         setError("This browser does not support speech recognition for the selected language. Choose another language and try again.");
         stopCallAfterRecognitionError();
       } else if (event.error === "network") {
+        restartDelayRef.current = Math.min(Math.max(restartDelayRef.current * 2, 1000), 8000);
         setError("The browser speech service is temporarily unavailable. Dayflow will retry automatically.");
-      } else if (event.error !== "no-speech" && event.error !== "aborted") {
+      } else if (event.error === "no-speech") {
+        restartDelayRef.current = 500;
+      } else if (event.error !== "aborted") {
         setError("Speech recognition was interrupted. Try speaking again or use the text chat.");
       }
     };
@@ -107,9 +110,7 @@ function StudentAssistantVoice({ API, mode = "general", conversationId, onTransc
       recognitionActiveRef.current = false;
       if (recognitionRef.current === recognition) recognitionRef.current = null;
       if (phaseRef.current === "connected" && !mutedRef.current && !busyRef.current) {
-        const delay = restartDelayRef.current;
-        restartDelayRef.current = Math.min(restartDelayRef.current * 2, 8000);
-        restartTimerRef.current = window.setTimeout(startRecognition, delay);
+        restartTimerRef.current = window.setTimeout(startRecognition, restartDelayRef.current);
       }
     };
     recognitionActiveRef.current = true;
