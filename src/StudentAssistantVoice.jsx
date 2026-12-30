@@ -89,10 +89,9 @@ function StudentAssistantVoice({ API, mode = "general", conversationId, onTransc
       return;
     }
     recognition.lang = language;
-    // Use one recognition turn at a time. Continuous recognition can stay
-    // open indefinitely after the speaker pauses on some Chrome builds.
-    // A single-utterance session emits onend after the natural pause.
-    recognition.continuous = false;
+    // Keep the recognizer open across normal pauses between words. We end a
+    // spoken turn only after a longer quiet window, not after the first word.
+    recognition.continuous = true;
     recognition.interimResults = true;
     recognition.maxAlternatives = 1;
     recognitionRef.current = recognition;
@@ -115,8 +114,18 @@ function StudentAssistantVoice({ API, mode = "general", conversationId, onTransc
           interimSpeechRef.current = transcript;
         }
       }
-      // Final/interim text is buffered until this single-utterance
-      // recognizer emits onend after the speaker naturally pauses.
+      // Reset the end-of-turn window whenever Chrome delivers more speech.
+      // This gives the speaker time to pause between words and clauses.
+      if (silenceTimerRef.current) window.clearTimeout(silenceTimerRef.current);
+      silenceTimerRef.current = window.setTimeout(() => {
+        silenceTimerRef.current = null;
+        if (recognitionRef.current !== recognition || phaseRef.current !== "connected") return;
+        try {
+          recognition.stop();
+        } catch {
+          // onend will still recover/restart if the browser already stopped.
+        }
+      }, 2200);
     };
     recognition.onerror = (event) => {
       if (recognitionRef.current !== recognition || phaseRef.current !== "connected") return;
