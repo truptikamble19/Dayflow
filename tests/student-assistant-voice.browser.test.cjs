@@ -167,6 +167,7 @@ test("switching conversations ends the old voice call", async () => {
 test("manual device-check page renders and uses its local sample reply", async () => {
   await page.goto(`${origin}/tests/student-assistant-voice-manual.html`, { waitUntil: "domcontentloaded" });
   await page.getByRole("heading", { name: "Dayflow voice device check" }).waitFor();
+  assert.equal(await page.evaluate(() => window.localStorage.getItem("dayflow_token")), "browser-test-token");
   await page.getByRole("button", { name: "Start voice conversation" }).click();
   await page.waitForFunction(() => window.__recognizers.length === 1, null, { timeout: 5000 });
   await page.evaluate(() => window.__recognizers[0].emitFinal("Can you hear me?"));
