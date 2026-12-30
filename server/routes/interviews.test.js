@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { validateInterviewQuestions, validateEvaluation, calculateInterviewScore, publicInterview, summarizeInterviewProgress, createStudentAssistantInterviewRouter } = require("./interviews");
+const { validateInterviewQuestions, validateEvaluation, parseEvaluationResponse, calculateInterviewScore, publicInterview, summarizeInterviewProgress, createStudentAssistantInterviewRouter } = require("./interviews");
 const express = require("express");
 
 const questions = Array.from({ length: 5 }, (_, index) => ({
@@ -35,6 +35,34 @@ test("interview evaluation validates scoring rubric and constructive feedback", 
   assert.equal(validateEvaluation({ ...evaluation, clarity: 6 }), false);
   assert.equal(validateEvaluation({ ...evaluation, strengths: ["x".repeat(301)] }), false);
   assert.equal(validateEvaluation({ ...evaluation, followUpQuestion: 42 }), false);
+});
+
+test("interview evaluation parser accepts fenced JSON and omitted nullable follow-up fields", () => {
+  const parsed = parseEvaluationResponse(```json
+{
+  "score": 84.4,
+  "clarity": "4",
+  "structure": 4,
+  "domainKnowledge": 5,
+  "communication": 4,
+  "strengths": ["Good example."],
+  "improvements": ["Explain the result."],
+  "feedback": "A clear, relevant answer."
+}
+```);
+  assert.deepEqual(parsed, {
+    score: 84,
+    clarity: 4,
+    structure: 4,
+    domainKnowledge: 5,
+    communication: 4,
+    strengths: ["Good example."],
+    improvements: ["Explain the result."],
+    feedback: "A clear, relevant answer.",
+    followUpQuestion: null,
+  });
+  assert.equal(validateEvaluation(parsed), true);
+  assert.equal(parseEvaluationResponse("not JSON"), null);
 });
 
 test("overall interview score is the average of completed answer scores", () => {
