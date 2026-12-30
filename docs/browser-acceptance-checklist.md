@@ -50,6 +50,18 @@ Use this checklist after starting the local MongoDB-backed API and Vite frontend
 
 ## Student Assistant
 
+### Real microphone and speaker smoke test (no login or Gemini key required)
+
+1. Start the Vite frontend with `npm run dev` from the repository root.
+2. Open `http://localhost:5173/tests/student-assistant-voice-manual.html` in the latest Chrome or Edge (use the exact port printed by Vite if it differs).
+3. Allow microphone access when prompted and confirm the correct microphone and speaker/headphones are selected in the operating system.
+4. Press **Start voice conversation**, speak a short sentence, and verify your recognized words appear in the captions and transcript.
+5. Verify the browser speaks the fixed sample reply. This confirms real microphone capture and speech output, but uses a local mock response; it does not call Gemini, sign in, or save anything to your Dayflow account.
+6. Test mute, unmute, interruption, and End call. Confirm the microphone stops after ending the call.
+7. Close the harness tab when finished. Then use the full authenticated checklist below to test the real Gemini-backed Student Assistant conversation.
+
+The diagnostic page is deliberately isolated from account data and the Dayflow API. Do not use it as evidence that Gemini or authenticated conversation persistence has passed.
+
 - [ ] Open Student Assistant and verify the saved education profile loads.
 - [ ] Verify all configured streams can be selected, including non-engineering streams.
 - [ ] Update specialization, skills, learning goals, and target role; save and reload.
