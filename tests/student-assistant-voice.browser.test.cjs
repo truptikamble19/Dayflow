@@ -45,8 +45,9 @@ before(async () => {
         this.onresult?.({ resultIndex: 0, results: [result] });
       }
     }
-    window.SpeechRecognition = MockSpeechRecognition;
-    window.speechSynthesis = {
+    Object.defineProperty(window, "SpeechRecognition", { configurable: true, value: MockSpeechRecognition });
+    Object.defineProperty(window, "webkitSpeechRecognition", { configurable: true, value: MockSpeechRecognition });
+    const mockSpeechSynthesis = {
       current: null,
       cancelCount: 0,
       cancel() {
@@ -61,9 +62,11 @@ before(async () => {
         window.__utterances.push(utterance);
       },
     };
-    window.SpeechSynthesisUtterance = class {
-      constructor(text) { this.text = text; }
-    };
+    Object.defineProperty(window, "speechSynthesis", { configurable: true, value: mockSpeechSynthesis });
+    Object.defineProperty(window, "SpeechSynthesisUtterance", {
+      configurable: true,
+      value: class { constructor(text) { this.text = text; } },
+    });
     window.localStorage.setItem("dayflow_token", "browser-test-token");
     window.fetch = async (url, options) => {
       window.__lastVoiceRequest = { url, options };
@@ -86,7 +89,7 @@ before(async () => {
     }
   }
   assert.equal(ready, true, "Vite test harness should become available");
-  await page.getByRole("button", { name: "Start voice conversation" }).waitFor();
+  await page.getByRole("button", { name: "Start voice conversation" }).waitFor({ timeout: 5000 });
 });
 
 after(async () => {
