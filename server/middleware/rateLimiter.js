@@ -10,11 +10,12 @@ function createRateLimiter({
   windowMs = DEFAULT_WINDOW_MS,
   maxTrackedClients = MAX_TRACKED_CLIENTS,
   now = () => Date.now(),
+  getClientKey = (req) => req.ip || req.socket?.remoteAddress || "unknown",
 } = {}) {
   const clients = new Map();
 
   return function rateLimit(req, res, next) {
-    const clientKey = req.ip || req.socket?.remoteAddress || "unknown";
+    const clientKey = getClientKey(req);
     const currentTime = now();
     let entry = clients.get(clientKey);
 
