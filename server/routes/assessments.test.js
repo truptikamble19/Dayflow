@@ -90,6 +90,7 @@ test("quiz creation API stores answer keys but never returns them before submiss
       models: { generateContent: async () => ({ text: JSON.stringify({ questions: generatedQuestions }) }) },
     }),
     Attempt: {
+      find: () => ({ sort: () => ({ limit: () => ({ lean: async () => [] }) }) }),
       create: async (data) => {
         created = data;
         return { ...data, _id: "quiz-1", createdAt: new Date(0) };
