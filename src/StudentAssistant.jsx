@@ -390,7 +390,10 @@ function StudentAssistant({ API }) {
 
   async function deleteConversation(event, id) {
     event.stopPropagation();
-    if (!window.confirm("Delete this conversation permanently?")) return;
+    if (sending || conversationLoading || !window.confirm("Delete this conversation permanently?")) return;
+    const deletingActiveConversation = id === conversationId;
+    if (deletingActiveConversation) setConversationLoading(true);
+    setError("");
     try {
       const response = await fetch(`${API}/assistant/conversations/${id}`, {
         method: "DELETE", headers: headers(),
@@ -399,12 +402,14 @@ function StudentAssistant({ API }) {
       if (!response.ok) throw new Error(data.message || "Unable to delete this conversation.");
       const remaining = conversations.filter((item) => item.id !== id);
       setConversations(remaining);
-      if (id === conversationId) {
+      if (deletingActiveConversation) {
         if (remaining.length) await openConversation(remaining[0].id);
         else await createConversation("general");
       }
     } catch (deleteError) {
       setError(deleteError.message);
+    } finally {
+      if (deletingActiveConversation) setConversationLoading(false);
     }
   }
 
@@ -490,7 +495,7 @@ function StudentAssistant({ API }) {
           <h1>Student Assistant</h1>
           <p>A personal study and career companion that adapts to your field.</p>
         </div>
-        <button className="df-assistant-new-chat" type="button" onClick={() => startNewChat(mode)}><Plus size={16} /> New conversation</button>
+        <button className="df-assistant-new-chat" type="button" onClick={() => startNewChat(mode)} disabled={sending || conversationLoading}><Plus size={16} /> New conversation</button>
       </div>
 
       <div className="df-assistant-profile-strip">
@@ -518,7 +523,7 @@ function StudentAssistant({ API }) {
 
       <div className="df-assistant-mode-row" aria-label="Choose assistant mode">
         {MODES.map(({ id, label, icon: Icon }) => (
-          <button key={id} type="button" className={mode === id ? "active" : ""} onClick={() => startNewChat(id)} disabled={sending}>
+          <button key={id} type="button" className={mode === id ? "active" : ""} onClick={() => startNewChat(id)} disabled={sending || conversationLoading}>
             <Icon size={15} /> {label}
           </button>
         ))}
@@ -527,7 +532,7 @@ function StudentAssistant({ API }) {
       <div className="df-assistant-workspace">
         <aside className="df-assistant-tools">
           <div className="df-assistant-tools-title">SAVED CONVERSATIONS</div>
-          <button type="button" className="df-assistant-tool" onClick={() => startNewChat(mode)}><span><Plus size={16} /></span><strong>Start new chat</strong></button>
+          <button type="button" className="df-assistant-tool" onClick={() => startNewChat(mode)} disabled={sending || conversationLoading}><span><Plus size={16} /></span><strong>Start new chat</strong></button>
           <div className="df-assistant-conversation-list">
             {conversations.map((item) => (
               <div key={item.id} className={`df-assistant-conversation-item ${conversationId === item.id ? "active" : ""}`}>
@@ -548,7 +553,7 @@ function StudentAssistant({ API }) {
                   aria-label={`Delete conversation: ${item.title}`}
                   title="Delete conversation"
                   onClick={(event) => deleteConversation(event, item.id)}
-                  disabled={sending}
+                  disabled={sending || conversationLoading}
                 >
                   <Trash2 size={13} />
                 </button>
