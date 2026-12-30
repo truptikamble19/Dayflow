@@ -1,6 +1,6 @@
 const express = require("express");
 const { GoogleGenAI } = require("@google/genai");
-const { getGeminiModel } = require("../config/ai");
+const { getGeminiModel, generateGeminiContent } = require("../config/ai");
 const User = require("../models/User");
 const QuizAttempt = require("../models/StudentAssistantQuizAttempt");
 const protect = require("../middleware/authMiddleware");
@@ -189,7 +189,7 @@ function createStudentAssistantAssessmentRouter({
       const stream = profile.stream || "Other";
       const specialization = profile.specialization || "not specified";
       const ai = createClient(apiKey);
-      const response = await ai.models.generateContent({
+      const response = await generateGeminiContent(ai, {
         model: getGeminiModel(),
         contents: [{
           role: "user",
