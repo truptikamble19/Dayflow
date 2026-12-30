@@ -92,7 +92,6 @@ function StudentAssistantVoice({ API, mode = "general", conversationId, onTransc
           }
           handleEvent(event);
           if (["interaction.completed", "interaction.cancelled", "interaction.canceled"].includes(event?.event_type)) {
-            stopRequestedRef.current = true;
             break;
           }
           if (event?.event_type === "error") {
@@ -115,6 +114,8 @@ function StudentAssistantVoice({ API, mode = "general", conversationId, onTransc
       }
     }
     if (!stopRequestedRef.current) {
+      setPhase("saving");
+      await saveTranscript();
       releaseMedia();
       sessionRef.current = null;
       setPhase("offline");
@@ -163,6 +164,32 @@ function StudentAssistantVoice({ API, mode = "general", conversationId, onTransc
     }
   }
 
+  async function saveTranscript() {
+    const allCaptions = [
+      ...completedCaptionsRef.current,
+      ...activeCaptionsRef.current.values(),
+    ];
+    const messages = allCaptions
+      .filter((item) => item.text.trim())
+      .map((item) => ({ role: item.role === "assistant" ? "model" : "user", text: item.text.trim() }));
+    if (!messages.length || !callConversationIdRef.current) return;
+    try {
+      const token = localStorage.getItem("dayflow_token");
+      const response = await fetch(`${API}/assistant/voice/${callConversationIdRef.current}/transcript`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token || ""}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ messages }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.message || "Unable to save the voice transcript.");
+      onTranscriptSaved?.(callConversationIdRef.current, data.messages || []);
+      completedCaptionsRef.current = [];
+      activeCaptionsRef.current.clear();
+    } catch (saveError) {
+      setError(`Call ended, but its transcript could not be saved: ${saveError.message}`);
+    }
+  }
+
   async function endCall() {
     if (phase === "offline") return;
     stopRequestedRef.current = true;
@@ -175,24 +202,7 @@ function StudentAssistantVoice({ API, mode = "general", conversationId, onTransc
       // Always release the microphone and persist any transcript already received.
     }
     releaseMedia();
-    const messages = completedCaptionsRef.current
-      .filter((item) => item.text.trim())
-      .map((item) => ({ role: item.role === "assistant" ? "model" : "user", text: item.text.trim() }));
-    if (messages.length && callConversationIdRef.current) {
-      try {
-        const token = localStorage.getItem("dayflow_token");
-        const response = await fetch(`${API}/assistant/voice/${callConversationIdRef.current}/transcript`, {
-          method: "POST",
-          headers: { Authorization: `Bearer ${token || ""}`, "Content-Type": "application/json" },
-          body: JSON.stringify({ messages }),
-        });
-        const data = await response.json();
-        if (!response.ok) throw new Error(data.message || "Unable to save the voice transcript.");
-        onTranscriptSaved?.(callConversationIdRef.current, data.messages || []);
-      } catch (saveError) {
-        setError(`Call ended, but its transcript could not be saved: ${saveError.message}`);
-      }
-    }
+    await saveTranscript();
     sessionRef.current = null;
     clientRef.current = null;
     interactionIdRef.current = "";
