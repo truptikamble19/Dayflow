@@ -38,18 +38,21 @@ test("interview evaluation validates scoring rubric and constructive feedback", 
 });
 
 test("interview evaluation parser accepts fenced JSON and omitted nullable follow-up fields", () => {
-  const parsed = parseEvaluationResponse(```json
-{
-  "score": 84.4,
-  "clarity": "4",
-  "structure": 4,
-  "domainKnowledge": 5,
-  "communication": 4,
-  "strengths": ["Good example."],
-  "improvements": ["Explain the result."],
-  "feedback": "A clear, relevant answer."
-}
-```);
+  const responseText = [
+    "```json",
+    "{",
+    '  "score": 84.4,',
+    '  "clarity": "4",',
+    '  "structure": 4,',
+    '  "domainKnowledge": 5,',
+    '  "communication": 4,',
+    '  "strengths": ["Good example."],',
+    '  "improvements": ["Explain the result."],',
+    '  "feedback": "A clear, relevant answer."',
+    "}",
+    "```",
+  ].join("\n");
+  const parsed = parseEvaluationResponse(responseText);
   assert.deepEqual(parsed, {
     score: 84,
     clarity: 4,
