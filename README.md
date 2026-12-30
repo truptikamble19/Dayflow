@@ -104,6 +104,17 @@ Vite normally serves the app at `http://localhost:5173`.
 - Smart Time Coach requires `GEMINI_API_KEY`.
 - Keep production secrets in the hosting provider's secret/environment settings, never in source code.
 
+## Task and routine API pagination
+
+The task and routine list endpoints support optional pagination:
+
+- `GET /api/tasks?page=1&limit=20`
+- `GET /api/routines?page=1&limit=20`
+
+Pagination is opt-in. Existing requests without `page` or `limit` keep their original response shape and return the complete list. When pagination is requested, the response includes a `pagination` object with `page`, `limit`, `total`, `pages`, `hasNextPage`, and `hasPreviousPage`.
+
+The page and limit must be positive whole numbers. The maximum page size is 100, and offsets are capped at 10,000 records to prevent excessively expensive queries. Invalid values return HTTP 400. Task and routine ordering includes a unique ID tie-breaker so records with equal dates/timestamps have deterministic page boundaries.
+
 ## Testing and verification
 
 Run the automated backend tests:
