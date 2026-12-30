@@ -1,0 +1,253 @@
+import { useEffect, useRef, useState } from "react";
+import { GoogleGenAI, InteractionWebRTCTransport } from "@google/genai";
+import { LoaderCircle, Mic, MicOff, Phone, PhoneOff, Volume2 } from "lucide-react";
+
+const LANGUAGES = [
+  { value: "en-IN", label: "English (India)" },
+  { value: "hi-IN", label: "Hindi" },
+  { value: "mr-IN", label: "Marathi" },
+  { value: "en-US", label: "English (US)" },
+];
+
+function StudentAssistantVoice({ API, mode = "general", conversationId, onTranscriptSaved }) {
+  const [phase, setPhase] = useState("offline");
+  const [muted, setMuted] = useState(false);
+  const [language, setLanguage] = useState("en-IN");
+  const [error, setError] = useState("");
+  const [captions, setCaptions] = useState([]);
+  const [saving, setSaving] = useState(false);
+  const audioRef = useRef(null);
+  const sessionRef = useRef(null);
+  const streamRef = useRef(null);
+  const clientRef = useRef(null);
+  const interactionIdRef = useRef("");
+  const stopRequestedRef = useRef(false);
+  const activeCaptionsRef = useRef(new Map());
+  const completedCaptionsRef = useRef([]);
+  const conversationIdRef = useRef(conversationId);
+
+  useEffect(() => { conversationIdRef.current = conversationId; }, [conversationId]);
+
+  function releaseMedia() {
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((track) => track.stop());
+      streamRef.current = null;
+    }
+    if (audioRef.current) audioRef.current.srcObject = null;
+  }
+
+  async function connectTransport() {
+    const transport = new InteractionWebRTCTransport({
+      mediaStream: streamRef.current,
+      audioElement: audioRef.current,
+    });
+    const session = await clientRef.current.interactions.connect(
+      interactionIdRef.current,
+      { transport, api_version: "v1beta" },
+      { timeout_ms: 30000 },
+    );
+    if (muted) session.transport.setAudioEnabled(false);
+    sessionRef.current = session;
+    return session;
+  }
+
+  function handleEvent(event) {
+    const eventType = event?.event_type;
+    const transcriptId = event?.transcript_id || `${event?.source || "model"}-default`;
+    if (eventType === "output.transcript.start") {
+      activeCaptionsRef.current.set(transcriptId, { role: event.source === "user" ? "user" : "assistant", text: "" });
+    } else if (eventType === "output.transcript.delta") {
+      const text = typeof event.text === "string" ? event.text : event.delta?.text;
+      if (typeof text === "string" && text) {
+        const current = activeCaptionsRef.current.get(transcriptId) || {
+          role: event.source === "user" ? "user" : "assistant", text: "",
+        };
+        current.text += text;
+        activeCaptionsRef.current.set(transcriptId, current);
+        setCaptions([...completedCaptionsRef.current, ...activeCaptionsRef.current.values()].slice(-24));
+      }
+    } else if (eventType === "output.transcript.stop") {
+      const current = activeCaptionsRef.current.get(transcriptId);
+      if (current?.text.trim()) {
+        completedCaptionsRef.current.push({ ...current, text: current.text.trim() });
+        completedCaptionsRef.current = completedCaptionsRef.current.slice(-40);
+      }
+      activeCaptionsRef.current.delete(transcriptId);
+      setCaptions([...completedCaptionsRef.current, ...activeCaptionsRef.current.values()].slice(-24));
+    } else if (eventType === "output.interrupted") {
+      setPhase("connected");
+    }
+  }
+
+  async function receiveLoop(initialSession) {
+    let session = initialSession;
+    while (!stopRequestedRef.current && session) {
+      let reconnect = false;
+      try {
+        for await (const event of session.receive()) {
+          if (stopRequestedRef.current) break;
+          if (event?.event_type === "interaction.requires_reconnection") {
+            reconnect = true;
+            break;
+          }
+          handleEvent(event);
+          if (["interaction.completed", "interaction.cancelled", "interaction.canceled"].includes(event?.event_type)) {
+            stopRequestedRef.current = true;
+            break;
+          }
+          if (event?.event_type === "error") {
+            const message = event.error?.message || event.message || "The voice session returned an error.";
+            setError(String(message));
+          }
+        }
+      } catch (receiveError) {
+        if (!stopRequestedRef.current) setError(receiveError.message || "The voice connection was interrupted.");
+      }
+      if (!reconnect || stopRequestedRef.current) break;
+      try {
+        setPhase("reconnecting");
+        session.detach();
+        session = await connectTransport();
+        setPhase("connected");
+      } catch (reconnectError) {
+        setError(reconnectError.message || "Unable to reconnect. Please start a new call.");
+        break;
+      }
+    }
+    if (!stopRequestedRef.current) {
+      releaseMedia();
+      sessionRef.current = null;
+      setPhase("offline");
+    }
+  }
+
+  async function startCall() {
+    if (phase !== "offline" || !conversationIdRef.current) return;
+    setPhase("connecting");
+    setError("");
+    setCaptions([]);
+    activeCaptionsRef.current.clear();
+    completedCaptionsRef.current = [];
+    stopRequestedRef.current = false;
+    try {
+      const token = localStorage.getItem("dayflow_token");
+      if (!token) throw new Error("Please sign in again to start a voice session.");
+      const response = await fetch(`${API}/assistant/voice/session`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ language, mode }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.message || "Unable to create a voice session.");
+
+      if (!navigator.mediaDevices?.getUserMedia) {
+        throw new Error("Microphone access requires a supported browser and a secure connection (HTTPS or localhost).");
+      }
+      streamRef.current = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+        video: false,
+      });
+      interactionIdRef.current = data.interactionId;
+      clientRef.current = new GoogleGenAI({ apiKey: data.authToken, apiVersion: "v1beta" });
+      const session = await connectTransport();
+      setPhase("connected");
+      void receiveLoop(session);
+    } catch (startError) {
+      releaseMedia();
+      sessionRef.current = null;
+      setPhase("offline");
+      setError(startError.name === "NotAllowedError"
+        ? "Microphone permission was denied. Allow microphone access in your browser and try again."
+        : startError.message || "Unable to start the voice call.");
+    }
+  }
+
+  async function endCall() {
+    if (phase === "offline") return;
+    stopRequestedRef.current = true;
+    setPhase("saving");
+    const activeSession = sessionRef.current;
+    sessionRef.current = null;
+    try {
+      if (activeSession) await activeSession.complete();
+    } catch {
+      // Always release the microphone and persist any transcript already received.
+    }
+    releaseMedia();
+    const messages = completedCaptionsRef.current
+      .filter((item) => item.text.trim())
+      .map((item) => ({ role: item.role === "assistant" ? "model" : "user", text: item.text.trim() }));
+    if (messages.length && conversationIdRef.current) {
+      try {
+        const token = localStorage.getItem("dayflow_token");
+        const response = await fetch(`${API}/assistant/voice/${conversationIdRef.current}/transcript`, {
+          method: "POST",
+          headers: { Authorization: `Bearer ${token || ""}`, "Content-Type": "application/json" },
+          body: JSON.stringify({ messages }),
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.message || "Unable to save the voice transcript.");
+        onTranscriptSaved?.(data.messages || []);
+      } catch (saveError) {
+        setError(`Call ended, but its transcript could not be saved: ${saveError.message}`);
+      }
+    }
+    sessionRef.current = null;
+    clientRef.current = null;
+    interactionIdRef.current = "";
+    setMuted(false);
+    setPhase("offline");
+  }
+
+  function toggleMute() {
+    const next = !muted;
+    setMuted(next);
+    sessionRef.current?.transport?.setAudioEnabled(!next);
+  }
+
+  useEffect(() => () => {
+    stopRequestedRef.current = true;
+    const activeSession = sessionRef.current;
+    sessionRef.current = null;
+    if (activeSession) void activeSession.complete().catch(() => {});
+    releaseMedia();
+  }, []);
+
+  const active = phase !== "offline";
+  return (
+    <div className="df-assistant-live-voice">
+      <div className="df-assistant-live-voice-top">
+        <div className="df-assistant-voice-icon"><Volume2 size={19} /></div>
+        <div><strong>Talk naturally</strong><span>Two-way voice · live captions · interrupt any time</span></div>
+        <span className={`df-assistant-voice-status ${phase}`}>{phase === "offline" ? "Ready" : phase === "connected" ? "Live" : phase === "saving" ? "Saving" : phase === "reconnecting" ? "Reconnecting" : "Connecting"}</span>
+      </div>
+      {!active && (
+        <label className="df-assistant-voice-language">Spoken language
+          <select value={language} onChange={(event) => setLanguage(event.target.value)}>
+            {LANGUAGES.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
+          </select>
+        </label>
+      )}
+      <div className="df-assistant-voice-controls">
+        {!active ? (
+          <button type="button" onClick={startCall} disabled={!conversationId || phase !== "offline"}><Phone size={15} /> Start voice call</button>
+        ) : (
+          <>
+            <button type="button" className="df-assistant-voice-mute" onClick={toggleMute} disabled={phase === "saving"}>{muted ? <MicOff size={16} /> : <Mic size={16} />}{muted ? "Unmute" : "Mute"}</button>
+            <button type="button" className="df-assistant-voice-end" onClick={endCall} disabled={phase === "saving"}>{phase === "saving" ? <LoaderCircle size={16} className="df-assistant-spin" /> : <PhoneOff size={16} />}{phase === "saving" ? "Saving transcript…" : "End call"}</button>
+          </>
+        )}
+      </div>
+      {captions.length > 0 && (
+        <div className="df-assistant-voice-captions" aria-live="polite">
+          {captions.map((item, index) => <p key={index} className={item.role}><strong>{item.role === "user" ? "You" : "Dayflow"}:</strong> {item.text}</p>)}
+        </div>
+      )}
+      {error && <p className="df-assistant-voice-error" role="alert">{error}</p>}
+      <p className="df-assistant-voice-disclaimer">Uses your microphone only during the call. Live voice requires a paid-tier Gemini API key and may incur provider charges. End the call to stop microphone capture.</p>
+      <audio ref={audioRef} autoPlay playsInline />
+    </div>
+  );
+}
+
+export default StudentAssistantVoice;
