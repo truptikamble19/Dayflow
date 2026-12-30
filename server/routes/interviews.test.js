@@ -24,7 +24,7 @@ const evaluation = {
 test("mock interview question validation requires five to eight complete questions", () => {
   assert.equal(validateInterviewQuestions(questions), true);
   assert.equal(validateInterviewQuestions(questions.slice(0, 4)), false);
-  assert.equal(validateInterviewQuestions(questions.map((item) => ({ ...item, question: "Duplicate question" })), false);
+  assert.equal(validateInterviewQuestions(questions.map((item) => ({ ...item, question: "Duplicate question" }))), false);
   assert.equal(validateInterviewQuestions(questions.map((item, index) => index ? item : { ...item, competency: "" })), false);
   assert.equal(validateInterviewQuestions(questions.map((item, index) => index ? item : { ...item, difficulty: "expert" })), false);
 });
