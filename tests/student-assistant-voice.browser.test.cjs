@@ -1,0 +1,160 @@
+const { test, before, after } = require("node:test");
+const assert = require("node:assert/strict");
+const { spawn } = require("node:child_process");
+const path = require("node:path");
+const { chromium } = require("playwright");
+
+const root = path.resolve(__dirname, "..");
+const origin = "http://127.0.0.1:4179";
+let server;
+let browser;
+let page;
+
+before(async () => {
+  server = spawn(process.execPath, [
+    path.join(root, "node_modules", "vite", "bin", "vite.js"),
+    "--host", "127.0.0.1",
+    "--port", "4179",
+    "--strictPort",
+  ], { cwd: root, stdio: "ignore" });
+
+  browser = await chromium.launch({ headless: true });
+  page = await browser.newPage();
+  await page.addInitScript(() => {
+    window.__recognizers = [];
+    window.__utterances = [];
+    window.__voiceSavedTurns = [];
+    class MockSpeechRecognition {
+      constructor() {
+        this.started = false;
+        this.stopped = false;
+        window.__recognizers.push(this);
+      }
+      start() {
+        this.started = true;
+        this.onstart?.();
+      }
+      stop() {
+        this.stopped = true;
+        this.onend?.();
+      }
+      emitFinal(transcript) {
+        const alternative = { transcript };
+        const result = [alternative];
+        result.isFinal = true;
+        this.onresult?.({ resultIndex: 0, results: [result] });
+      }
+    }
+    window.SpeechRecognition = MockSpeechRecognition;
+    window.speechSynthesis = {
+      current: null,
+      cancelCount: 0,
+      cancel() {
+        this.cancelCount += 1;
+        const previous = this.current;
+        this.current = null;
+        if (previous?.onerror) queueMicrotask(() => previous.onerror({ error: "canceled" }));
+      },
+      getVoices() { return []; },
+      speak(utterance) {
+        this.current = utterance;
+        window.__utterances.push(utterance);
+      },
+    };
+    window.SpeechSynthesisUtterance = class {
+      constructor(text) { this.text = text; }
+    };
+    window.localStorage.setItem("dayflow_token", "browser-test-token");
+    window.fetch = async (url, options) => {
+      window.__lastVoiceRequest = { url, options };
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ reply: "Hello from the Student Assistant." }),
+      };
+    };
+  });
+
+  let ready = false;
+  for (let attempt = 0; attempt < 40; attempt += 1) {
+    try {
+      await page.goto(`${origin}/tests/student-assistant-voice-harness.html`, { waitUntil: "domcontentloaded", timeout: 1500 });
+      ready = true;
+      break;
+    } catch {
+      await new Promise((resolve) => setTimeout(resolve, 250));
+    }
+  }
+  assert.equal(ready, true, "Vite test harness should become available");
+  await page.getByRole("button", { name: "Start voice conversation" }).waitFor();
+});
+
+after(async () => {
+  await browser?.close();
+  server?.kill();
+});
+
+test("voice sends recognized speech, saves both turns, speaks the reply and resumes listening", async () => {
+  await page.getByRole("button", { name: "Start voice conversation" }).click();
+  await page.waitForFunction(() => window.__recognizers.length === 1);
+  await page.evaluate(() => window.__recognizers[0].emitFinal("Explain photosynthesis."));
+  await page.waitForFunction(() => window.__voiceSavedTurns.length === 1 && window.__utterances.length === 1);
+
+  const result = await page.evaluate(() => ({
+    requestUrl: window.__lastVoiceRequest.url,
+    requestBody: JSON.parse(window.__lastVoiceRequest.options.body),
+    saved: window.__voiceSavedTurns[0],
+    spokenReply: window.__utterances[0].text,
+    captions: document.querySelector(".df-assistant-voice-captions")?.innerText || "",
+  }));
+  assert.match(result.requestUrl, /conversation-one\/messages$/);
+  assert.deepEqual(result.requestBody, { message: "Explain photosynthesis." });
+  assert.deepEqual(result.saved.messages.map((item) => item.role), ["user", "assistant"]);
+  assert.equal(result.saved.conversationId, "conversation-one");
+  assert.equal(result.spokenReply, "Hello from the Student Assistant.");
+  assert.match(result.captions, /Explain photosynthesis/);
+  assert.match(result.captions, /Hello from the Student Assistant/);
+
+  await page.evaluate(() => window.__utterances[0].onend());
+  await page.waitForFunction(() => window.__recognizers.length === 2);
+  await page.getByRole("button", { name: "End call" }).click();
+});
+
+test("mute, unmute, interrupt and end call control recognition and speech", async () => {
+  await page.getByRole("button", { name: "Start voice conversation" }).click();
+  await page.waitForFunction(() => window.__recognizers.length >= 3);
+  const recognizerIndex = await page.evaluate(() => window.__recognizers.length - 1);
+  await page.evaluate((index) => window.__recognizers[index].emitFinal("Give me a quick example."), recognizerIndex);
+  await page.waitForFunction(() => window.__utterances.length === 2);
+  await page.evaluate(() => window.__utterances[1].onstart());
+  await page.getByRole("button", { name: "Interrupt" }).click();
+  await page.waitForFunction(() => window.__recognizers.length >= 4);
+
+  await page.getByRole("button", { name: "Mute" }).click();
+  await page.getByText("Muted", { exact: true }).waitFor();
+  await page.getByRole("button", { name: "Unmute" }).click();
+  await page.getByText("Listening", { exact: true }).waitFor();
+  await page.getByRole("button", { name: "End call" }).click();
+  await page.getByText("Ready", { exact: true }).waitFor();
+});
+
+test("stale speech events from an ended call cannot affect a restarted call", async () => {
+  await page.getByRole("button", { name: "Start voice conversation" }).click();
+  await page.waitForFunction(() => window.__recognizers.length >= 5);
+  const recognizerIndex = await page.evaluate(() => window.__recognizers.length - 1);
+  await page.evaluate((index) => window.__recognizers[index].emitFinal("Summarize gravity."), recognizerIndex);
+  await page.waitForFunction(() => window.__utterances.length === 3);
+  await page.getByRole("button", { name: "End call" }).click();
+  await page.getByRole("button", { name: "Start voice conversation" }).click();
+  await page.waitForFunction(() => window.__recognizers.length >= 6);
+  await page.evaluate(() => window.__utterances[2].onerror({ error: "canceled" }));
+  await page.getByText("Listening", { exact: true }).waitFor();
+  await page.getByRole("button", { name: "End call" }).click();
+});
+
+test("switching conversations ends the old voice call", async () => {
+  await page.getByRole("button", { name: "Start voice conversation" }).click();
+  await page.waitForFunction(() => window.__recognizers.length >= 7);
+  await page.getByRole("button", { name: "Switch test conversation" }).click();
+  await page.getByText("Ready", { exact: true }).waitFor();
+});
