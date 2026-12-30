@@ -636,7 +636,6 @@ function StudentAssistant({ API }) {
                   {interviewSummary && (
                     <div className="df-assistant-interview-summary"><Trophy size={22} /><div><strong>Interview complete · {interviewSummary.overallScore}/100</strong><span>{interviewSummary.answeredCount} answers reviewed. Your feedback is saved to your account.</span></div></div>
                   )}
-                  {interview.status === "completed" && <button type="button" className="df-assistant-interview-restart" onClick={() => setInterview(null)}>Start another interview</button>}
                 </div>
               )}
               {interviewProgress && (
