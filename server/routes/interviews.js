@@ -34,6 +34,39 @@ function validateEvaluation(value) {
   );
 }
 
+function parseEvaluationResponse(text) {
+  const raw = typeof text === "string" ? text.trim() : "";
+  const withoutFence = raw.replace(/^\x60\x60\x60(?:json)?\s*/i, "").replace(/\s*\x60\x60\x60$/, "");
+  const firstBrace = withoutFence.indexOf("{");
+  const lastBrace = withoutFence.lastIndexOf("}");
+  if (firstBrace < 0 || lastBrace <= firstBrace) return null;
+  try {
+    const value = JSON.parse(withoutFence.slice(firstBrace, lastBrace + 1));
+    if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+    const numeric = (input) => Number.isFinite(Number(input)) ? Math.round(Number(input)) : NaN;
+    const cleanList = (input) => Array.isArray(input)
+      ? input.filter((item) => typeof item === "string").map((item) => item.trim()).filter(Boolean).slice(0, 4).map((item) => item.slice(0, 300))
+      : [];
+    return {
+      score: numeric(value.score),
+      clarity: numeric(value.clarity),
+      structure: numeric(value.structure),
+      domainKnowledge: numeric(value.domainKnowledge),
+      communication: numeric(value.communication),
+      strengths: cleanList(value.strengths),
+      improvements: cleanList(value.improvements),
+      feedback: typeof value.feedback === "string" ? value.feedback.trim().slice(0, 2000) : "",
+      // Gemini may omit a nullable follow-up field. Treat omission and an
+      // empty value as "no follow-up" instead of rejecting a useful review.
+      followUpQuestion: typeof value.followUpQuestion === "string" && value.followUpQuestion.trim()
+        ? value.followUpQuestion.trim().slice(0, 1200)
+        : null,
+    };
+  } catch {
+    return null;
+  }
+}
+
 function calculateInterviewScore(responses) {
   if (!responses.length) return null;
   return Math.round(responses.reduce((sum, item) => sum + item.score, 0) / responses.length);
@@ -255,12 +288,22 @@ Return ONLY valid JSON:
 Use up to four concise strengths and improvements. followUpQuestion should be one useful probing question if the answer needs clarification or deeper evidence; otherwise null. Do not reveal a model answer unless needed in feedback.` }] }],
         config: { responseMimeType: "application/json", temperature: 0.25, maxOutputTokens: 2200 },
       });
-      let evaluation;
-      try { evaluation = JSON.parse(response?.text || ""); } catch {
-        return res.status(502).json({ message: "The interviewer returned an invalid evaluation. Please try again." });
+      const evaluation = parseEvaluationResponse(response?.text);
+      if (!evaluation) {
+        console.warn("Student Assistant interview evaluation returned an unreadable response.", {
+          model: getGeminiModel(),
+          responsePresent: Boolean(response?.text),
+        });
+        return res.status(502).json({ message: "Gemini returned an unreadable evaluation. Please try again." });
       }
       if (!validateEvaluation(evaluation)) {
-        return res.status(502).json({ message: "The interview evaluation did not meet quality requirements. Please try again." });
+        console.warn("Student Assistant interview evaluation failed rubric validation.", {
+          model: getGeminiModel(),
+          scorePresent: Number.isFinite(evaluation.score),
+          rubricPresent: ["clarity", "structure", "domainKnowledge", "communication"].every((key) => Number.isInteger(evaluation[key])),
+          feedbackPresent: Boolean(evaluation.feedback),
+        });
+        return res.status(502).json({ message: "Gemini returned an incomplete evaluation. Please try again." });
       }
 
       const responseRecord = {
@@ -347,8 +390,14 @@ Use up to four concise strengths and improvements. followUpQuestion should be on
     } catch (error) {
       if (error.name === "CastError") return res.status(400).json({ message: "Invalid interview ID." });
       if (error.status) return res.status(error.status).json({ message: error.message });
-      console.error("Student Assistant interview response failed:", error.message);
-      return res.status(502).json({ message: "Unable to evaluate this answer right now. Please try again." });
+      console.error("Student Assistant interview response failed:", {
+        name: error.name,
+        message: error.message,
+        code: error.code,
+        status: error.status || error.statusCode,
+        stack: error.stack,
+      });
+      return res.status(502).json({ message: "The interview service could not save or evaluate this answer. Please retry; your answer has not been recorded as evaluated." });
     }
   });
 
