@@ -63,9 +63,13 @@ Use this checklist after starting the local MongoDB-backed API and Vite frontend
 - [ ] Start a mock interview for a target role; answer each question and verify follow-up questions appear when appropriate.
 - [ ] Complete an interview and verify rubric feedback, overall score, saved history, and focus areas persist after reload.
 - [ ] Verify a user cannot load another account's conversations, quizzes, or interviews.
-- [ ] With a paid-tier Gemini Live key, start a voice call, grant microphone permission, speak and interrupt the assistant, mute/unmute, end the call, and verify the transcript is saved in the originating conversation.
-- [ ] Verify the voice call stops microphone capture when ended or when leaving the workspace.
-- [ ] Without paid-tier Gemini Live access, verify the voice UI explains the requirement clearly while text chat, quizzes, and interviews remain usable.
+- [ ] In a supported browser (Chrome or Edge), start a browser voice conversation and grant microphone permission.
+- [ ] Speak a complete question; verify the recognized text is sent to the selected conversation and the assistant's reply is spoken aloud and displayed as captions.
+- [ ] Verify the spoken user message and assistant reply persist after reloading the conversation.
+- [ ] Test English (India), Hindi, and Marathi where the browser provides recognition and speech voices for those languages; confirm unsupported language/recognition states show a clear message.
+- [ ] Mute and unmute the microphone, interrupt a spoken reply, and end the conversation; verify recognition and speech synthesis stop.
+- [ ] Switch conversations during a call and verify the previous call stops rather than saving messages into the new conversation.
+- [ ] In a browser without SpeechRecognition support, verify the voice control explains the limitation and text chat remains usable.
 - [ ] Verify the login screen, tasks, routines, and existing account data remain unchanged.
 
 ## Notifications
