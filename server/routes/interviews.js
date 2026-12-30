@@ -43,7 +43,7 @@ function parseEvaluationResponse(text) {
   try {
     const value = JSON.parse(withoutFence.slice(firstBrace, lastBrace + 1));
     if (!value || typeof value !== "object" || Array.isArray(value)) return null;
-    const numeric = (input) => Number.isFinite(Number(input)) ? Math.round(Number(input)) : NaN;
+    const numeric = (input) => input === null || input === undefined || input === "" ? NaN : Number.isFinite(Number(input)) ? Math.round(Number(input)) : NaN;
     const cleanList = (input) => Array.isArray(input)
       ? input.filter((item) => typeof item === "string").map((item) => item.trim()).filter(Boolean).slice(0, 4).map((item) => item.slice(0, 300))
       : [];
