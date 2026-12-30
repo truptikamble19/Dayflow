@@ -83,8 +83,13 @@ function StudentAssistantVoice({ API, mode = "general", conversationId, onTransc
     recognition.maxAlternatives = 1;
     recognitionRef.current = recognition;
 
-    recognition.onstart = () => { recognitionActiveRef.current = true; };
+    recognition.onstart = () => {
+      if (recognitionRef.current === recognition && phaseRef.current === "connected") {
+        recognitionActiveRef.current = true;
+      }
+    };
     recognition.onresult = (event) => {
+      if (recognitionRef.current !== recognition || phaseRef.current !== "connected") return;
       const phrases = [];
       for (let index = event.resultIndex; index < event.results.length; index += 1) {
         const result = event.results[index];
@@ -98,6 +103,7 @@ function StudentAssistantVoice({ API, mode = "general", conversationId, onTransc
       }
     };
     recognition.onerror = (event) => {
+      if (recognitionRef.current !== recognition || phaseRef.current !== "connected") return;
       if (event.error === "not-allowed" || event.error === "service-not-allowed") {
         setError("Microphone permission or browser speech access was denied. Allow microphone access and start a new call.");
         stopCallAfterRecognitionError();
@@ -117,6 +123,7 @@ function StudentAssistantVoice({ API, mode = "general", conversationId, onTransc
       }
     };
     recognition.onend = () => {
+      if (recognitionRef.current !== recognition) return;
       recognitionActiveRef.current = false;
       if (recognitionRef.current === recognition) recognitionRef.current = null;
       if (phaseRef.current === "connected" && !mutedRef.current && !busyRef.current) {
