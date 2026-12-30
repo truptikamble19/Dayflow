@@ -493,3 +493,11 @@
 
 .df-assistant-voice-error-wrap { display: grid; gap: 7px; }
 .df-assistant-voice-retry { justify-self: start; border: 0; border-radius: 8px; padding: 7px 10px; background: #edf2ed; color: #315b46; font: inherit; font-size: 11px; font-weight: 650; cursor: pointer; }
+
+
+.df-assistant-quiz-history { display: grid; gap: 7px; width: 100%; padding-top: 10px; border-top: 1px solid var(--border-color, #edf0ed); }
+.df-assistant-quiz-history > strong { color: var(--text-primary, #24342a); font-size: 11px; }
+.df-assistant-quiz-history button { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 10px; background: var(--background, #f7f9f7); color: var(--text-primary, #24342a); text-align: left; }
+.df-assistant-quiz-history button > span { display: grid; gap: 3px; }
+.df-assistant-quiz-history button small { color: var(--text-secondary, #69776d); font-size: 10px; font-weight: 400; }
+.df-assistant-quiz-history button b { color: #315b46; font-size: 11px; white-space: nowrap; }
