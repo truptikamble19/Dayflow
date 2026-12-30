@@ -12,6 +12,7 @@ const routineRoutes = require("./routes/routines");
 const aiRoutes = require("./routes/ai");
 const pulseRoutes = require("./routes/pulse");
 const pushRoutes = require("./routes/push");
+const healthRoutes = require("./routes/health");
 const startReminderScheduler = require("./utils/reminderScheduler");
 const jsonErrorHandler = require("./middleware/jsonErrorHandler");
 const corsErrorHandler = require("./middleware/corsErrorHandler");
@@ -69,13 +70,8 @@ if (vapidConfigured) {
   );
 }
 
-// Health Check
-app.get("/api/health", (req, res) => {
-  res.json({
-    status: "success",
-    message: "Dayflow API is running!"
-  });
-});
+// Health and readiness checks
+app.use("/api/health", healthRoutes);
 
 // API Routes
 app.use("/api/auth", authRoutes);
