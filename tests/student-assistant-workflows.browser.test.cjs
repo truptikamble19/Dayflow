@@ -100,6 +100,16 @@ test("Student Assistant profile, persistent chat, quiz and mock interview workfl
       } else {
         payload = { conversation: item };
       }
+    } else if (method === "DELETE" && /^\/assistant\/conversations\/[^/]+$/.test(pathName)) {
+      const id = pathName.split("/").pop();
+      const index = conversations.findIndex((entry) => entry.id === id);
+      if (index < 0) {
+        status = 404;
+        payload = { message: "Conversation not found." };
+      } else {
+        conversations.splice(index, 1);
+        payload = { success: true };
+      }
     } else if (method === "POST" && /^\/assistant\/conversations\/[^/]+\/messages$/.test(pathName)) {
       sentMessage = body.message;
       const id = pathName.split("/")[3];
@@ -260,5 +270,17 @@ test("Student Assistant profile, persistent chat, quiz and mock interview workfl
     return composer && !composer.disabled;
   });
   assert.equal(await page.getByText("A cell is the basic unit of life.").count(), 1);
+
+  // Deleting the active conversation must also lock the composer until the
+  // replacement conversation's messages have loaded.
+  delayedConversationId = "conversation-2";
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.getByRole("button", { name: /Delete conversation: Explain cells in simple terms/ }).click();
+  assert.equal(await composer.isDisabled(), true);
+  await page.waitForFunction(() => {
+    const activeComposer = document.querySelector('textarea[aria-label="Message the Student Assistant"]');
+    return activeComposer && !activeComposer.disabled;
+  });
+  assert.equal(await page.getByText("A cell is the basic unit of life.").count(), 0);
   assert.equal(await page.evaluate(() => localStorage.getItem("dayflow_token")), "student-assistant-ui-test-token");
 });
