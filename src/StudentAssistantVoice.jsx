@@ -59,7 +59,7 @@ function StudentAssistantVoice({ API, mode = "general", conversationId, onTransc
     const source = event?.source || "model";
     const transcriptId = `${source}:${event?.transcript_id || `fallback-${Date.now()}-${Math.random().toString(36).slice(2)}`}`;
     if (eventType === "output.transcript.start") {
-      activeCaptionsRef.current.set(transcriptId, { id: transcriptId, clientMessageId: `voice-${transcriptId}`, role: event.source === "user" ? "user" : "assistant", text: "" });
+      activeCaptionsRef.current.set(transcriptId, { id: transcriptId, clientMessageId: `voice-${interactionIdRef.current}-${transcriptId}`, role: event.source === "user" ? "user" : "assistant", text: "" });
     } else if (eventType === "output.transcript.delta" && event.transcription_type !== "interim") {
       const text = typeof event.text === "string" ? event.text : event.delta?.text;
       if (typeof text === "string" && text) {
