@@ -57,6 +57,7 @@ function StudentAssistant({ API }) {
   const [interviewFeedback, setInterviewFeedback] = useState([]);
   const [interviewSummary, setInterviewSummary] = useState(null);
   const [interviewHistory, setInterviewHistory] = useState([]);
+  const [interviewProgress, setInterviewProgress] = useState(null);
   const [interviewBusy, setInterviewBusy] = useState(false);
   const listRef = useRef(null);
   const inputRef = useRef(null);
@@ -112,10 +113,15 @@ function StudentAssistant({ API }) {
   }, [messages, sending]);
 
   async function loadInterviewHistory() {
-    const response = await fetch(`${API}/assistant/interviews`, { headers: headers() });
-    const data = await response.json();
-    if (!response.ok) throw new Error(data.message || "Unable to load interview history.");
-    setInterviewHistory(data.interviews || []);
+    const [historyResponse, progressResponse] = await Promise.all([
+      fetch(`${API}/assistant/interviews`, { headers: headers() }),
+      fetch(`${API}/assistant/interviews/progress`, { headers: headers() }),
+    ]);
+    const [historyData, progressData] = await Promise.all([historyResponse.json(), progressResponse.json()]);
+    if (!historyResponse.ok) throw new Error(historyData.message || "Unable to load interview history.");
+    if (!progressResponse.ok) throw new Error(progressData.message || "Unable to load interview progress.");
+    setInterviewHistory(historyData.interviews || []);
+    setInterviewProgress(progressData.progress);
   }
 
   async function createInterview(event) {
@@ -561,7 +567,8 @@ function StudentAssistant({ API }) {
                 </div>
               )}
               {learningProgress && (
-                <div className="df-assistant-progress"><strong>Learning progress</strong><span>{learningProgress.completedQuizzes} completed quizzes</span><span>{learningProgress.averageScore === null ? "No scores yet" : `Average score: ${learningProgress.averageScore}%`}</span></div>
+                <div className="df-assistant-progress"><strong>Learning progress</strong><span>{learningProgress.completedQuizzes} completed quizzes</span><span>{learningProgress.averageScore === null ? "No scores yet" : `Average score: ${learningProgress.averageScore}%`}</span>
+                  {learningProgress.weakAreas?.length > 0 && <span>Focus: {learningProgress.weakAreas.map((item) => item.topic).join(", ")}</span>}</div>
               )}
             </section>
           )}
@@ -602,6 +609,13 @@ function StudentAssistant({ API }) {
                     <div className="df-assistant-interview-summary"><Trophy size={22} /><div><strong>Interview complete · {interviewSummary.overallScore}/100</strong><span>{interviewSummary.answeredCount} answers reviewed. Your feedback is saved to your account.</span></div></div>
                   )}
                   {interview.status === "completed" && <button type="button" className="df-assistant-interview-restart" onClick={() => setInterview(null)}>Start another interview</button>}
+                </div>
+              )}
+              {interviewProgress && (
+                <div className="df-assistant-interview-progress">
+                  <span>{interviewProgress.completedInterviews} completed</span>
+                  <span>{interviewProgress.averageScore === null ? "No interview scores yet" : `Average: ${interviewProgress.averageScore}/100`}</span>
+                  {interviewProgress.focusAreas?.length > 0 && <span>Practise: {interviewProgress.focusAreas.map((item) => item.dimension === "domainKnowledge" ? "domain knowledge" : item.dimension).join(", ")}</span>}
                 </div>
               )}
               {interviewHistory.length > 0 && (
