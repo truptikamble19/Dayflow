@@ -45,8 +45,7 @@ function normalizeVoiceTranscript(incoming) {
       !item.text.trim() ||
       item.text.trim().length > 3000 ||
       clientMessageId.length < 8 ||
-      clientMessageId.length > 100 ||
-      !/^[a-zA-Z0-9._:-]+$/.test(clientMessageId)
+      clientMessageId.length > 100
     ) return null;
     messages.push({ clientMessageId, role: item.role, text: item.text.trim() });
   }
