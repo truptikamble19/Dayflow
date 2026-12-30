@@ -4,7 +4,6 @@ import {
   BookOpen,
   Bot,
   GraduationCap,
-  Mic,
   MessageCircle,
   Sparkles,
   UserRound,
@@ -44,7 +43,6 @@ function StudentAssistant({ API }) {
   const [profileOpen, setProfileOpen] = useState(false);
   const [profileSaving, setProfileSaving] = useState(false);
   const [profileMessage, setProfileMessage] = useState("");
-  const [voiceNotice, setVoiceNotice] = useState("Live voice calling is being built as the next part of the Student Assistant.");
   const [profileDraft, setProfileDraft] = useState({
     educationLevel: "Undergraduate",
     stream: "Other",
@@ -226,10 +224,7 @@ function StudentAssistant({ API }) {
             <div className="df-assistant-voice-icon"><Volume2 size={19} /></div>
             <strong>Talk naturally</strong>
             <p>Two-way, real-time voice conversations are the next build milestone.</p>
-            <button type="button" onClick={() => setVoiceNotice("Voice calling needs microphone permission and a secure, short-lived live-session token. The real-time voice connection is not enabled yet.")}>
-              <Mic size={15} /> Voice preview
-            </button>
-            <span className="df-assistant-voice-note">{voiceNotice}</span>
+            <span className="df-assistant-voice-note">Live two-way calling is the next milestone. It will request microphone access only when you start a call.</span>
           </div>
         </aside>
 
