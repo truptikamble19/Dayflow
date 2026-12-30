@@ -81,9 +81,10 @@ npm install
 npm run dev
 ```
 
-The API listens on port 5000 by default. Wait for the MongoDB connection success message and the server listening message. A health check is available at:
+The API listens on port 5000 by default. Wait for the MongoDB connection success message and the server listening message. Liveness and readiness checks are available at:
 
-`http://localhost:5000/api/health`
+- `http://localhost:5000/api/health` — confirms the API process is responding.
+- `http://localhost:5000/api/health/ready` — returns HTTP 200 only when MongoDB is connected; otherwise returns HTTP 503.
 
 ### 6. Start the frontend
 
