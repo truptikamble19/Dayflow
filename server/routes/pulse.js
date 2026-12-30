@@ -2,8 +2,28 @@
 const express = require("express");
 const User = require("../models/User");
 const protect = require("../middleware/authMiddleware");
+const { createRateLimiter } = require("../middleware/rateLimiter");
 
 const router = express.Router();
+
+// Manual refresh bypasses the shared feed cache and contacts Google News.
+// Bound it per authenticated account while leaving ordinary cached reads alone.
+const limitManualRefresh = createRateLimiter({
+  limit: 3,
+  windowMs: 5 * 60 * 1000,
+  getClientKey: (req) => req.userId || "unknown",
+  message: "Too many Pulse refresh requests. Please try again later.",
+});
+
+const isManualRefreshRequested = (req) => {
+  const queryString = String(req.originalUrl || "").split("?")[1] || "";
+  return new URLSearchParams(queryString).get("refresh") === "true";
+};
+
+const refreshRateLimit = (req, res, next) => {
+  if (!isManualRefreshRequested(req)) return next();
+  return limitManualRefresh(req, res, next);
+};
 
 const { createFeedCache } = require("../utils/pulseFeedCache");
 const { parseRSS } = require("../utils/pulseRSSParser");
@@ -119,7 +139,7 @@ async function fetchCategoryNews(category, profile) {
 }
 
 // Get personalized opportunities and updates.
-router.get("/opportunities", protect, async (req, res) => {
+router.get("/opportunities", protect, refreshRateLimit, async (req, res) => {
   try {
     const user = await User.findById(req.userId).select(
       "educationProfile"
@@ -151,7 +171,7 @@ router.get("/opportunities", protect, async (req, res) => {
         return categoryFeedCache.get(
           cacheKey,
           () => limitFeedFetch(() => fetchCategoryNews(category, profile)),
-          { forceRefresh: req.query.refresh === "true" }
+          { forceRefresh: isManualRefreshRequested(req) }
         );
       })
     );
