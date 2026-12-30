@@ -10,7 +10,8 @@ Dayflow is a full-stack productivity application for managing tasks, daily routi
 - **Daily routines:** manage recurring activities and record completion by date.
 - **Calendar and analytics:** review scheduled work and productivity activity.
 - **Smart Time Coach:** optional Gemini-generated suggestions. Suggestions are advisory; the user remains in control of task changes.
-- **Dayflow Pulse:** personalized news and opportunity feed based on the saved education profile.\n- **Student Assistant:** account-owned conversations for every supported education stream, guided learning/exam modes, scored adaptive quizzes, structured mock interviews, competency progress, and Gemini Live voice calls with saved transcripts.
+- **Dayflow Pulse:** personalized news and opportunity feed based on the saved education profile.
+- **Student Assistant:** account-owned conversations for every supported education stream, guided learning/exam modes, scored adaptive quizzes, structured mock interviews, competency progress, and Gemini Live voice calls with saved transcripts.
 - **Push reminders:** Web Push notifications for supported browsers when service-worker and VAPID configuration are available.
 
 ## Technology
@@ -27,7 +28,8 @@ Dayflow is a full-stack productivity application for managing tasks, daily routi
 - Node.js (use a current LTS release).
 - npm.
 - A MongoDB connection string.
-- Optional: Gemini API key for Smart Time Coach and Student Assistant text, quiz, and interview features.\n- Optional: paid-tier Gemini API access for real-time Student Assistant voice calls.
+- Optional: Gemini API key for Smart Time Coach and Student Assistant text, quiz, and interview features.
+- Optional: paid-tier Gemini API access for real-time Student Assistant voice calls.
 - Optional: VAPID key pair for server-originated push notifications.
 
 ## Local development
@@ -103,7 +105,8 @@ Vite normally serves the app at `http://localhost:5173`.
 - `TRUST_PROXY_HOPS` defaults to `0` (do not trust forwarded IP headers). If the API is deployed behind a known reverse proxy, set it to the exact number of trusted proxy hops in front of Node.js (commonly `1` for a single proxy). Do not set this based on guesswork: an incorrect value can let clients spoof their IP and bypass per-IP rate limits.
 - Login, registration, and Smart Time Coach rate limits are currently in-memory per server process. Use a shared rate-limit store before running multiple API instances so limits are enforced across the whole deployment. Manual Pulse refreshes are limited to three per account per five-minute window; ordinary cached feed reads are not subject to this refresh limit.
 - Web Push is optional. If VAPID values are absent, the backend starts with push disabled; push delivery requires all three backend VAPID values and the matching public key in the frontend.
-- Smart Time Coach and Student Assistant text, quiz, and interview features require `GEMINI_API_KEY`. If it is not configured, the core API still starts normally and the relevant endpoints respond with HTTP 503.\n- Student Assistant real-time voice uses the Gemini Live Interactions API and requires a paid-tier Gemini API key. The permanent key remains server-side; the browser receives a short-lived interaction-scoped token. Voice requires microphone permission and HTTPS or localhost. If Live access is unavailable, text chat, quizzes, and interviews remain usable.
+- Smart Time Coach and Student Assistant text, quiz, and interview features require `GEMINI_API_KEY`. If it is not configured, the core API still starts normally and the relevant endpoints respond with HTTP 503.
+- Student Assistant real-time voice uses the Gemini Live Interactions API and requires a paid-tier Gemini API key. The permanent key remains server-side; the browser receives a short-lived interaction-scoped token. Voice requires microphone permission and HTTPS or localhost. If Live access is unavailable, text chat, quizzes, and interviews remain usable.
 - Keep production secrets in the hosting provider's secret/environment settings, never in source code.
 
 ## Browser acceptance testing
