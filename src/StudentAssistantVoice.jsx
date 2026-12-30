@@ -158,7 +158,7 @@ function StudentAssistantVoice({ API, mode = "general", conversationId, onTransc
         // Chrome can end a continuous recognition service after a short pause.
         // Preserve the partial sentence and reopen recognition while the
         // silence window is still running, so the next word joins this turn.
-        restartTimerRef.current = window.setTimeout(startRecognition, 350);
+        restartTimerRef.current = window.setTimeout(startRecognition, Math.max(350, restartDelayRef.current));
         return;
       }
       // No speech was recognized; reopen the microphone for the next turn.
