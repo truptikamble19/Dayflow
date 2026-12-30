@@ -25,7 +25,6 @@ function ManualVoiceCheck() {
       }
       return originalFetch(input, init);
     };
-    window.localStorage.setItem("dayflow_token", "local-voice-device-check");
     return () => { window.fetch = originalFetch; };
   }, []);
 
@@ -36,6 +35,7 @@ function ManualVoiceCheck() {
       <p><strong>Before starting:</strong> open this page in the latest Chrome or Edge, allow microphone access, and make sure your speakers or headphones are on.</p>
       <StudentAssistantVoice
         API="/test-api"
+        authToken="local-voice-device-check"
         conversationId="local-device-check"
         onTranscriptSaved={(conversationId, messages) => {
           setTurns((current) => [...current, ...messages.map((item) => ({ ...item, conversationId }))]);
