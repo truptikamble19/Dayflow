@@ -42,7 +42,24 @@ test("returns a consistent JSON 400 response for malformed JSON request bodies",
   });
 });
 
-test("does not convert unrelated errors into malformed JSON responses", () => {
+test("returns a consistent JSON 413 response for oversized JSON request bodies", async () => {
+  await withServer(async (baseUrl) => {
+    const response = await fetch(`${baseUrl}/api/example`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ description: "x".repeat(110 * 1024) })
+    });
+
+    assert.equal(response.status, 413);
+    assert.match(response.headers.get("content-type"), /application\/json/);
+    assert.deepEqual(await response.json(), {
+      success: false,
+      message: "Request body is too large."
+    });
+  });
+});
+
+test("does not convert unrelated errors into request body errors", () => {
   const error = new Error("database unavailable");
   let forwardedError;
 
