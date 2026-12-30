@@ -106,6 +106,10 @@ Vite normally serves the app at `http://localhost:5173`.
 - Smart Time Coach requires `GEMINI_API_KEY`. If it is not configured, the core API still starts normally and the Smart Time Coach endpoint responds with HTTP 503. Smart Time Coach requests are limited to 10 per account per five-minute window.
 - Keep production secrets in the hosting provider's secret/environment settings, never in source code.
 
+## Production deployment
+
+See [the production deployment runbook](docs/deployment-readiness.md) for backend/frontend hosting commands, environment variables, CORS and proxy configuration, health checks, push setup, scaling constraints, and rollback guidance. Production deployment has not yet been performed or verified.
+
 ## Task and routine API pagination
 
 The task and routine list endpoints support optional pagination:
