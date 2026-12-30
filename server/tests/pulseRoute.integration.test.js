@@ -581,7 +581,7 @@ test("Pulse manual refresh is limited per account without restricting normal cac
     return {
       ok: true,
       status: 200,
-      text: async () => "<rss version=\\"2.0\\"><channel></channel></rss>"
+      text: async () => '<rss version="2.0"><channel></channel></rss>'
     };
   };
 
