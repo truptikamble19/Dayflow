@@ -1,0 +1,245 @@
+const { test, before, after } = require("node:test");
+const assert = require("node:assert/strict");
+const { spawn } = require("node:child_process");
+const path = require("node:path");
+const { chromium } = require("playwright");
+
+const root = path.resolve(__dirname, "..");
+const origin = "http://127.0.0.1:4180";
+let server;
+let browser;
+let page;
+
+before(async () => {
+  server = spawn(process.execPath, [
+    path.join(root, "node_modules", "vite", "bin", "vite.js"),
+    "--host", "127.0.0.1",
+    "--port", "4180",
+    "--strictPort",
+  ], { cwd: root, stdio: "ignore" });
+  browser = await chromium.launch({ headless: true });
+  page = await browser.newPage();
+  page.setDefaultTimeout(7000);
+  page.setDefaultNavigationTimeout(7000);
+  await page.addInitScript(() => localStorage.setItem("dayflow_token", "student-assistant-ui-test-token"));
+  let ready = false;
+  for (let attempt = 0; attempt < 40; attempt += 1) {
+    try {
+      await page.goto(`${origin}/tests/student-assistant-ui-harness.html`, { waitUntil: "domcontentloaded", timeout: 1500 });
+      ready = true;
+      break;
+    } catch {
+      await new Promise((resolve) => setTimeout(resolve, 250));
+    }
+  }
+  assert.equal(ready, true, "Vite Student Assistant harness should become available");
+});
+
+after(async () => {
+  await browser?.close();
+  server?.kill();
+});
+
+test("Student Assistant profile, persistent chat, quiz and mock interview workflows work end to end", async () => {
+  const profile = {
+    educationLevel: "Undergraduate",
+    stream: "Science & Research",
+    specialization: "Biology",
+    skills: ["Research"],
+    learningGoals: ["Prepare for exams"],
+    targetRole: "Research assistant",
+    preferredLearningStyle: "balanced",
+    preferredCategories: ["Industry News"],
+    preferredRegion: "India",
+  };
+  const conversations = [];
+  let conversationSequence = 0;
+  let savedProfile = null;
+  let sentMessage = "";
+  let submittedAnswers = null;
+  let quizCreated = false;
+  let interviewCreated = false;
+  let interviewAnswered = false;
+
+  await page.route("**/test-api/**", async (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    const method = request.method();
+    const pathName = url.pathname.replace("/test-api", "");
+    const body = request.postDataJSON?.() || {};
+    let status = 200;
+    let payload = {};
+
+    if (method === "GET" && pathName === "/auth/education-profile") {
+      payload = { success: true, educationProfile: savedProfile || profile };
+    } else if (method === "PUT" && pathName === "/auth/education-profile") {
+      savedProfile = { ...profile, ...body };
+      payload = { success: true, educationProfile: savedProfile };
+    } else if (method === "GET" && pathName === "/assistant/conversations") {
+      payload = { conversations };
+    } else if (method === "POST" && pathName === "/assistant/conversations") {
+      const item = {
+        id: `conversation-${++conversationSequence}`,
+        title: "New conversation",
+        mode: body.mode || "general",
+        messages: [],
+      };
+      conversations.unshift(item);
+      payload = { conversation: item };
+      status = 201;
+    } else if (method === "GET" && /^\/assistant\/conversations\/[^/]+$/.test(pathName)) {
+      const id = pathName.split("/").pop();
+      const item = conversations.find((entry) => entry.id === id);
+      if (!item) {
+        status = 404;
+        payload = { message: "Conversation not found." };
+      } else {
+        payload = { conversation: item };
+      }
+    } else if (method === "POST" && /^\/assistant\/conversations\/[^/]+\/messages$/.test(pathName)) {
+      sentMessage = body.message;
+      const id = pathName.split("/")[3];
+      const item = conversations.find((entry) => entry.id === id);
+      if (item) {
+        item.messages.push({ id: "user-1", role: "user", text: body.message });
+        item.messages.push({ id: "assistant-1", role: "assistant", text: "A cell is the basic unit of life." });
+        item.title = body.message.slice(0, 72);
+      }
+      payload = { reply: "A cell is the basic unit of life." };
+    } else if (method === "GET" && pathName === "/assistant/assessments/progress") {
+      payload = { progress: { completedQuizzes: quizCreated ? 1 : 0, averageScore: quizCreated ? 80 : null, weakAreas: [], recentAttempts: [] } };
+    } else if (method === "POST" && pathName === "/assistant/assessments/quizzes") {
+      quizCreated = true;
+      payload = {
+        quiz: {
+          id: "quiz-1",
+          topic: body.topic,
+          difficulty: "easy",
+          status: "in-progress",
+          questions: Array.from({ length: 5 }, (_, index) => ({
+            prompt: `Biology question ${index + 1}?`,
+            options: ["Option A", "Option B", "Option C", "Option D"],
+          })),
+        },
+      };
+      status = 201;
+    } else if (method === "POST" && pathName === "/assistant/assessments/quizzes/quiz-1/submit") {
+      submittedAnswers = body.answers;
+      payload = {
+        result: {
+          score: 80,
+          correct: 4,
+          total: 5,
+          review: Array.from({ length: 5 }, (_, index) => ({
+            prompt: `Biology question ${index + 1}?`,
+            options: ["Option A", "Option B", "Option C", "Option D"],
+            selectedOption: body.answers[index],
+            correctAnswer: 0,
+            isCorrect: index < 4,
+            explanation: "This explanation teaches the underlying concept.",
+          })),
+        },
+      };
+    } else if (method === "GET" && pathName === "/assistant/interviews") {
+      payload = { interviews: interviewCreated ? [{
+        id: "interview-1",
+        role: "Research assistant",
+        stream: "Science & Research",
+        status: interviewAnswered ? "completed" : "in-progress",
+        answeredCount: interviewAnswered ? 1 : 0,
+        questionCount: 5,
+        overallScore: interviewAnswered ? 84 : null,
+      }] : [] };
+    } else if (method === "GET" && pathName === "/assistant/interviews/progress") {
+      payload = { progress: { completedInterviews: interviewAnswered ? 1 : 0, averageScore: interviewAnswered ? 84 : null, focusAreas: [] } };
+    } else if (method === "POST" && pathName === "/assistant/interviews") {
+      interviewCreated = true;
+      payload = {
+        interview: {
+          id: "interview-1",
+          role: body.role,
+          stream: "Science & Research",
+          status: "in-progress",
+          questionCount: 5,
+          answeredCount: 0,
+          currentQuestion: { question: "How would you investigate a research question?", competency: "Research methods", difficulty: "introductory" },
+        },
+      };
+      status = 201;
+    } else if (method === "POST" && pathName === "/assistant/interviews/interview-1/respond") {
+      interviewAnswered = true;
+      payload = {
+        evaluation: {
+          score: 84,
+          clarity: 4,
+          structure: 4,
+          domainKnowledge: 4,
+          communication: 5,
+          strengths: ["Clear research approach."],
+          improvements: ["Add a measurable example."],
+          feedback: "A clear and well-structured answer.",
+        },
+        nextQuestion: null,
+        completed: true,
+        overallScore: 84,
+        answeredCount: 1,
+        questionCount: 5,
+      };
+    } else {
+      status = 404;
+      payload = { message: `Unexpected test request: ${method} ${pathName}` };
+    }
+
+    await route.fulfill({
+      status,
+      contentType: "application/json",
+      body: JSON.stringify(payload),
+    });
+  });
+
+  await page.goto(`${origin}/tests/student-assistant-ui-harness.html`);
+  await page.getByRole("heading", { name: "Student Assistant" }).waitFor();
+  await page.getByRole("textbox", { name: "Message the Student Assistant" }).waitFor();
+
+  await page.getByRole("button", { name: "Edit profile" }).click();
+  await page.getByLabel("Stream").selectOption("Arts & Humanities");
+  await page.getByLabel("Subject / specialization").fill("Psychology");
+  await page.getByLabel("Skills (comma separated)").fill("Research, Writing");
+  await page.getByLabel("Learning goals (comma separated)").fill("Prepare for finals");
+  await page.getByLabel("Career / target role").fill("Psychologist");
+  await page.getByLabel("Learning preference").selectOption("examples-first");
+  await page.getByRole("button", { name: "Save profile" }).click();
+  await page.getByText("Your learning profile has been saved.").waitFor();
+  assert.equal(savedProfile.stream, "Arts & Humanities");
+  assert.equal(savedProfile.preferredLearningStyle, "examples-first");
+  assert.deepEqual(savedProfile.skills, ["Research", "Writing"]);
+
+  const composer = page.getByRole("textbox", { name: "Message the Student Assistant" });
+  await composer.fill("Explain cells in simple terms.");
+  await page.getByRole("button", { name: "Send message" }).click();
+  await page.getByText("A cell is the basic unit of life.").waitFor();
+  assert.equal(sentMessage, "Explain cells in simple terms.");
+
+  await page.getByRole("button", { name: /Adaptive quiz/ }).click();
+  await page.getByRole("textbox", { name: "Quiz topic" }).fill("Cell biology");
+  await page.getByRole("button", { name: "Create quiz" }).click();
+  await page.getByText("Biology question 1?").waitFor();
+  assert.equal(await page.locator(".df-assistant-quiz-question").count(), 5);
+  for (let index = 0; index < 5; index += 1) {
+    await page.locator(".df-assistant-quiz-question").nth(index).locator('input[type="radio"]').first().check();
+  }
+  await page.getByRole("button", { name: "Submit answers" }).click();
+  await page.getByText("80%", { exact: true }).waitFor();
+  assert.deepEqual(submittedAnswers, [0, 0, 0, 0, 0]);
+
+  await page.getByRole("button", { name: /Mock interview/ }).click();
+  await page.getByLabel("Target role or discipline").fill("Research assistant");
+  await page.getByRole("button", { name: "Start mock interview" }).click();
+  await page.getByText("How would you investigate a research question?").waitFor();
+  await page.getByLabel("Your mock interview answer").fill("I would define the question, review existing evidence, choose a method and document the results.");
+  await page.getByRole("button", { name: "Submit answer" }).click();
+  await page.getByText("Interview complete · 84/100").waitFor();
+  await page.getByText("A clear and well-structured answer.").waitFor();
+  assert.equal(interviewAnswered, true);
+  assert.equal(await page.evaluate(() => localStorage.getItem("dayflow_token")), "student-assistant-ui-test-token");
+});
