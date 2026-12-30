@@ -17,6 +17,7 @@ function StudentAssistantVoice({ API, mode = "general", conversationId, onTransc
   const [error, setError] = useState("");
   const [captions, setCaptions] = useState([]);
   const [speaking, setSpeaking] = useState(false);
+  const [thinking, setThinking] = useState(false);
   const recognitionRef = useRef(null);
   const recognitionActiveRef = useRef(false);
   const phaseRef = useRef("offline");
@@ -25,6 +26,7 @@ function StudentAssistantVoice({ API, mode = "general", conversationId, onTransc
   const mountedRef = useRef(true);
   const callConversationIdRef = useRef("");
   const restartTimerRef = useRef(null);
+  const restartDelayRef = useRef(500);
   const captionsRef = useRef([]);
 
   function changePhase(next) {
@@ -71,7 +73,10 @@ function StudentAssistantVoice({ API, mode = "general", conversationId, onTransc
     recognition.maxAlternatives = 1;
     recognitionRef.current = recognition;
 
-    recognition.onstart = () => { recognitionActiveRef.current = true; };
+    recognition.onstart = () => {
+      recognitionActiveRef.current = true;
+      restartDelayRef.current = 500;
+    };
     recognition.onresult = (event) => {
       const phrases = [];
       for (let index = event.resultIndex; index < event.results.length; index += 1) {
@@ -83,9 +88,16 @@ function StudentAssistantVoice({ API, mode = "general", conversationId, onTransc
     };
     recognition.onerror = (event) => {
       if (event.error === "not-allowed" || event.error === "service-not-allowed") {
-        setError("Microphone permission or browser speech access was denied. Allow microphone access and try again.");
-        changePhase("offline");
-        stopRecognition();
+        setError("Microphone permission or browser speech access was denied. Allow microphone access and start a new call.");
+        stopCallAfterRecognitionError();
+      } else if (event.error === "audio-capture") {
+        setError("No working microphone was found. Connect or enable a microphone, then start a new call.");
+        stopCallAfterRecognitionError();
+      } else if (event.error === "language-not-supported") {
+        setError("This browser does not support speech recognition for the selected language. Choose another language and try again.");
+        stopCallAfterRecognitionError();
+      } else if (event.error === "network") {
+        setError("The browser speech service is temporarily unavailable. Dayflow will retry automatically.");
       } else if (event.error !== "no-speech" && event.error !== "aborted") {
         setError("Speech recognition was interrupted. Try speaking again or use the text chat.");
       }
@@ -94,7 +106,9 @@ function StudentAssistantVoice({ API, mode = "general", conversationId, onTransc
       recognitionActiveRef.current = false;
       if (recognitionRef.current === recognition) recognitionRef.current = null;
       if (phaseRef.current === "connected" && !mutedRef.current && !busyRef.current) {
-        restartTimerRef.current = window.setTimeout(startRecognition, 250);
+        const delay = restartDelayRef.current;
+        restartDelayRef.current = Math.min(restartDelayRef.current * 2, 8000);
+        restartTimerRef.current = window.setTimeout(startRecognition, delay);
       }
     };
     recognitionActiveRef.current = true;
@@ -104,6 +118,18 @@ function StudentAssistantVoice({ API, mode = "general", conversationId, onTransc
       recognitionActiveRef.current = false;
       recognitionRef.current = null;
     }
+  }
+
+  function stopCallAfterRecognitionError() {
+    stopRecognition();
+    if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+    busyRef.current = false;
+    if (mountedRef.current) {
+      setSpeaking(false);
+      setThinking(false);
+    }
+    callConversationIdRef.current = "";
+    changePhase("offline");
   }
 
   function speakReply(text) {
@@ -122,10 +148,18 @@ function StudentAssistantVoice({ API, mode = "general", conversationId, onTransc
       item.lang?.toLowerCase().startsWith(language.slice(0, 2).toLowerCase())
     );
     if (voice) utterance.voice = voice;
-    utterance.onstart = () => { if (mountedRef.current) setSpeaking(true); };
+    utterance.onstart = () => {
+      if (mountedRef.current) {
+        setSpeaking(true);
+        setThinking(false);
+      }
+    };
     utterance.onend = () => {
       busyRef.current = false;
-      if (mountedRef.current) setSpeaking(false);
+      if (mountedRef.current) {
+        setSpeaking(false);
+        setThinking(false);
+      }
       startRecognition();
     };
     utterance.onerror = () => {
@@ -139,6 +173,7 @@ function StudentAssistantVoice({ API, mode = "general", conversationId, onTransc
   async function sendSpokenMessage(text) {
     if (busyRef.current || phaseRef.current !== "connected") return;
     busyRef.current = true;
+    if (mountedRef.current) setThinking(true);
     stopRecognition();
     addCaption("user", text);
     const targetConversationId = callConversationIdRef.current;
@@ -161,6 +196,7 @@ function StudentAssistantVoice({ API, mode = "general", conversationId, onTransc
       speakReply(data.reply);
     } catch (requestError) {
       busyRef.current = false;
+      if (mountedRef.current) setThinking(false);
       setError(requestError.message || "Unable to send your spoken message.");
       startRecognition();
     }
@@ -211,6 +247,7 @@ function StudentAssistantVoice({ API, mode = "general", conversationId, onTransc
     if ("speechSynthesis" in window) window.speechSynthesis.cancel();
     busyRef.current = false;
     setSpeaking(false);
+    setThinking(false);
     callConversationIdRef.current = "";
     changePhase("offline");
   }
@@ -238,7 +275,7 @@ function StudentAssistantVoice({ API, mode = "general", conversationId, onTransc
           <strong>Voice conversation</strong>
           <span>Speak naturally · hear replies · live captions</span>
         </div>
-        <span className={`df-assistant-voice-status ${phase}`}>{active ? (speaking ? "Speaking" : "Listening") : "Ready"}</span>
+        <span className={`df-assistant-voice-status ${phase}`}>{active ? (muted ? "Muted" : speaking ? "Speaking" : thinking ? "Thinking" : "Listening") : "Ready"}</span>
       </div>
       {!active && (
         <label className="df-assistant-voice-language">Spoken language
