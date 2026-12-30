@@ -163,3 +163,22 @@ test("switching conversations ends the old voice call", async () => {
   await page.getByRole("button", { name: "Switch test conversation" }).click();
   await page.getByText("Ready", { exact: true }).waitFor();
 });
+
+test("manual device-check page renders and uses its local sample reply", async () => {
+  await page.goto(`${origin}/tests/student-assistant-voice-manual.html`, { waitUntil: "domcontentloaded" });
+  await page.getByRole("heading", { name: "Dayflow voice device check" }).waitFor();
+  await page.getByRole("button", { name: "Start voice conversation" }).click();
+  await page.waitForFunction(() => window.__recognizers.length === 1, null, { timeout: 5000 });
+  await page.evaluate(() => window.__recognizers[0].emitFinal("Can you hear me?"));
+  await page.getByText(/I heard you clearly/, { exact: false }).waitFor();
+  await page.getByText(/Local mock reply ready/, { exact: false }).waitFor();
+  const result = await page.evaluate(() => ({
+    savedRoles: window.__voiceSavedTurns.flatMap((turn) => turn.messages.map((message) => message.role)),
+    requestUrl: window.__lastVoiceRequest?.url || "",
+    spoken: window.__utterances.map((utterance) => utterance.text),
+  }));
+  assert.deepEqual(result.savedRoles, ["user", "assistant"]);
+  assert.equal(result.requestUrl, "");
+  assert.match(result.spoken[0], /I heard you clearly/);
+  await page.getByRole("button", { name: "End call" }).click();
+});
