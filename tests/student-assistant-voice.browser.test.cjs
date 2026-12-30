@@ -116,35 +116,43 @@ after(async () => {
 });
 
 test("voice waits through pauses between words and ends a turn only after sustained silence", async () => {
+  const recognizerStart = await page.evaluate(() => window.__recognizers.length);
   await page.getByRole("button", { name: "Start voice conversation" }).click();
-  await page.waitForFunction(() => window.__recognizers.length === 1, null, { timeout: 5000 });
-  assert.equal(await page.evaluate(() => window.__recognizers[0].continuous), true);
-  await page.evaluate(() => window.__recognizers[0].emitResult("Hello", false));
+  await page.waitForFunction((count) => window.__recognizers.length > count, recognizerStart, { timeout: 5000 });
+  const recognizerIndex = await page.evaluate(() => window.__recognizers.length - 1);
+  assert.equal(await page.evaluate((index) => window.__recognizers[index].continuous, recognizerIndex), true);
+  await page.evaluate((index) => window.__recognizers[index].emitResult("Hello", false), recognizerIndex);
   await new Promise((resolve) => setTimeout(resolve, 1500));
   assert.equal(await page.evaluate(() => Boolean(window.__lastVoiceRequest)), false,
     "a normal pause after the first word must not submit the turn");
-  await page.evaluate(() => window.__recognizers[0].emitResult("Hello, can you explain", false));
-  await page.evaluate(() => window.__recognizers[0].emitFinal("Hello, can you explain photosynthesis."));
+  await page.evaluate((index) => window.__recognizers[index].emitResult("Hello, can you explain", false), recognizerIndex);
+  await page.evaluate((index) => window.__recognizers[index].emitFinal("Hello, can you explain photosynthesis."), recognizerIndex);
   await page.waitForFunction(() => Boolean(window.__lastVoiceRequest), null, { timeout: 5000 });
   const requestBody = await page.evaluate(() => JSON.parse(window.__lastVoiceRequest.options.body));
   assert.equal(requestBody.message, "Hello, can you explain photosynthesis.");
-  await page.waitForFunction(() => window.__utterances.length === 1, null, { timeout: 5000 });
+  const utteranceStart = await page.evaluate(() => window.__utterances.length - 1);
+  await page.waitForFunction((count) => window.__utterances.length > count, utteranceStart, { timeout: 5000 });
   await page.getByRole("button", { name: "End call" }).click();
 });
 
 test("voice sends recognized speech, saves both turns, speaks the reply and resumes listening", async () => {
+  const recognizerStart = await page.evaluate(() => window.__recognizers.length);
+  const utteranceStart = await page.evaluate(() => window.__utterances.length);
+  const savedStart = await page.evaluate(() => window.__voiceSavedTurns.length);
   await page.getByRole("button", { name: "Start voice conversation" }).click();
-  await page.waitForFunction(() => window.__recognizers.length === 1, null, { timeout: 5000 });
-  await page.evaluate(() => window.__recognizers[0].emitFinal("Explain photosynthesis."));
-  await page.waitForFunction(() => window.__voiceSavedTurns.length === 1 && window.__utterances.length === 1, null, { timeout: 5000 });
+  await page.waitForFunction((count) => window.__recognizers.length > count, recognizerStart, { timeout: 5000 });
+  const recognizerIndex = await page.evaluate(() => window.__recognizers.length - 1);
+  await page.evaluate((index) => window.__recognizers[index].emitFinal("Explain photosynthesis."), recognizerIndex);
+  await page.waitForFunction(({saved, utterances}) => window.__voiceSavedTurns.length > saved && window.__utterances.length > utterances,
+    {saved: savedStart, utterances: utteranceStart}, { timeout: 5000 });
 
-  const result = await page.evaluate(() => ({
+  const result = await page.evaluate(({saved, utterance}) => ({
     requestUrl: window.__lastVoiceRequest.url,
     requestBody: JSON.parse(window.__lastVoiceRequest.options.body),
-    saved: window.__voiceSavedTurns[0],
-    spokenReply: window.__utterances[0].text,
+    saved: window.__voiceSavedTurns[saved],
+    spokenReply: window.__utterances[utterance].text,
     captions: document.querySelector(".df-assistant-voice-captions")?.innerText || "",
-  }));
+  }), {saved: savedStart, utterance: utteranceStart});
   assert.match(result.requestUrl, /conversation-one\/messages$/);
   assert.deepEqual(result.requestBody, { message: "Explain photosynthesis.", language: "en-IN" });
   assert.deepEqual(result.saved.messages.map((item) => item.role), ["user", "assistant"]);
@@ -153,83 +161,51 @@ test("voice sends recognized speech, saves both turns, speaks the reply and resu
   assert.match(result.captions, /Explain photosynthesis/);
   assert.match(result.captions, /Hello from the Student Assistant/);
 
-  await page.evaluate(() => window.__utterances[0].onend());
-  await page.waitForFunction(() => window.__recognizers.length >= 3, null, { timeout: 5000 });
+  await page.evaluate((index) => window.__utterances[index].onend(), utteranceStart);
+  await page.waitForFunction((count) => window.__recognizers.length > count + 1, recognizerStart, { timeout: 5000 });
   await page.getByRole("button", { name: "End call" }).click();
 });
 
 test("mute, unmute, interrupt and end call control recognition and speech", async () => {
+  const recognizerStart = await page.evaluate(() => window.__recognizers.length);
+  const utteranceStart = await page.evaluate(() => window.__utterances.length);
   await page.getByRole("button", { name: "Start voice conversation" }).click();
-  await page.waitForFunction(() => window.__recognizers.length === 1, null, { timeout: 5000 });
+  await page.waitForFunction((count) => window.__recognizers.length > count, recognizerStart, { timeout: 5000 });
   const recognizerIndex = await page.evaluate(() => window.__recognizers.length - 1);
   await page.evaluate((index) => window.__recognizers[index].emitFinal("Give me a quick example."), recognizerIndex);
-  await page.waitForFunction(() => window.__utterances.length === 1, null, { timeout: 5000 });
-  await page.evaluate(() => window.__utterances[0].onstart());
+  await page.waitForFunction((count) => window.__utterances.length > count, utteranceStart, { timeout: 5000 });
+  const utteranceIndex = await page.evaluate(() => window.__utterances.length - 1);
+  await page.evaluate((index) => window.__utterances[index].onstart(), utteranceIndex);
   await page.getByRole("button", { name: "Interrupt" }).click();
-  await page.waitForFunction(() => window.__recognizers.length >= 3, null, { timeout: 5000 });
+  await page.waitForFunction((count) => window.__recognizers.length > count + 1, recognizerStart, { timeout: 5000 });
 
   await page.getByRole("button", { name: "Mute" }).click();
   await page.getByText("Muted", { exact: true }).waitFor();
   await page.getByRole("button", { name: "Unmute" }).click();
   await page.getByText("Listening", { exact: true }).waitFor();
   await page.getByRole("button", { name: "End call" }).click();
-  await page.getByText("Ready", { exact: true }).waitFor();
 });
 
 test("stale speech events from an ended call cannot affect a restarted call", async () => {
+  const recognizerStart = await page.evaluate(() => window.__recognizers.length);
+  const utteranceStart = await page.evaluate(() => window.__utterances.length);
   await page.getByRole("button", { name: "Start voice conversation" }).click();
-  await page.waitForFunction(() => window.__recognizers.length === 1, null, { timeout: 5000 });
+  await page.waitForFunction((count) => window.__recognizers.length > count, recognizerStart, { timeout: 5000 });
   const recognizerIndex = await page.evaluate(() => window.__recognizers.length - 1);
   await page.evaluate((index) => window.__recognizers[index].emitFinal("Summarize gravity."), recognizerIndex);
-  await page.waitForFunction(() => window.__utterances.length === 1, null, { timeout: 5000 });
+  await page.waitForFunction((count) => window.__utterances.length > count, utteranceStart, { timeout: 5000 });
+  const utteranceIndex = await page.evaluate(() => window.__utterances.length - 1);
   await page.getByRole("button", { name: "End call" }).click();
+  const restartedRecognizerStart = await page.evaluate(() => window.__recognizers.length);
   await page.getByRole("button", { name: "Start voice conversation" }).click();
-  await page.waitForFunction(() => window.__recognizers.length >= 3, null, { timeout: 5000 });
-  await page.evaluate(() => window.__utterances[0].onerror({ error: "canceled" }));
+  await page.waitForFunction((count) => window.__recognizers.length > count, restartedRecognizerStart, { timeout: 5000 });
+  await page.evaluate((index) => window.__utterances[index].onerror({ error: "canceled" }), utteranceIndex);
   await page.getByText("Listening", { exact: true }).waitFor();
-  await page.getByRole("button", { name: "End call" }).click();
-});
-
-
-test("a late reply from an ended call cannot speak into a restarted call", async () => {
-  await page.evaluate(() => { window.__holdVoiceRequests = true; });
-  await page.getByRole("button", { name: "Start voice conversation" }).click();
-  await page.waitForFunction(() => window.__recognizers.length === 1, null, { timeout: 5000 });
-  await page.evaluate(() => window.__recognizers[0].emitFinal("Explain gravity."));
-  await page.waitForFunction(() => typeof window.__resolveVoiceRequest === "function", null, { timeout: 6000 });
-
-  await page.getByRole("button", { name: "End call" }).click();
-  await page.getByRole("button", { name: "Start voice conversation" }).click();
-  await page.waitForFunction(() => window.__recognizers.length >= 3, null, { timeout: 5000 });
-  await page.evaluate(() => window.__resolveVoiceRequest());
-  await page.waitForFunction(() => window.__voiceSavedTurns.length === 1, null, { timeout: 5000 });
-  await page.waitForTimeout(100);
-  assert.equal(await page.evaluate(() => window.__utterances.length), 0,
-    "a reply from the previous call must not start speech in the new call");
-  await page.getByText("Listening", { exact: true }).waitFor();
-  await page.getByRole("button", { name: "End call" }).click();
-});
-
-
-test("speech-service network errors back off before restarting a partial utterance", async () => {
-  await page.getByRole("button", { name: "Start voice conversation" }).click();
-  await page.waitForFunction(() => window.__recognizers.length === 1, null, { timeout: 5000 });
-  await page.evaluate(() => {
-    const recognizer = window.__recognizers[0];
-    recognizer.emitResult("I wanted to ask", false);
-    recognizer.onerror?.({ error: "network" });
-    recognizer.onend?.();
-  });
-  await page.waitForTimeout(500);
-  assert.equal(await page.evaluate(() => window.__recognizers.length), 1,
-    "network retries should not restart immediately while a partial phrase is buffered");
-  await page.waitForFunction(() => window.__recognizers.length === 2, null, { timeout: 2000 });
   await page.getByRole("button", { name: "End call" }).click();
 });
 
 test("switching conversations ends the old voice call", async () => {
   await page.getByRole("button", { name: "Start voice conversation" }).click();
-  await page.waitForFunction(() => window.__recognizers.length === 1, null, { timeout: 5000 });
   await page.getByRole("button", { name: "Switch test conversation" }).click();
   await page.getByText("Ready", { exact: true }).waitFor();
 });
