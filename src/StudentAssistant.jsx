@@ -1,36 +1,28 @@
 import { useEffect, useRef, useState } from "react";
 import {
-  ArrowUp,
-  BookOpen,
-  Bot,
-  GraduationCap,
-  MessageCircle,
-  Sparkles,
-  UserRound,
-  Volume2,
+  ArrowUp, BookOpen, Bot, ChevronRight, GraduationCap, MessageCircle,
+  Plus, Sparkles, Trash2, UserRound, Volume2,
 } from "lucide-react";
 import "./StudentAssistant.css";
 
 const STREAMS = [
-  "Engineering & Technology",
-  "Medical & Healthcare",
-  "Business & Commerce",
-  "Law & Political Science",
-  "Science & Research",
-  "Arts & Humanities",
-  "Education",
-  "Other",
+  "Engineering & Technology", "Medical & Healthcare", "Business & Commerce",
+  "Law & Political Science", "Science & Research", "Arts & Humanities",
+  "Education", "Other",
 ];
-
 const LEVELS = ["School", "Undergraduate", "Postgraduate", "Doctoral", "Other"];
-
-const STARTERS = [
-  { icon: BookOpen, title: "Teach me a topic", prompt: "Teach me a topic from the basics. First ask what subject and topic I want to learn." },
-  { icon: GraduationCap, title: "Prepare for an exam", prompt: "Help me prepare for an upcoming exam. Ask me the subject, topics and exam date, then make a focused revision plan." },
-  { icon: MessageCircle, title: "Practise an interview", prompt: "Conduct a realistic mock interview for my field. Ask one question at a time and give me constructive feedback." },
-  { icon: Sparkles, title: "Test my knowledge", prompt: "Create a short adaptive quiz based on my education level and subject. Ask one question at a time." },
+const MODES = [
+  { id: "learn", label: "Learn a topic", icon: BookOpen, description: "Understand concepts step by step." },
+  { id: "exam", label: "Exam preparation", icon: GraduationCap, description: "Plan revision and practise your syllabus." },
+  { id: "quiz", label: "Adaptive quiz", icon: Sparkles, description: "One question at a time, with feedback." },
+  { id: "interview", label: "Mock interview", icon: MessageCircle, description: "Practise role-specific interview questions." },
+  { id: "general", label: "Ask anything", icon: Bot, description: "Get help with learning and career questions." },
 ];
-
+const emptyProfile = {
+  educationLevel: "Undergraduate", stream: "Other", specialization: "",
+  skills: [], learningGoals: [], targetRole: "", preferredLearningStyle: "balanced",
+};
+const splitList = (value) => value.split(",").map((item) => item.trim()).filter(Boolean).slice(0, 20);
 const createMessageId = () => `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 
 function StudentAssistant({ API }) {
@@ -38,46 +30,56 @@ function StudentAssistant({ API }) {
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
-  const [profile, setProfile] = useState(null);
+  const [profile, setProfile] = useState(emptyProfile);
+  const [profileDraft, setProfileDraft] = useState(emptyProfile);
   const [profileLoading, setProfileLoading] = useState(true);
   const [profileOpen, setProfileOpen] = useState(false);
   const [profileSaving, setProfileSaving] = useState(false);
   const [profileMessage, setProfileMessage] = useState("");
-  const [profileDraft, setProfileDraft] = useState({
-    educationLevel: "Undergraduate",
-    stream: "Other",
-    specialization: "",
-  });
+  const [conversations, setConversations] = useState([]);
+  const [conversationId, setConversationId] = useState("");
+  const [conversationLoading, setConversationLoading] = useState(true);
+  const [mode, setMode] = useState("general");
   const listRef = useRef(null);
   const inputRef = useRef(null);
-
   const token = () => localStorage.getItem("dayflow_token");
+  const headers = () => ({ Authorization: `Bearer ${token() || ""}`, "Content-Type": "application/json" });
 
   useEffect(() => {
     let cancelled = false;
-    async function loadProfile() {
+    async function initialize() {
       setProfileLoading(true);
+      setConversationLoading(true);
       try {
-        const response = await fetch(`${API}/auth/education-profile`, {
-          headers: { Authorization: `Bearer ${token() || ""}` },
-        });
-        const data = await response.json();
-        if (!response.ok) throw new Error(data.message || "Unable to load your student profile.");
+        const [profileResponse, listResponse] = await Promise.all([
+          fetch(`${API}/auth/education-profile`, { headers: headers() }),
+          fetch(`${API}/assistant/conversations`, { headers: headers() }),
+        ]);
+        const [profileData, listData] = await Promise.all([profileResponse.json(), listResponse.json()]);
+        if (!profileResponse.ok) throw new Error(profileData.message || "Unable to load your student profile.");
+        if (!listResponse.ok) throw new Error(listData.message || "Unable to load saved conversations.");
         if (cancelled) return;
-        const nextProfile = data.educationProfile || {};
+        const nextProfile = { ...emptyProfile, ...(profileData.educationProfile || {}) };
         setProfile(nextProfile);
         setProfileDraft({
-          educationLevel: nextProfile.educationLevel || "Undergraduate",
-          stream: nextProfile.stream || "Other",
-          specialization: nextProfile.specialization || "",
+          ...nextProfile,
+          skills: Array.isArray(nextProfile.skills) ? nextProfile.skills.join(", ") : "",
+          learningGoals: Array.isArray(nextProfile.learningGoals) ? nextProfile.learningGoals.join(", ") : "",
         });
+        const items = listData.conversations || [];
+        setConversations(items);
+        if (items.length) await openConversation(items[0].id, cancelled);
+        else await createConversation("general", cancelled);
       } catch (loadError) {
-        if (!cancelled) setProfileMessage(loadError.message);
+        if (!cancelled) setError(loadError.message);
       } finally {
-        if (!cancelled) setProfileLoading(false);
+        if (!cancelled) {
+          setProfileLoading(false);
+          setConversationLoading(false);
+        }
       }
     }
-    loadProfile();
+    initialize();
     return () => { cancelled = true; };
   }, [API]);
 
@@ -85,36 +87,103 @@ function StudentAssistant({ API }) {
     if (listRef.current) listRef.current.scrollTop = listRef.current.scrollHeight;
   }, [messages, sending]);
 
+  async function refreshConversationList() {
+    const response = await fetch(`${API}/assistant/conversations`, { headers: headers() });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.message || "Unable to refresh conversations.");
+    setConversations(data.conversations || []);
+  }
+
+  async function openConversation(id, cancelled = false) {
+    const response = await fetch(`${API}/assistant/conversations/${id}`, { headers: headers() });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.message || "Unable to open this conversation.");
+    if (cancelled) return;
+    const item = data.conversation;
+    setConversationId(item.id);
+    setMode(item.mode || "general");
+    setMessages((item.messages || []).map((message) => ({
+      id: message.id || createMessageId(),
+      role: message.role,
+      text: message.text,
+    })));
+    setError("");
+  }
+
+  async function createConversation(nextMode = "general", cancelled = false) {
+    const response = await fetch(`${API}/assistant/conversations`, {
+      method: "POST", headers: headers(), body: JSON.stringify({ mode: nextMode }),
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.message || "Unable to start a conversation.");
+    if (cancelled) return;
+    const item = data.conversation;
+    setConversationId(item.id);
+    setMode(item.mode);
+    setMessages([]);
+    setDraft("");
+    setError("");
+    await refreshConversationList();
+    inputRef.current?.focus();
+  }
+
+  async function startNewChat(nextMode = mode) {
+    if (sending) return;
+    try {
+      await createConversation(nextMode);
+    } catch (createError) {
+      setError(createError.message);
+    }
+  }
+
+  async function selectConversation(id) {
+    if (sending || id === conversationId) return;
+    setConversationLoading(true);
+    try {
+      await openConversation(id);
+    } catch (openError) {
+      setError(openError.message);
+    } finally {
+      setConversationLoading(false);
+    }
+  }
+
+  async function deleteConversation(event, id) {
+    event.stopPropagation();
+    if (!window.confirm("Delete this conversation permanently?")) return;
+    try {
+      const response = await fetch(`${API}/assistant/conversations/${id}`, {
+        method: "DELETE", headers: headers(),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.message || "Unable to delete this conversation.");
+      const remaining = conversations.filter((item) => item.id !== id);
+      setConversations(remaining);
+      if (id === conversationId) {
+        if (remaining.length) await openConversation(remaining[0].id);
+        else await createConversation("general");
+      }
+    } catch (deleteError) {
+      setError(deleteError.message);
+    }
+  }
+
   async function sendMessage(text = draft) {
     const cleanText = text.trim();
-    if (!cleanText || sending) return;
-
-    const priorMessages = messages.slice(-16).map(({ role, text: content }) => ({
-      role: role === "assistant" ? "model" : "user",
-      text: content,
-    }));
+    if (!cleanText || sending || !conversationId) return;
     const userMessage = { id: createMessageId(), role: "user", text: cleanText };
     setMessages((current) => [...current, userMessage]);
     setDraft("");
     setError("");
     setSending(true);
-
     try {
-      const response = await fetch(`${API}/assistant/chat`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token() || ""}`,
-        },
-        body: JSON.stringify({ message: cleanText, history: priorMessages }),
+      const response = await fetch(`${API}/assistant/conversations/${conversationId}/messages`, {
+        method: "POST", headers: headers(), body: JSON.stringify({ message: cleanText }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.message || "Unable to send your message.");
-      setMessages((current) => [...current, {
-        id: createMessageId(),
-        role: "assistant",
-        text: data.reply,
-      }]);
+      setMessages((current) => [...current, { id: createMessageId(), role: "assistant", text: data.reply }]);
+      await refreshConversationList();
     } catch (sendError) {
       setError(sendError.message);
       setMessages((current) => current.filter((message) => message.id !== userMessage.id));
@@ -130,22 +199,27 @@ function StudentAssistant({ API }) {
     setProfileSaving(true);
     setProfileMessage("");
     try {
+      const payload = {
+        ...profileDraft,
+        specialization: profileDraft.specialization.trim(),
+        skills: splitList(profileDraft.skills || ""),
+        learningGoals: splitList(profileDraft.learningGoals || "").slice(0, 10),
+        targetRole: profileDraft.targetRole.trim(),
+      };
       const response = await fetch(`${API}/auth/education-profile`, {
-        method: "PUT",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token() || ""}`,
-        },
-        body: JSON.stringify({
-          ...profileDraft,
-          specialization: profileDraft.specialization.trim(),
-        }),
+        method: "PUT", headers: headers(), body: JSON.stringify(payload),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.message || "Unable to save your profile.");
-      setProfile(data.educationProfile || profileDraft);
+      const nextProfile = { ...emptyProfile, ...(data.educationProfile || {}) };
+      setProfile(nextProfile);
+      setProfileDraft({
+        ...nextProfile,
+        skills: nextProfile.skills.join(", "),
+        learningGoals: nextProfile.learningGoals.join(", "),
+      });
       setProfileOpen(false);
-      setProfileMessage("Your student profile has been saved.");
+      setProfileMessage("Your learning profile has been saved.");
     } catch (saveError) {
       setProfileMessage(saveError.message);
     } finally {
@@ -153,12 +227,7 @@ function StudentAssistant({ API }) {
     }
   }
 
-  function startNewChat() {
-    setMessages([]);
-    setError("");
-    setDraft("");
-    inputRef.current?.focus();
-  }
+  const activeMode = MODES.find((item) => item.id === mode) || MODES[4];
 
   return (
     <section className="df-student-assistant">
@@ -166,120 +235,91 @@ function StudentAssistant({ API }) {
         <div>
           <span className="df-assistant-eyebrow"><Sparkles size={14} /> YOUR LEARNING COMPANION</span>
           <h1>Student Assistant</h1>
-          <p>Learn, practise and prepare with an assistant that adapts to your field.</p>
+          <p>A personal study and career companion that adapts to your field.</p>
         </div>
-        <button className="df-assistant-new-chat" type="button" onClick={startNewChat}>
-          <MessageCircle size={16} /> New conversation
-        </button>
+        <button className="df-assistant-new-chat" type="button" onClick={() => startNewChat(mode)}><Plus size={16} /> New conversation</button>
       </div>
 
       <div className="df-assistant-profile-strip">
         <div className="df-assistant-profile-icon"><GraduationCap size={19} /></div>
         <div className="df-assistant-profile-copy">
-          <strong>{profileLoading ? "Loading student profile…" : profile?.specialization || profile?.stream || "Personalize your assistant"}</strong>
-          <span>{profile?.educationLevel ? `${profile.educationLevel} · ${profile.stream || "Choose your stream"}` : "Add your level and stream for more relevant help."}</span>
+          <strong>{profileLoading ? "Loading student profile…" : profile.specialization || profile.stream || "Personalize your assistant"}</strong>
+          <span>{profile.educationLevel} · {profile.stream}{profile.targetRole ? ` · Goal: ${profile.targetRole}` : ""}</span>
         </div>
-        <button type="button" onClick={() => setProfileOpen((open) => !open)}>
-          {profileOpen ? "Close" : "Edit profile"}
-        </button>
+        <button type="button" onClick={() => setProfileOpen((open) => !open)}>{profileOpen ? "Close" : "Edit profile"}</button>
       </div>
 
       {profileOpen && (
         <form className="df-assistant-profile-editor" onSubmit={saveProfile}>
-          <label>
-            Education level
-            <select value={profileDraft.educationLevel} onChange={(event) => setProfileDraft((current) => ({ ...current, educationLevel: event.target.value }))}>
-              {LEVELS.map((level) => <option key={level} value={level}>{level}</option>)}
-            </select>
-          </label>
-          <label>
-            Stream
-            <select value={profileDraft.stream} onChange={(event) => setProfileDraft((current) => ({ ...current, stream: event.target.value }))}>
-              {STREAMS.map((stream) => <option key={stream} value={stream}>{stream}</option>)}
-            </select>
-          </label>
-          <label className="df-assistant-specialization">
-            Subject / specialization
-            <input maxLength={120} value={profileDraft.specialization} onChange={(event) => setProfileDraft((current) => ({ ...current, specialization: event.target.value }))} placeholder="e.g. Psychology, Accounting, Biology, Graphic Design" />
-          </label>
-          <div className="df-assistant-profile-actions">
-            <button type="button" className="df-assistant-text-button" onClick={() => setProfileOpen(false)}>Cancel</button>
-            <button type="submit" disabled={profileSaving}>{profileSaving ? "Saving…" : "Save profile"}</button>
-          </div>
+          <label>Education level<select value={profileDraft.educationLevel} onChange={(event) => setProfileDraft((current) => ({ ...current, educationLevel: event.target.value }))}>{LEVELS.map((level) => <option key={level}>{level}</option>)}</select></label>
+          <label>Stream<select value={profileDraft.stream} onChange={(event) => setProfileDraft((current) => ({ ...current, stream: event.target.value }))}>{STREAMS.map((stream) => <option key={stream}>{stream}</option>)}</select></label>
+          <label>Subject / specialization<input maxLength={120} value={profileDraft.specialization} onChange={(event) => setProfileDraft((current) => ({ ...current, specialization: event.target.value }))} placeholder="e.g. Psychology, Accounting, Biology" /></label>
+          <label>Skills (comma separated)<input value={profileDraft.skills} onChange={(event) => setProfileDraft((current) => ({ ...current, skills: event.target.value }))} placeholder="e.g. Writing, Python, Research" /></label>
+          <label>Learning goals (comma separated)<input value={profileDraft.learningGoals} onChange={(event) => setProfileDraft((current) => ({ ...current, learningGoals: event.target.value }))} placeholder="e.g. Prepare for finals, improve speaking" /></label>
+          <label>Career / target role<input maxLength={120} value={profileDraft.targetRole} onChange={(event) => setProfileDraft((current) => ({ ...current, targetRole: event.target.value }))} placeholder="e.g. Product designer, Doctor, Advocate" /></label>
+          <label>Learning preference<select value={profileDraft.preferredLearningStyle} onChange={(event) => setProfileDraft((current) => ({ ...current, preferredLearningStyle: event.target.value }))}><option value="balanced">Balanced</option><option value="step-by-step">Step by step</option><option value="examples-first">Examples first</option><option value="practice-first">Practice first</option></select></label>
+          <div className="df-assistant-profile-actions"><button type="button" className="df-assistant-text-button" onClick={() => setProfileOpen(false)}>Cancel</button><button type="submit" disabled={profileSaving}>{profileSaving ? "Saving…" : "Save profile"}</button></div>
         </form>
       )}
-
       {profileMessage && <p className="df-assistant-status" role="status">{profileMessage}</p>}
+
+      <div className="df-assistant-mode-row" aria-label="Choose assistant mode">
+        {MODES.map(({ id, label, icon: Icon }) => (
+          <button key={id} type="button" className={mode === id ? "active" : ""} onClick={() => startNewChat(id)} disabled={sending}>
+            <Icon size={15} /> {label}
+          </button>
+        ))}
+      </div>
 
       <div className="df-assistant-workspace">
         <aside className="df-assistant-tools">
-          <div className="df-assistant-tools-title">WHAT CAN WE DO?</div>
-          {STARTERS.map(({ icon: Icon, title, prompt }) => (
-            <button key={title} type="button" className="df-assistant-tool" onClick={() => sendMessage(prompt)} disabled={sending}>
-              <span><Icon size={17} /></span>
-              <strong>{title}</strong>
-            </button>
-          ))}
+          <div className="df-assistant-tools-title">SAVED CONVERSATIONS</div>
+          <button type="button" className="df-assistant-tool" onClick={() => startNewChat(mode)}><span><Plus size={16} /></span><strong>Start new chat</strong></button>
+          <div className="df-assistant-conversation-list">
+            {conversations.map((item) => (
+              <button type="button" key={item.id} className={conversationId === item.id ? "active" : ""} onClick={() => selectConversation(item.id)} title={item.title}>
+                <span className="df-assistant-conversation-title">{item.title}</span>
+                <small>{item.messageCount || 0} messages</small>
+                <span className="df-assistant-delete" role="button" tabIndex={0} aria-label="Delete conversation" onClick={(event) => deleteConversation(event, item.id)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") deleteConversation(event, item.id); }}><Trash2 size={13} /></span>
+              </button>
+            ))}
+            {!conversations.length && <p className="df-assistant-empty-history">Your saved chats will appear here.</p>}
+          </div>
           <div className="df-assistant-voice-card">
             <div className="df-assistant-voice-icon"><Volume2 size={19} /></div>
             <strong>Talk naturally</strong>
-            <p>Two-way, real-time voice conversations are the next build milestone.</p>
-            <span className="df-assistant-voice-note">Live two-way calling is the next milestone. It will request microphone access only when you start a call.</span>
+            <p>Real-time two-way voice is a separate milestone. This version does not pretend voice calling is available.</p>
           </div>
         </aside>
 
         <div className="df-assistant-chat">
           <div className="df-assistant-chat-top">
-            <div className="df-assistant-online"><span /> DAYFLOW AI</div>
-            <span>Personalized learning space</span>
+            <div className="df-assistant-online"><span /> DAYFLOW AI · {activeMode.label.toUpperCase()}</div>
+            <span>{activeMode.description}</span>
           </div>
-
           <div className="df-assistant-messages" ref={listRef} aria-live="polite">
-            {messages.length === 0 ? (
+            {conversationLoading ? <div className="df-assistant-welcome"><h2>Loading your learning space…</h2></div> : messages.length === 0 ? (
               <div className="df-assistant-welcome">
                 <div className="df-assistant-welcome-mark"><Bot size={27} /></div>
                 <span className="df-assistant-eyebrow">A BETTER WAY TO LEARN</span>
-                <h2>What would you like to work on?</h2>
-                <p>Ask a question, explore a difficult concept, prepare for an exam or practise for your next interview.</p>
-                <div className="df-assistant-suggestion-row">
-                  <button type="button" onClick={() => sendMessage("Explain a difficult concept to me in simple steps.")}>Explain a concept</button>
-                  <button type="button" onClick={() => sendMessage("Quiz me on a subject I am studying.")}>Quiz me</button>
-                </div>
+                <h2>{mode === "quiz" ? "Ready to test your knowledge?" : mode === "interview" ? "Let's practise your interview." : mode === "exam" ? "Let's prepare with a plan." : "What would you like to work on?"}</h2>
+                <p>{activeMode.description} Tell the assistant your subject, goal or question to get started.</p>
               </div>
             ) : messages.map((message) => (
               <article key={message.id} className={`df-assistant-message ${message.role === "user" ? "is-user" : "is-assistant"}`}>
                 <div className="df-assistant-message-avatar">{message.role === "user" ? <UserRound size={16} /> : <Bot size={16} />}</div>
-                <div className="df-assistant-message-content">
-                  <span>{message.role === "user" ? "YOU" : "DAYFLOW AI"}</span>
-                  <p>{message.text}</p>
-                </div>
+                <div className="df-assistant-message-content"><span>{message.role === "user" ? "YOU" : "DAYFLOW AI"}</span><p>{message.text}</p></div>
               </article>
             ))}
             {sending && <div className="df-assistant-thinking"><span /><span /><span /> Thinking through your question…</div>}
           </div>
-
           {error && <p className="df-assistant-error" role="alert">{error}</p>}
-
           <form className="df-assistant-composer" onSubmit={(event) => { event.preventDefault(); sendMessage(); }}>
-            <textarea
-              ref={inputRef}
-              value={draft}
-              onChange={(event) => setDraft(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === "Enter" && !event.shiftKey) {
-                  event.preventDefault();
-                  sendMessage();
-                }
-              }}
-              rows={1}
-              maxLength={2000}
-              placeholder="Ask anything about your studies, skills or career…"
-              aria-label="Message the Student Assistant"
-            />
+            <textarea ref={inputRef} value={draft} onChange={(event) => setDraft(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); sendMessage(); } }} rows={1} maxLength={2000} placeholder="Ask about your studies, skills or career…" aria-label="Message the Student Assistant" />
             <span className="df-assistant-composer-hint">Enter to send · Shift + Enter for a new line</span>
-            <button type="submit" disabled={!draft.trim() || sending} aria-label="Send message"><ArrowUp size={19} /></button>
+            <button type="submit" disabled={!draft.trim() || sending || !conversationId} aria-label="Send message"><ArrowUp size={19} /></button>
           </form>
-          <p className="df-assistant-privacy-note">Your conversation stays in this browser session for now. AI responses can make mistakes—verify important academic information.</p>
+          <p className="df-assistant-privacy-note">Conversations are saved to your Dayflow account. AI responses can make mistakes—verify important academic information.</p>
         </div>
       </div>
     </section>
