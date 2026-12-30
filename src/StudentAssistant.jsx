@@ -43,6 +43,8 @@ function StudentAssistant({ API }) {
   const [profileMessage, setProfileMessage] = useState("");
   const [conversations, setConversations] = useState([]);
   const [conversationId, setConversationId] = useState("");
+  const activeConversationIdRef = useRef(conversationId);
+  activeConversationIdRef.current = conversationId;
   const [conversationLoading, setConversationLoading] = useState(true);
   const [mode, setMode] = useState("general");
   const [quizTopic, setQuizTopic] = useState("");
@@ -284,7 +286,7 @@ function StudentAssistant({ API }) {
   }
 
   function handleVoiceTranscriptSaved(targetConversationId, savedMessages) {
-    if (targetConversationId === conversationId) {
+    if (targetConversationId === activeConversationIdRef.current) {
       setMessages((current) => [
         ...current,
         ...savedMessages.map((message) => ({
