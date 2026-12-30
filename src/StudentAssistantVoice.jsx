@@ -262,7 +262,11 @@ function StudentAssistantVoice({ API, mode = "general", conversationId, onTransc
         body: JSON.stringify({ message: text, language }),
       });
       const data = await response.json();
-      if (!response.ok) throw new Error(data.message || "The Student Assistant could not reply.");
+      if (!response.ok) {
+        const requestError = new Error(data.message || "The Student Assistant could not reply.");
+        requestError.status = response.status;
+        throw requestError;
+      }
       // The API has persisted this turn even if the user ended the call while
       // the request was in flight. Keep the visible conversation in sync.
       onTranscriptSaved?.(targetConversationId, [
@@ -283,7 +287,14 @@ function StudentAssistantVoice({ API, mode = "general", conversationId, onTransc
           setThinking(false);
           setError(requestError.message || "Unable to send your spoken message.");
         }
-        startRecognition();
+        // Authentication, configuration, permission and quota failures need
+        // user action; reopening the microphone would repeatedly submit turns
+        // that cannot succeed and may consume additional API quota.
+        if ([401, 403, 429, 503].includes(requestError.status)) {
+          stopCallAfterRecognitionError();
+        } else {
+          startRecognition();
+        }
       }
     }
   }
