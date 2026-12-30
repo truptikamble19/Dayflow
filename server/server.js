@@ -17,6 +17,7 @@ const healthRoutes = require("./routes/health");
 const startReminderScheduler = require("./utils/reminderScheduler");
 const jsonErrorHandler = require("./middleware/jsonErrorHandler");
 const corsErrorHandler = require("./middleware/corsErrorHandler");
+const apiNotFound = require("./middleware/apiNotFound");
 const { getTrustedProxyHops } = require("./utils/trustedProxyConfig");
 const { createGracefulShutdown } = require("./utils/gracefulShutdown");
 const app = express();
@@ -89,6 +90,9 @@ app.use("/api/routines", routineRoutes);
 app.use("/api/ai", aiRoutes);
 app.use("/api/pulse", pulseRoutes);
 app.use("/api/push", pushRoutes);
+
+// Return a JSON 404 for unknown API paths before handling parser/CORS errors.
+app.use("/api", apiNotFound);
 
 // Keep malformed JSON and rejected CORS responses consistent with the API.
 app.use(jsonErrorHandler);
