@@ -7,6 +7,7 @@ const interviewQuestionSchema = new mongoose.Schema({
 }, { _id: false });
 
 const interviewResponseSchema = new mongoose.Schema({
+  requestId: { type: String, default: null, trim: true, maxlength: 100 },
   question: { type: String, required: true, maxlength: 1200 },
   answer: { type: String, required: true, maxlength: 3000 },
   score: { type: Number, required: true, min: 0, max: 100 },
