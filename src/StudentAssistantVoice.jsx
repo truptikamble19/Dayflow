@@ -22,6 +22,7 @@ function StudentAssistantVoice({ API, mode = "general", conversationId, onTransc
   const clientRef = useRef(null);
   const interactionIdRef = useRef("");
   const stopRequestedRef = useRef(false);
+  const mountedRef = useRef(true);
   const startingRef = useRef(false);
   const activeCaptionsRef = useRef(new Map());
   const completedCaptionsRef = useRef([]);
@@ -213,13 +214,13 @@ function StudentAssistantVoice({ API, mode = "general", conversationId, onTransc
           completedCaptionsRef.current = pendingCaptions.slice(offset + 20);
           activeCaptionsRef.current.clear();
         }
-        if (notify && savedMessages.length) onTranscriptSaved?.(callConversationIdRef.current, savedMessages);
+        if (notify && mountedRef.current && savedMessages.length) onTranscriptSaved?.(callConversationIdRef.current, savedMessages);
         completedCaptionsRef.current = [];
         activeCaptionsRef.current.clear();
         callConversationIdRef.current = "";
       } catch (saveError) {
         if (notify && savedMessages.length) onTranscriptSaved?.(callConversationIdRef.current, savedMessages);
-        if (notify) setError(`Call ended, but part of its transcript could not be saved: ${saveError.message}`);
+        if (notify && mountedRef.current) setError(`Call ended, but part of its transcript could not be saved: ${saveError.message}`);
       }
     })();
     transcriptSaveRef.current = operation;
@@ -259,6 +260,7 @@ function StudentAssistantVoice({ API, mode = "general", conversationId, onTransc
   }
 
   useEffect(() => () => {
+    mountedRef.current = false;
     stopRequestedRef.current = true;
     const activeSession = sessionRef.current;
     sessionRef.current = null;
