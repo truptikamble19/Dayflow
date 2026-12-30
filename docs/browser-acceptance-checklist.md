@@ -72,6 +72,7 @@ Use this checklist after starting the local MongoDB-backed API and Vite frontend
 - [ ] Switch conversations during a call and verify the previous call stops rather than saving messages into the new conversation.
 - [ ] End a call while the assistant is responding; verify any server-saved turn appears in the original conversation after reopening it, and no speech resumes.
 - [ ] Quickly end and restart a call; verify delayed events from the previous recognizer do not restart listening or block the new call.
+- [ ] End a call while a reply is being spoken, immediately start a new call, and verify delayed speech events from the previous call do not alter the new call's status or restart its microphone.
 - [ ] Simulate a browser exception when starting recognition; verify the call returns to Ready with a recovery message rather than remaining stuck on Listening.
 - [ ] Deny microphone permission and verify the call stops with a clear recovery message; allow permission and start a new call.
 - [ ] Disconnect the microphone or simulate a temporary speech-service network failure; verify a clear message appears and retry behaviour does not create rapid repeated requests.
