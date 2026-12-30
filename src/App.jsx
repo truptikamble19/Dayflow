@@ -1,4 +1,5 @@
   import PulsePage from "./PulsePage";
+  import StudentAssistant from "./StudentAssistant";
   import { useEffect, useMemo, useState } from "react";
   import {
     LayoutDashboard,
@@ -30,6 +31,7 @@
     ListTodo,
     CalendarCheck,
     Sparkles,
+  GraduationCap,
    Newspaper,
       //Sparkles,
     Layers,
@@ -52,6 +54,7 @@
   { label: "Calendar", icon: CalendarDays },
   { label: "Analytics", icon: BarChart3 },
   { label: "Smart Time Coach", icon: Sparkles },
+  { label: "Student Assistant", icon: GraduationCap },
   { label: "Dayflow Pulse", icon: Newspaper },
 ];
 
@@ -3603,6 +3606,7 @@ async function enablePushNotifications() {
   Calendar: CalendarPage,
   Analytics: AnalyticsPage,
   "Smart Time Coach": SmartTimeCoachPage,
+  "Student Assistant": StudentAssistant,
   "Dayflow Pulse": PulsePage,
   Settings: SettingsPage,
 };
