@@ -1,6 +1,7 @@
 const express = require("express");
 const { GoogleGenAI } = require("@google/genai");
 const User = require("../models/User");
+const StudentAssistantConversation = require("../models/StudentAssistantConversation");
 const protect = require("../middleware/authMiddleware");
 const { createRateLimiter } = require("../middleware/rateLimiter");
 
@@ -43,8 +44,61 @@ function createStudentAssistantVoiceRouter({
     message: "You're starting voice sessions too quickly. Please wait a moment.",
   }),
   findUser = (userId) => User.findById(userId).select("name educationProfile"),
+  Conversation = StudentAssistantConversation,
 } = {}) {
   const router = express.Router();
+
+  router.post("/:conversationId/transcript", authenticate, async (req, res) => {
+    const incoming = req.body?.messages;
+    if (!Array.isArray(incoming) || incoming.length < 1 || incoming.length > 40) {
+      return res.status(400).json({ message: "A voice transcript must contain between 1 and 40 messages." });
+    }
+    const messages = [];
+    for (const item of incoming) {
+      if (!item || !["user", "model"].includes(item.role) || typeof item.text !== "string" || !item.text.trim() || item.text.trim().length > 3000) {
+        return res.status(400).json({ message: "The voice transcript contains an invalid message." });
+      }
+      messages.push({ role: item.role, text: item.text.trim() });
+    }
+    try {
+      const lastMessageAt = new Date();
+      const update = {
+        $push: { messages: { $each: messages } },
+        $set: { lastMessageAt },
+      };
+      const conversation = await Conversation.findOne({
+        _id: req.params.conversationId,
+        user: req.userId,
+      }).select("title");
+      if (!conversation) return res.status(404).json({ message: "Conversation not found." });
+      if (conversation.title === "New conversation") {
+        const firstUserMessage = messages.find((item) => item.role === "user");
+        if (firstUserMessage) update.$set.title = firstUserMessage.text.replace(/\\s+/g, " ").slice(0, 72);
+      }
+      const saved = await Conversation.findOneAndUpdate(
+        {
+          _id: req.params.conversationId,
+          user: req.userId,
+          [`messages.${200 - messages.length}`]: { $exists: false },
+        },
+        update,
+        { new: true, runValidators: true }
+      );
+      if (!saved) return res.status(409).json({ message: "This conversation reached its message limit. Start a new conversation before saving more voice messages." });
+      return res.json({
+        saved: true,
+        messages: messages.map((item, index) => ({
+          id: saved.messages[saved.messages.length - messages.length + index]._id,
+          role: item.role === "model" ? "assistant" : "user",
+          text: item.text,
+        })),
+      });
+    } catch (error) {
+      if (error.name === "CastError") return res.status(400).json({ message: "Invalid conversation ID." });
+      console.error("Student Assistant voice transcript save failed:", error.message);
+      return res.status(500).json({ message: "Unable to save the voice transcript." });
+    }
+  });
 
   router.post("/session", authenticate, rateLimit, async (req, res) => {
     const language = LANGUAGES.has(req.body?.language) ? req.body.language : "en-IN";
