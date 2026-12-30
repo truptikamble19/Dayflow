@@ -397,7 +397,7 @@ Use up to four concise strengths and improvements. followUpQuestion should be on
         status: error.status || error.statusCode,
         stack: error.stack,
       });
-      return res.status(502).json({ message: "The interview service could not save or evaluate this answer. Please retry; your answer has not been recorded as evaluated." });
+      return res.status(502).json({ message: "The interview service encountered an unexpected error. Please retry; repeating this submission is safe." });
     }
   });
 
@@ -408,6 +408,7 @@ module.exports = createStudentAssistantInterviewRouter();
 module.exports.createStudentAssistantInterviewRouter = createStudentAssistantInterviewRouter;
 module.exports.validateInterviewQuestions = validateInterviewQuestions;
 module.exports.validateEvaluation = validateEvaluation;
+module.exports.parseEvaluationResponse = parseEvaluationResponse;
 module.exports.calculateInterviewScore = calculateInterviewScore;
 module.exports.summarizeInterviewProgress = summarizeInterviewProgress;
 module.exports.publicInterview = publicInterview;
