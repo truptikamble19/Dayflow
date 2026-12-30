@@ -120,6 +120,10 @@ function StudentAssistantVoice({ API, mode = "general", conversationId, onTransc
       await saveTranscript();
       releaseMedia();
       sessionRef.current = null;
+      clientRef.current = null;
+      interactionIdRef.current = "";
+      mutedRef.current = false;
+      setMuted(false);
       setPhase("offline");
     }
   }
@@ -218,6 +222,7 @@ function StudentAssistantVoice({ API, mode = "general", conversationId, onTransc
     sessionRef.current = null;
     clientRef.current = null;
     interactionIdRef.current = "";
+    mutedRef.current = false;
     setMuted(false);
     setPhase("offline");
   }
