@@ -3,6 +3,9 @@ const express = require("express");
 const jwt = require("jsonwebtoken");
 const User = require("../models/User");
 const authMiddleware = require("../middleware/authMiddleware");
+const { createRateLimiter } = require("../middleware/rateLimiter");
+
+const loginRateLimiter = createRateLimiter();
 
 const router = express.Router();
 
@@ -121,7 +124,8 @@ router.post("/register", async (req, res) => {
 
 // LOGIN
 
-router.post("/login", async (req, res) => {
+// Limit repeated public login attempts per client address.
+router.post("/login", loginRateLimiter, async (req, res) => {
   try {
     const body = req.body && typeof req.body === "object" && !Array.isArray(req.body)
       ? req.body
