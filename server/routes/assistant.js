@@ -17,6 +17,8 @@ function buildStudentAssistantInstruction(user, mode = "general") {
     ["education level", profile.educationLevel],
     ["stream", profile.stream],
     ["specialization", profile.specialization],
+    ["target role", profile.targetRole],
+    ["preferred learning style", profile.preferredLearningStyle],
     ["skills", Array.isArray(profile.skills) ? profile.skills.join(", ") : ""],
     ["learning goals", Array.isArray(profile.learningGoals) ? profile.learningGoals.join(", ") : ""],
   ].filter(([, value]) => typeof value === "string" && value.trim());
@@ -231,7 +233,7 @@ function createStudentAssistantRouter({
         user: req.userId,
       });
       if (!conversation) return res.status(404).json({ message: "Conversation not found." });
-      if (conversation.messages.length >= MAX_CONVERSATION_MESSAGES) {
+      if (conversation.messages.length > MAX_CONVERSATION_MESSAGES - 2) {
         return res.status(409).json({
           message: "This conversation has reached its message limit. Start a new conversation to continue.",
         });
