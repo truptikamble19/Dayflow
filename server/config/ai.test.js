@@ -5,6 +5,7 @@ const {
   getGeminiModel,
   normalizeGeminiError,
   generateGeminiContent,
+  isTransientProviderError,
 } = require("./ai");
 
 test("uses the current Flash-Lite model by default for new free-tier projects", () => {
@@ -32,10 +33,14 @@ test("explains when a project is not eligible for Gemini free-tier access", () =
   assert.match(error.message, /will not enable billing automatically/);
 });
 
-test("normalizes temporary Gemini capacity errors", () => {
-  const error = normalizeGeminiError({ status: 503, message: "UNAVAILABLE" });
+test("normalizes temporary Gemini capacity errors and retains provider diagnostics", () => {
+  const original = { status: 503, code: "UNAVAILABLE", message: "backend overloaded" };
+  const error = normalizeGeminiError(original);
   assert.equal(error.status, 503);
   assert.match(error.message, /temporarily unavailable/);
+  assert.equal(error.cause, original);
+  assert.equal(error.providerStatus, 503);
+  assert.equal(error.providerCode, "UNAVAILABLE");
 });
 
 test("passes through unrelated provider errors unchanged", () => {
@@ -43,16 +48,32 @@ test("passes through unrelated provider errors unchanged", () => {
   assert.equal(normalizeGeminiError(original), original);
 });
 
-test("wraps model generation and normalizes provider errors", async () => {
+test("retries transient provider capacity failures and succeeds", async () => {
+  let attempts = 0;
   const result = await generateGeminiContent({
-    models: { generateContent: async () => ({ text: "hello" }) },
+    models: { generateContent: async () => {
+      attempts += 1;
+      if (attempts < 3) throw { status: 503, code: "UNAVAILABLE", message: "overloaded" };
+      return { text: "recovered" };
+    } },
   }, { model: DEFAULT_GEMINI_MODEL });
-  assert.equal(result.text, "hello");
+  assert.equal(result.text, "recovered");
+  assert.equal(attempts, 3);
+});
 
-  await assert.rejects(
-    generateGeminiContent({
-      models: { generateContent: async () => { throw { status: 429, message: "quota exceeded" }; } },
-    }, { model: DEFAULT_GEMINI_MODEL }),
-    (error) => error.status === 429 && /quota/.test(error.message)
-  );
+test("does not retry quota errors", async () => {
+  let attempts = 0;
+  await assert.rejects(generateGeminiContent({
+    models: { generateContent: async () => {
+      attempts += 1;
+      throw { status: 429, message: "quota exceeded" };
+    } },
+  }, { model: DEFAULT_GEMINI_MODEL }), (error) => error.status === 429);
+  assert.equal(attempts, 1);
+});
+
+test("classifies transient provider failures without retrying quota or access errors", () => {
+  assert.equal(isTransientProviderError({ status: 503 }), true);
+  assert.equal(isTransientProviderError({ status: 429, message: "quota exceeded" }), false);
+  assert.equal(isTransientProviderError({ status: 403 }), false);
 });
