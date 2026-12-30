@@ -8,7 +8,7 @@ function parsePaginationQuery(query = {}) {
   if (!enabled) return { enabled: false };
 
   const parsePositiveInteger = (value) => {
-    if (typeof value !== "string" || !/^\\d+$/.test(value)) return null;
+    if (typeof value !== "string" || !/^[0-9]+$/.test(value)) return null;
     const number = Number(value);
     return Number.isSafeInteger(number) && number > 0 ? number : null;
   };
