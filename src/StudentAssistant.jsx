@@ -432,6 +432,7 @@ function StudentAssistant({ API }) {
       if (!response.ok) throw new Error(data.message || "Unable to save your profile.");
       const nextProfile = { ...emptyProfile, ...(data.educationProfile || {}) };
       setProfile(nextProfile);
+      setInterviewRole(nextProfile.targetRole || nextProfile.specialization || "");
       setProfileDraft({
         ...nextProfile,
         skills: nextProfile.skills.join(", "),
