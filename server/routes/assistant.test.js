@@ -333,3 +333,106 @@ test("conversation sidebar counts messages in MongoDB without fetching message b
     assert.equal("messages" in pipeline[3].$project, false);
   });
 });
+
+
+test("chat retries with the same client message ID return the saved reply without another Gemini request", async () => {
+  const conversation = {
+    _id: "conversation-idempotent",
+    user: "student-1",
+    title: "New conversation",
+    mode: "learn",
+    messages: [],
+    lastMessageAt: new Date("2026-12-30T10:00:00Z"),
+  };
+  let generationCount = 0;
+  const router = createStudentAssistantRouter({
+    getApiKey: () => "server-test-key",
+    authenticate: assistantTestAuth,
+    rateLimit: assistantNoRateLimit,
+    findUser: async () => ({ name: "Learner", educationProfile: { stream: "Science & Research" } }),
+    createClient: () => ({
+      models: {
+        generateContent: async () => {
+          generationCount += 1;
+          return { text: "A cell is the basic unit of life." };
+        },
+      },
+    }),
+    Conversation: {
+      findOne: async () => conversation,
+      findOneAndUpdate: async (_filter, update) => {
+        conversation.messages.push(...update.$push.messages.$each);
+        conversation.title = update.$set.title;
+        conversation.lastMessageAt = update.$set.lastMessageAt;
+        return conversation;
+      },
+    },
+  });
+
+  await withAssistantRouter(router, async (baseUrl) => {
+    const send = () => fetch(`${baseUrl}/assistant/conversations/conversation-idempotent/messages`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        message: "Explain cells.",
+        clientMessageId: "request-12345678",
+      }),
+    });
+    const firstResponse = await send();
+    const firstData = await firstResponse.json();
+    const retryResponse = await send();
+    const retryData = await retryResponse.json();
+
+    assert.equal(firstResponse.status, 200);
+    assert.equal(retryResponse.status, 200);
+    assert.equal(firstData.reply, "A cell is the basic unit of life.");
+    assert.equal(retryData.reply, firstData.reply);
+    assert.equal(retryData.replayed, true);
+    assert.equal(generationCount, 1);
+    assert.equal(conversation.messages.length, 2);
+    assert.equal(conversation.messages[0].clientMessageId, "request-12345678");
+  });
+});
+
+test("chat rejects reuse of a client message ID with different text", async () => {
+  const conversation = {
+    _id: "conversation-idempotent",
+    user: "student-1",
+    title: "Cells",
+    mode: "learn",
+    messages: [
+      { role: "user", text: "Explain cells.", clientMessageId: "request-12345678" },
+      { role: "model", text: "A cell is the basic unit of life." },
+    ],
+  };
+  let generationCount = 0;
+  const router = createStudentAssistantRouter({
+    getApiKey: () => "server-test-key",
+    authenticate: assistantTestAuth,
+    rateLimit: assistantNoRateLimit,
+    createClient: () => ({
+      models: {
+        generateContent: async () => {
+          generationCount += 1;
+          return { text: "Unexpected reply." };
+        },
+      },
+    }),
+    Conversation: { findOne: async () => conversation },
+  });
+
+  await withAssistantRouter(router, async (baseUrl) => {
+    const response = await fetch(`${baseUrl}/assistant/conversations/conversation-idempotent/messages`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        message: "Explain photosynthesis.",
+        clientMessageId: "request-12345678",
+      }),
+    });
+    const data = await response.json();
+    assert.equal(response.status, 409);
+    assert.match(data.message, /already used for a different message/);
+    assert.equal(generationCount, 0);
+  });
+});
