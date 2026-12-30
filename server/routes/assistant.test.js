@@ -43,3 +43,42 @@ test("conversation history accepts only bounded user and model messages", () => 
   assert.equal(isValidHistory([{ role: "model", text: "x".repeat(3001) }]), false);
   assert.equal(isValidHistory(Array.from({ length: 17 }, () => ({ role: "user", text: "Hi" }))), false);
 });
+
+test("student assistant supports every configured education stream without engineering assumptions", () => {
+  const streams = [
+    "Engineering & Technology",
+    "Medical & Healthcare",
+    "Business & Commerce",
+    "Law & Political Science",
+    "Science & Research",
+    "Arts & Humanities",
+    "Education",
+    "Other",
+  ];
+
+  for (const stream of streams) {
+    const instruction = buildStudentAssistantInstruction({
+      name: "Learner",
+      educationProfile: { educationLevel: "School", stream, specialization: "My subject" },
+    }, "general");
+
+    assert.match(instruction, new RegExp(stream.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
+    assert.match(instruction, /Support school, undergraduate, postgraduate, doctoral and other learners/);
+    assert.match(instruction, /Never assume the student studies engineering/);
+  }
+});
+
+test("guided modes each provide distinct behaviour instructions", () => {
+  const user = { name: "Learner", educationProfile: { stream: "Other" } };
+  const expectations = [
+    ["learn", /TEACHING MODE/],
+    ["exam", /EXAM PREPARATION MODE/],
+    ["quiz", /ADAPTIVE QUIZ MODE/],
+    ["interview", /MOCK INTERVIEW MODE/],
+    ["general", /GENERAL SUPPORT MODE/],
+  ];
+
+  for (const [mode, expected] of expectations) {
+    assert.match(buildStudentAssistantInstruction(user, mode), expected);
+  }
+});
