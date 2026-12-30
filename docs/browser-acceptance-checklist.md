@@ -66,6 +66,9 @@ The diagnostic page is deliberately isolated from account data and the Dayflow A
 - [ ] Verify all configured streams can be selected, including non-engineering streams.
 - [ ] Update specialization, skills, learning goals, and target role; save and reload.
 - [ ] Create a conversation in learning mode, send a message, refresh, and verify the conversation and messages persist.
+- [ ] Simulate a lost chat response and retry the same message; verify the saved reply is replayed and no duplicate turn is added.
+- [ ] Switch between conversations while history is loading; verify the composer stays disabled until the selected conversation is ready.
+- [ ] Delete the active conversation; verify the composer stays locked until a replacement conversation is selected or created.
 - [ ] Open a saved conversation, delete a different test conversation, and verify account ownership.
 - [ ] Create a quiz for a subject relevant to the selected stream; verify five questions and four options per question.
 - [ ] Verify quiz answer keys and explanations are not visible before submission.
@@ -88,6 +91,7 @@ The diagnostic page is deliberately isolated from account data and the Dayflow A
 - [ ] Simulate a browser exception when starting recognition; verify the call returns to Ready with a recovery message rather than remaining stuck on Listening.
 - [ ] Deny microphone permission and verify the call stops with a clear recovery message; allow permission and start a new call.
 - [ ] Disconnect the microphone or simulate a temporary speech-service network failure; verify a clear message appears and retry behaviour does not create rapid repeated requests.
+- [ ] Simulate Gemini configuration, access, or quota errors during voice; verify the call stops listening and explains the issue rather than repeatedly submitting speech.
 - [ ] In a browser without SpeechRecognition support, verify the voice control explains the limitation and text chat remains usable.
 - [ ] Verify the login screen, tasks, routines, and existing account data remain unchanged.
 
