@@ -48,6 +48,26 @@ Use this checklist after starting the local MongoDB-backed API and Vite frontend
 - [ ] Verify suggestions are advisory only: no task is created, rescheduled, reprioritized, or edited without an explicit user action.
 - [ ] If Gemini is not configured, verify the feature reports that it is unavailable while the rest of Dayflow remains usable.
 
+## Student Assistant
+
+- [ ] Open Student Assistant and verify the saved education profile loads.
+- [ ] Verify all configured streams can be selected, including non-engineering streams.
+- [ ] Update specialization, skills, learning goals, and target role; save and reload.
+- [ ] Create a conversation in learning mode, send a message, refresh, and verify the conversation and messages persist.
+- [ ] Open a saved conversation, delete a different test conversation, and verify account ownership.
+- [ ] Create a quiz for a subject relevant to the selected stream; verify five questions and four options per question.
+- [ ] Verify quiz answer keys and explanations are not visible before submission.
+- [ ] Submit all answers; verify server-scored results and explanations appear.
+- [ ] Create a second quiz on the same topic and verify its difficulty adapts to recent quiz scores.
+- [ ] Open a recent quiz attempt and verify its saved review is accurate.
+- [ ] Start a mock interview for a target role; answer each question and verify follow-up questions appear when appropriate.
+- [ ] Complete an interview and verify rubric feedback, overall score, saved history, and focus areas persist after reload.
+- [ ] Verify a user cannot load another account's conversations, quizzes, or interviews.
+- [ ] With a paid-tier Gemini Live key, start a voice call, grant microphone permission, speak and interrupt the assistant, mute/unmute, end the call, and verify the transcript is saved in the originating conversation.
+- [ ] Verify the voice call stops microphone capture when ended or when leaving the workspace.
+- [ ] Without paid-tier Gemini Live access, verify the voice UI explains the requirement clearly while text chat, quizzes, and interviews remain usable.
+- [ ] Verify the login screen, tasks, routines, and existing account data remain unchanged.
+
 ## Notifications
 
 - [ ] Open Settings and enable browser notifications after granting browser permission.
