@@ -116,7 +116,6 @@ Vite normally serves the app at `http://localhost:5173`.
 - Login, registration, and Smart Time Coach rate limits are currently in-memory per server process. Use a shared rate-limit store before running multiple API instances so limits are enforced across the whole deployment. Manual Pulse refreshes are limited to three per account per five-minute window; ordinary cached feed reads are not subject to this refresh limit.
 - Web Push is optional. If VAPID values are absent, the backend starts with push disabled; push delivery requires all three backend VAPID values and the matching public key in the frontend.
 - Smart Time Coach and Student Assistant text, quiz, and interview features require `GEMINI_API_KEY`. If it is not configured, the core API still starts normally and the relevant endpoints respond with HTTP 503.
-- Student Assistant real-time voice uses the Gemini Live Interactions API and requires a paid-tier Gemini API key. The permanent key remains server-side; the browser receives a short-lived interaction-scoped token. Voice requires microphone permission and HTTPS or localhost. If Live access is unavailable, text chat, quizzes, and interviews remain usable.
 - Keep production secrets in the hosting provider's secret/environment settings, never in source code.
 
 ## Browser acceptance testing
@@ -153,7 +152,7 @@ npm run lint
 npm run build
 ```
 
-The test suite covers Pulse RSS/Atom parsing, opportunity classification, cache behaviour, Student Assistant stream/mode personalization, quiz generation/scoring, mock interview evaluation, voice token/transcript APIs, and authenticated HTTP route behaviour with controlled test doubles. GitHub Actions also runs a separate authenticated Pulse integration test against a real MongoDB service container; only the external Google News response is stubbed in that test. To verify the real local MongoDB-backed API using your own signed-in browser session, follow [the local Pulse verification checklist](docs/pulse-local-verification.md).
+The test suite covers Pulse RSS/Atom parsing, opportunity classification, cache behaviour, Student Assistant stream/mode personalization, quiz generation/scoring, mock interview evaluation, browser voice recovery and Gemini free-tier configuration/error handling, and authenticated HTTP route behaviour with controlled test doubles. GitHub Actions also runs a separate authenticated Pulse integration test against a real MongoDB service container; only the external Google News response is stubbed in that test. To verify the real local MongoDB-backed API using your own signed-in browser session, follow [the local Pulse verification checklist](docs/pulse-local-verification.md).
 
 ## Current verification boundaries
 
