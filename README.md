@@ -11,7 +11,7 @@ Dayflow is a full-stack productivity application for managing tasks, daily routi
 - **Calendar and analytics:** review scheduled work and productivity activity.
 - **Smart Time Coach:** optional Gemini-generated suggestions. Suggestions are advisory; the user remains in control of task changes.
 - **Dayflow Pulse:** personalized news and opportunity feed based on the saved education profile.
-- **Student Assistant:** account-owned conversations for every supported education stream, guided learning/exam modes, scored adaptive quizzes, structured mock interviews, competency progress, and Gemini Live voice calls with saved transcripts.
+- **Student Assistant:** account-owned conversations for every supported education stream, guided learning/exam modes, scored adaptive quizzes, structured mock interviews, competency progress, and browser-based spoken conversations with saved chat turns.
 - **Push reminders:** Web Push notifications for supported browsers when service-worker and VAPID configuration are available.
 
 ## Technology
