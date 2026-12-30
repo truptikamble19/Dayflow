@@ -30,6 +30,9 @@ function StudentAssistantVoice({ API, mode = "general", conversationId, onTransc
   const restartTimerRef = useRef(null);
   const restartDelayRef = useRef(500);
   const captionsRef = useRef([]);
+  const speechBufferRef = useRef("");
+  const interimSpeechRef = useRef("");
+  const silenceTimerRef = useRef(null);
 
   function changePhase(next) {
     phaseRef.current = next;
@@ -43,6 +46,12 @@ function StudentAssistantVoice({ API, mode = "general", conversationId, onTransc
   }
 
   function stopRecognition() {
+    if (silenceTimerRef.current) {
+      window.clearTimeout(silenceTimerRef.current);
+      silenceTimerRef.current = null;
+    }
+    speechBufferRef.current = "";
+    interimSpeechRef.current = "";
     if (restartTimerRef.current) {
       window.clearTimeout(restartTimerRef.current);
       restartTimerRef.current = null;
@@ -81,7 +90,9 @@ function StudentAssistantVoice({ API, mode = "general", conversationId, onTransc
     }
     recognition.lang = language;
     recognition.continuous = true;
-    recognition.interimResults = false;
+    // Interim results let us detect a natural pause even when Chrome keeps
+    // the continuous recognition session open instead of emitting onend.
+    recognition.interimResults = true;
     recognition.maxAlternatives = 1;
     recognitionRef.current = recognition;
 
@@ -92,17 +103,32 @@ function StudentAssistantVoice({ API, mode = "general", conversationId, onTransc
     };
     recognition.onresult = (event) => {
       if (recognitionRef.current !== recognition || phaseRef.current !== "connected") return;
-      const phrases = [];
       for (let index = event.resultIndex; index < event.results.length; index += 1) {
         const result = event.results[index];
-        if (result.isFinal && result[0]?.transcript?.trim()) phrases.push(result[0].transcript.trim());
+        const transcript = result[0]?.transcript?.trim();
+        if (!transcript) continue;
+        if (result.isFinal) {
+          speechBufferRef.current = `${speechBufferRef.current} ${transcript}`.trim();
+          interimSpeechRef.current = "";
+        } else {
+          interimSpeechRef.current = transcript;
+        }
       }
-      const phrase = phrases.join(" ").trim();
-      if (phrase) {
+      if (!speechBufferRef.current && !interimSpeechRef.current) return;
+      if (silenceTimerRef.current) window.clearTimeout(silenceTimerRef.current);
+      // Submit after a short quiet period, rather than waiting indefinitely
+      // for the browser to close a continuous recognition session.
+      silenceTimerRef.current = window.setTimeout(() => {
+        silenceTimerRef.current = null;
+        if (recognitionRef.current !== recognition || phaseRef.current !== "connected") return;
+        const phrase = `${speechBufferRef.current} ${interimSpeechRef.current}`.trim();
+        speechBufferRef.current = "";
+        interimSpeechRef.current = "";
+        if (!phrase) return;
         restartDelayRef.current = 500;
         if (mountedRef.current) setError("");
         void sendSpokenMessage(phrase);
-      }
+      }, 1200);
     };
     recognition.onerror = (event) => {
       if (recognitionRef.current !== recognition || phaseRef.current !== "connected") return;
@@ -269,6 +295,10 @@ function StudentAssistantVoice({ API, mode = "general", conversationId, onTransc
     setError("");
     setCaptions([]);
     captionsRef.current = [];
+    speechBufferRef.current = "";
+    interimSpeechRef.current = "";
+    if (silenceTimerRef.current) window.clearTimeout(silenceTimerRef.current);
+    silenceTimerRef.current = null;
     busyRef.current = false;
     mutedRef.current = false;
     setMuted(false);
