@@ -126,4 +126,6 @@ Do not attach screenshots that expose personal data, tokens, passwords, or priva
 
 ## Current automation boundary
 
-GitHub Actions currently runs backend unit and MongoDB integration tests, JavaScript syntax checks, frontend utility tests, Oxlint, and the Vite production build. This checklist covers browser workflows that are not yet automated by a Playwright/Cypress suite. A successful CI run does not replace this manual browser acceptance pass.
+GitHub Actions runs backend unit and MongoDB integration tests, JavaScript syntax checks, frontend utility tests, Oxlint, the Vite production build, and Playwright Chromium tests for the Student Assistant voice component. The browser tests mock the Web Speech APIs to verify conversation routing, saved-turn updates, captions, speech playback callbacks, listening restart, mute/unmute, interruption, call teardown, and conversation switching.
+
+Mocked browser tests do not validate a physical microphone, real browser speech-recognition service, microphone permission prompts, speaker output, device-specific voices, or a live Gemini API key/quota. Complete the manual voice checks on a supported device before declaring the feature fully accepted. A successful CI run does not replace this physical-device acceptance pass.
