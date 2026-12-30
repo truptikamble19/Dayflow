@@ -11,6 +11,7 @@ function createRateLimiter({
   maxTrackedClients = MAX_TRACKED_CLIENTS,
   now = () => Date.now(),
   getClientKey = (req) => req.ip || req.socket?.remoteAddress || "unknown",
+  message = "Too many login attempts. Please try again later.",
 } = {}) {
   const clients = new Map();
 
@@ -46,7 +47,7 @@ function createRateLimiter({
     if (entry.count > limit) {
       res.setHeader("Retry-After", String(resetSeconds));
       return res.status(429).json({
-        message: "Too many login attempts. Please try again later.",
+        message,
       });
     }
 
