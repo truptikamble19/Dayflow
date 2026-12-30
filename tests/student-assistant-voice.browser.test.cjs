@@ -173,12 +173,14 @@ test("manual device-check page renders and uses its local sample reply", async (
   await page.evaluate(() => window.__recognizers[0].emitFinal("Can you hear me?"));
   await page.getByText(/I heard you clearly/, { exact: false }).last().waitFor();
   await page.getByText(/Local mock reply ready/, { exact: false }).waitFor();
+  await page.getByText(/You said:/, { exact: false }).waitFor();
+  await page.getByText(/Test reply:/, { exact: false }).waitFor();
   const result = await page.evaluate(() => ({
-    savedRoles: window.__voiceSavedTurns.flatMap((turn) => turn.messages.map((message) => message.role)),
+    token: window.localStorage.getItem("dayflow_token"),
     requestUrl: window.__lastVoiceRequest?.url || "",
     spoken: window.__utterances.map((utterance) => utterance.text),
   }));
-  assert.deepEqual(result.savedRoles, ["user", "assistant"]);
+  assert.equal(result.token, "browser-test-token");
   assert.equal(result.requestUrl, "");
   assert.match(result.spoken[0], /I heard you clearly/);
   await page.getByRole("button", { name: "End call" }).click();
