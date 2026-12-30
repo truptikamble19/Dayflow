@@ -97,6 +97,7 @@ function StudentAssistantVoice({ API, mode = "general", conversationId, onTransc
         restartTimerRef.current = window.setTimeout(startRecognition, 250);
       }
     };
+    recognitionActiveRef.current = true;
     try {
       recognition.start();
     } catch {
