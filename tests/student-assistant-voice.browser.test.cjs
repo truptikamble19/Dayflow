@@ -210,6 +210,23 @@ test("a late reply from an ended call cannot speak into a restarted call", async
   await page.getByRole("button", { name: "End call" }).click();
 });
 
+
+test("speech-service network errors back off before restarting a partial utterance", async () => {
+  await page.getByRole("button", { name: "Start voice conversation" }).click();
+  await page.waitForFunction(() => window.__recognizers.length === 1, null, { timeout: 5000 });
+  await page.evaluate(() => {
+    const recognizer = window.__recognizers[0];
+    recognizer.emitResult("I wanted to ask", false);
+    recognizer.onerror?.({ error: "network" });
+    recognizer.onend?.();
+  });
+  await page.waitForTimeout(500);
+  assert.equal(await page.evaluate(() => window.__recognizers.length), 1,
+    "network retries should not restart immediately while a partial phrase is buffered");
+  await page.waitForFunction(() => window.__recognizers.length === 2, null, { timeout: 2000 });
+  await page.getByRole("button", { name: "End call" }).click();
+});
+
 test("switching conversations ends the old voice call", async () => {
   await page.getByRole("button", { name: "Start voice conversation" }).click();
   await page.waitForFunction(() => window.__recognizers.length === 1, null, { timeout: 5000 });
