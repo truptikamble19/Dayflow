@@ -60,6 +60,7 @@ test("Student Assistant profile, persistent chat, quiz and mock interview workfl
   let quizCreated = false;
   let interviewCreated = false;
   let interviewAnswered = false;
+  let delayedConversationId = "";
 
   await page.route("**/test-api/**", async (route) => {
     const request = route.request();
@@ -90,6 +91,9 @@ test("Student Assistant profile, persistent chat, quiz and mock interview workfl
     } else if (method === "GET" && /^\/assistant\/conversations\/[^/]+$/.test(pathName)) {
       const id = pathName.split("/").pop();
       const item = conversations.find((entry) => entry.id === id);
+      if (id === delayedConversationId) {
+        await new Promise((resolve) => setTimeout(resolve, 450));
+      }
       if (!item) {
         status = 404;
         payload = { message: "Conversation not found." };
@@ -241,5 +245,20 @@ test("Student Assistant profile, persistent chat, quiz and mock interview workfl
   await page.getByText("Interview complete · 84/100").waitFor();
   await page.getByText("A clear and well-structured answer.").waitFor();
   assert.equal(interviewAnswered, true);
+
+  // Changing conversations must lock the composer until the new history loads.
+  await page.getByRole("button", { name: "New conversation" }).click();
+  await page.waitForFunction(() => {
+    const composer = document.querySelector('textarea[aria-label="Message the Student Assistant"]');
+    return composer && !composer.disabled;
+  });
+  delayedConversationId = "conversation-1";
+  await page.getByRole("button", { name: /Explain cells in simple terms/ }).click();
+  assert.equal(await composer.isDisabled(), true);
+  await page.waitForFunction(() => {
+    const composer = document.querySelector('textarea[aria-label="Message the Student Assistant"]');
+    return composer && !composer.disabled;
+  });
+  assert.equal(await page.getByText("A cell is the basic unit of life.").count(), 1);
   assert.equal(await page.evaluate(() => localStorage.getItem("dayflow_token")), "student-assistant-ui-test-token");
 });
