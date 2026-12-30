@@ -101,9 +101,9 @@ after(async () => {
 
 test("voice sends recognized speech, saves both turns, speaks the reply and resumes listening", async () => {
   await page.getByRole("button", { name: "Start voice conversation" }).click();
-  await page.waitForFunction(() => window.__recognizers.length === 1);
+  await page.waitForFunction(() => window.__recognizers.length === 1, null, { timeout: 5000 });
   await page.evaluate(() => window.__recognizers[0].emitFinal("Explain photosynthesis."));
-  await page.waitForFunction(() => window.__voiceSavedTurns.length === 1 && window.__utterances.length === 1);
+  await page.waitForFunction(() => window.__voiceSavedTurns.length === 1 && window.__utterances.length === 1, null, { timeout: 5000 });
 
   const result = await page.evaluate(() => ({
     requestUrl: window.__lastVoiceRequest.url,
@@ -121,19 +121,19 @@ test("voice sends recognized speech, saves both turns, speaks the reply and resu
   assert.match(result.captions, /Hello from the Student Assistant/);
 
   await page.evaluate(() => window.__utterances[0].onend());
-  await page.waitForFunction(() => window.__recognizers.length === 2);
+  await page.waitForFunction(() => window.__recognizers.length === 2, null, { timeout: 5000 });
   await page.getByRole("button", { name: "End call" }).click();
 });
 
 test("mute, unmute, interrupt and end call control recognition and speech", async () => {
   await page.getByRole("button", { name: "Start voice conversation" }).click();
-  await page.waitForFunction(() => window.__recognizers.length >= 3);
+  await page.waitForFunction(() => window.__recognizers.length >= 3, null, { timeout: 5000 });
   const recognizerIndex = await page.evaluate(() => window.__recognizers.length - 1);
   await page.evaluate((index) => window.__recognizers[index].emitFinal("Give me a quick example."), recognizerIndex);
-  await page.waitForFunction(() => window.__utterances.length === 2);
+  await page.waitForFunction(() => window.__utterances.length === 2, null, { timeout: 5000 });
   await page.evaluate(() => window.__utterances[1].onstart());
   await page.getByRole("button", { name: "Interrupt" }).click();
-  await page.waitForFunction(() => window.__recognizers.length >= 4);
+  await page.waitForFunction(() => window.__recognizers.length >= 4, null, { timeout: 5000 });
 
   await page.getByRole("button", { name: "Mute" }).click();
   await page.getByText("Muted", { exact: true }).waitFor();
@@ -145,13 +145,13 @@ test("mute, unmute, interrupt and end call control recognition and speech", asyn
 
 test("stale speech events from an ended call cannot affect a restarted call", async () => {
   await page.getByRole("button", { name: "Start voice conversation" }).click();
-  await page.waitForFunction(() => window.__recognizers.length >= 5);
+  await page.waitForFunction(() => window.__recognizers.length >= 5, null, { timeout: 5000 });
   const recognizerIndex = await page.evaluate(() => window.__recognizers.length - 1);
   await page.evaluate((index) => window.__recognizers[index].emitFinal("Summarize gravity."), recognizerIndex);
-  await page.waitForFunction(() => window.__utterances.length === 3);
+  await page.waitForFunction(() => window.__utterances.length === 3, null, { timeout: 5000 });
   await page.getByRole("button", { name: "End call" }).click();
   await page.getByRole("button", { name: "Start voice conversation" }).click();
-  await page.waitForFunction(() => window.__recognizers.length >= 6);
+  await page.waitForFunction(() => window.__recognizers.length >= 6, null, { timeout: 5000 });
   await page.evaluate(() => window.__utterances[2].onerror({ error: "canceled" }));
   await page.getByText("Listening", { exact: true }).waitFor();
   await page.getByRole("button", { name: "End call" }).click();
@@ -159,7 +159,7 @@ test("stale speech events from an ended call cannot affect a restarted call", as
 
 test("switching conversations ends the old voice call", async () => {
   await page.getByRole("button", { name: "Start voice conversation" }).click();
-  await page.waitForFunction(() => window.__recognizers.length >= 7);
+  await page.waitForFunction(() => window.__recognizers.length >= 7, null, { timeout: 5000 });
   await page.getByRole("button", { name: "Switch test conversation" }).click();
   await page.getByText("Ready", { exact: true }).waitFor();
 });
