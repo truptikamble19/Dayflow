@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import StudentAssistantVoice from "../src/StudentAssistantVoice";
+import "../src/StudentAssistant.css";
 
 const TEST_REPLY = "I heard you clearly. This is a test reply from Dayflow's local voice check. Your browser's microphone input and spoken audio output are working.";
 
