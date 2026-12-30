@@ -55,12 +55,18 @@ function createStudentAssistantVoiceRouter({
     getClientKey: (req) => req.userId || "unknown",
     message: "You're starting voice sessions too quickly. Please wait a moment.",
   }),
+  transcriptRateLimit = createRateLimiter({
+    limit: 20,
+    windowMs: 10 * 60 * 1000,
+    getClientKey: (req) => req.userId || "unknown",
+    message: "You're saving voice transcripts too quickly. Please wait a moment.",
+  }),
   findUser = (userId) => User.findById(userId).select("name educationProfile"),
   Conversation = StudentAssistantConversation,
 } = {}) {
   const router = express.Router();
 
-  router.post("/:conversationId/transcript", authenticate, async (req, res) => {
+  router.post("/:conversationId/transcript", authenticate, transcriptRateLimit, async (req, res) => {
     const messages = normalizeVoiceTranscript(req.body?.messages);
     if (!messages) {
       return res.status(400).json({ message: "The voice transcript must contain 1–40 valid user or assistant messages, each up to 3000 characters." });
