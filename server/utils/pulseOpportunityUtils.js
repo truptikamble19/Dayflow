@@ -182,7 +182,7 @@ function parseDateCandidate(candidate, now = new Date(), preferredRegion = "Indi
 }
 
 function extractApplicationDeadline(text = "", now = new Date(), preferredRegion = "India") {
-  const marker = /\b(?:apply by|application deadline|applications? close on|applications? closing date|last date to apply|closing date|deadline)\b\s*(?:(?:is)\s+|[:：-]?\s*)/i;
+  const marker = /\b(?:apply by|application deadline|applications?\s+clos(?:e|es)(?:\s+on)?|registration\s+clos(?:e|es)(?:\s+on)?|application period ends?(?:\s+on)?|applications? closing date|last date to apply|closing date|deadline)\b\s*(?:(?:is)\s+|[:：-]?\s*)/i;
   const match = marker.exec(text);
   if (!match) return null;
 
