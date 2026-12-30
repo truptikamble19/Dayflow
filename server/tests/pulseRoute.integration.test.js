@@ -594,6 +594,8 @@ test("Pulse manual refresh is limited per account without restricting normal cac
       for (let attempt = 1; attempt <= 3; attempt += 1) {
         const response = await fetch(`${url}?refresh=true`, { headers });
         assert.equal(response.status, 200, `manual refresh ${attempt}`);
+        assert.equal(response.headers.get("ratelimit-limit"), "3");
+        assert.equal(response.headers.get("ratelimit-remaining"), String(3 - attempt));
       }
 
       const blocked = await fetch(`${url}?refresh=true`, { headers });
