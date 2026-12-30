@@ -74,6 +74,7 @@ function StudentAssistantVoice({ API, mode = "general", conversationId, onTransc
       if (mountedRef.current) {
         setError("The browser could not start speech recognition. Check microphone access and try starting the call again.");
       }
+      stopCallAfterRecognitionError();
       return;
     }
     recognition.lang = language;
@@ -135,6 +136,7 @@ function StudentAssistantVoice({ API, mode = "general", conversationId, onTransc
             : "The browser could not start listening. Check that another app is not using the microphone, then try again."
         );
       }
+      stopCallAfterRecognitionError();
     }
   }
 
