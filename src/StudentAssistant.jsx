@@ -104,6 +104,7 @@ function StudentAssistant({ API }) {
 
   useEffect(() => {
     loadLearningProgress().catch(() => {});
+    loadInterviewHistory().catch(() => {});
   }, [API]);
 
   useEffect(() => {
