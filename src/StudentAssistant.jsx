@@ -187,7 +187,11 @@ function StudentAssistant({ API }) {
       const data = await response.json();
       if (!response.ok) throw new Error(data.message || "Unable to send your message.");
       setMessages((current) => [...current, { id: createMessageId(), role: "assistant", text: data.reply }]);
-      await refreshConversationList();
+      // The message is already persisted. A sidebar refresh failure must not
+      // roll back the successful chat turn or make the user resend it.
+      refreshConversationList().catch(() => {
+        setError("Your reply was saved, but the conversation list could not refresh. Reload the page to sync it.");
+      });
     } catch (sendError) {
       setError(sendError.message);
       setMessages((current) => current.filter((message) => message.id !== userMessage.id));
