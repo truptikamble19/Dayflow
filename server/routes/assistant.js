@@ -1,5 +1,6 @@
 const express = require("express");
 const { GoogleGenAI } = require("@google/genai");
+const { getGeminiModel } = require("../config/ai");
 const User = require("../models/User");
 const StudentAssistantConversation = require("../models/StudentAssistantConversation");
 const protect = require("../middleware/authMiddleware");
@@ -106,7 +107,7 @@ function createStudentAssistantRouter({
       { role: "user", parts: [{ text: message }] },
     ];
     const response = await ai.models.generateContent({
-      model: "gemini-2.5-flash",
+      model: getGeminiModel(),
       contents,
       config: {
         systemInstruction: buildStudentAssistantInstruction(user, mode),
