@@ -362,17 +362,22 @@ function StudentAssistant({ API }) {
   }
 
   async function startNewChat(nextMode = mode) {
-    if (sending) return;
+    if (sending || conversationLoading) return;
+    setConversationLoading(true);
+    setError("");
     try {
       await createConversation(nextMode);
     } catch (createError) {
       setError(createError.message);
+    } finally {
+      setConversationLoading(false);
     }
   }
 
   async function selectConversation(id) {
-    if (sending || id === conversationId) return;
+    if (sending || conversationLoading || id === conversationId) return;
     setConversationLoading(true);
+    setError("");
     try {
       await openConversation(id);
     } catch (openError) {
@@ -678,9 +683,9 @@ function StudentAssistant({ API }) {
           )}
           {error && <p className="df-assistant-error" role="alert">{error}</p>}
           <form className="df-assistant-composer" onSubmit={(event) => { event.preventDefault(); sendMessage(); }}>
-            <textarea ref={inputRef} value={draft} onChange={(event) => setDraft(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); sendMessage(); } }} rows={1} maxLength={2000} placeholder="Ask about your studies, skills or career…" aria-label="Message the Student Assistant" />
+            <textarea ref={inputRef} disabled={conversationLoading || !conversationId} value={draft} onChange={(event) => setDraft(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); sendMessage(); } }} rows={1} maxLength={2000} placeholder="Ask about your studies, skills or career…" aria-label="Message the Student Assistant" />
             <span className="df-assistant-composer-hint">Enter to send · Shift + Enter for a new line</span>
-            <button type="submit" disabled={!draft.trim() || sending || !conversationId} aria-label="Send message"><ArrowUp size={19} /></button>
+            <button type="submit" disabled={!draft.trim() || sending || conversationLoading || !conversationId} aria-label="Send message"><ArrowUp size={19} /></button>
           </form>
           <p className="df-assistant-privacy-note">Conversations are saved to your Dayflow account. AI responses can make mistakes—verify important academic information.</p>
         </div>
