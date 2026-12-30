@@ -5,7 +5,6 @@ const QuizAttempt = require("../models/StudentAssistantQuizAttempt");
 const protect = require("../middleware/authMiddleware");
 const { createRateLimiter } = require("../middleware/rateLimiter");
 
-const DIFFICULTIES = ["easy", "medium", "hard"];
 const MAX_TOPIC_LENGTH = 120;
 
 function validateQuizQuestions(value) {
@@ -187,11 +186,19 @@ correctAnswer is a zero-based option index. Exactly four plausible options per q
       if (!attempt) return res.status(404).json({ message: "Quiz not found." });
       if (attempt.status !== "in-progress") return res.status(409).json({ message: "This quiz has already been submitted." });
       const result = calculateQuizScore(attempt.questions, req.body?.answers);
-      attempt.responses = result.responses;
-      attempt.score = result.score;
-      attempt.status = "completed";
-      attempt.completedAt = new Date();
-      await attempt.save();
+      const completed = await Attempt.findOneAndUpdate(
+        { _id: attempt._id, user: req.userId, status: "in-progress" },
+        {
+          $set: {
+            responses: result.responses,
+            score: result.score,
+            status: "completed",
+            completedAt: new Date(),
+          },
+        },
+        { new: true, runValidators: true }
+      );
+      if (!completed) return res.status(409).json({ message: "This quiz has already been submitted." });
       return res.json({
         result: {
           score: result.score,
