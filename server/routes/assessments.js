@@ -1,0 +1,249 @@
+const express = require("express");
+const { GoogleGenAI } = require("@google/genai");
+const User = require("../models/User");
+const QuizAttempt = require("../models/StudentAssistantQuizAttempt");
+const protect = require("../middleware/authMiddleware");
+const { createRateLimiter } = require("../middleware/rateLimiter");
+
+const DIFFICULTIES = ["easy", "medium", "hard"];
+const MAX_TOPIC_LENGTH = 120;
+
+function validateQuizQuestions(value) {
+  if (!Array.isArray(value) || value.length < 5 || value.length > 10) return false;
+  return value.every((question) =>
+    question &&
+    typeof question.prompt === "string" &&
+    question.prompt.trim().length > 0 &&
+    question.prompt.length <= 1000 &&
+    Array.isArray(question.options) &&
+    question.options.length === 4 &&
+    question.options.every((option) => typeof option === "string" && option.trim().length > 0 && option.length <= 300) &&
+    Number.isInteger(question.correctAnswer) &&
+    question.correctAnswer >= 0 &&
+    question.correctAnswer <= 3 &&
+    typeof question.explanation === "string" &&
+    question.explanation.trim().length > 0 &&
+    question.explanation.length <= 1500
+  );
+}
+
+function calculateQuizScore(questions, answers) {
+  if (!Array.isArray(answers) || answers.length !== questions.length) {
+    const error = new Error("Submit one answer for every question.");
+    error.status = 400;
+    throw error;
+  }
+  const responses = answers.map((selectedOption, questionIndex) => {
+    if (!Number.isInteger(selectedOption) || selectedOption < 0 || selectedOption > 3) {
+      const error = new Error("Each answer must be an option from 1 to 4.");
+      error.status = 400;
+      throw error;
+    }
+    return {
+      questionIndex,
+      selectedOption,
+      isCorrect: selectedOption === questions[questionIndex].correctAnswer,
+    };
+  });
+  const correct = responses.filter((response) => response.isCorrect).length;
+  return {
+    responses,
+    correct,
+    total: questions.length,
+    score: Math.round((correct / questions.length) * 100),
+  };
+}
+
+function publicQuiz(attempt) {
+  return {
+    id: attempt._id,
+    topic: attempt.topic,
+    stream: attempt.stream,
+    difficulty: attempt.difficulty,
+    status: attempt.status,
+    questions: attempt.questions.map(({ prompt, options }) => ({ prompt, options })),
+    score: attempt.score,
+    createdAt: attempt.createdAt,
+  };
+}
+
+function createStudentAssistantAssessmentRouter({
+  getApiKey = () => process.env.GEMINI_API_KEY,
+  createClient = (apiKey) => new GoogleGenAI({ apiKey, apiVersion: "v1beta" }),
+  authenticate = protect,
+  rateLimit = createRateLimiter({
+    limit: 8,
+    windowMs: 10 * 60 * 1000,
+    getClientKey: (req) => req.userId || "unknown",
+    message: "You're creating assessments too quickly. Please wait a moment.",
+  }),
+  findUser = (userId) => User.findById(userId).select("name educationProfile"),
+  Attempt = QuizAttempt,
+} = {}) {
+  const router = express.Router();
+
+  router.get("/progress", authenticate, async (req, res) => {
+    try {
+      const attempts = await Attempt.find({ user: req.userId, status: "completed" })
+        .select("topic stream difficulty score createdAt")
+        .sort({ createdAt: -1 })
+        .limit(50)
+        .lean();
+      const total = attempts.length;
+      const averageScore = total
+        ? Math.round(attempts.reduce((sum, item) => sum + item.score, 0) / total)
+        : null;
+      const topicStats = new Map();
+      for (const item of attempts) {
+        const key = item.topic.toLowerCase();
+        const existing = topicStats.get(key) || { topic: item.topic, attempts: 0, latestScore: null, bestScore: 0 };
+        existing.attempts += 1;
+        if (existing.latestScore === null) existing.latestScore = item.score;
+        existing.bestScore = Math.max(existing.bestScore, item.score);
+        topicStats.set(key, existing);
+      }
+      return res.json({
+        progress: {
+          completedQuizzes: total,
+          averageScore,
+          topics: [...topicStats.values()].sort((a, b) => a.latestScore - b.latestScore),
+          recentAttempts: attempts.slice(0, 10),
+        },
+      });
+    } catch (error) {
+      console.error("Student Assistant progress fetch failed:", error.message);
+      return res.status(500).json({ message: "Unable to load your learning progress." });
+    }
+  });
+
+  router.post("/quizzes", authenticate, rateLimit, async (req, res) => {
+    const topic = typeof req.body?.topic === "string" ? req.body.topic.trim() : "";
+    const count = req.body?.questionCount === undefined ? 5 : req.body.questionCount;
+    if (!topic || topic.length > MAX_TOPIC_LENGTH) {
+      return res.status(400).json({ message: "Enter a topic between 1 and 120 characters." });
+    }
+    if (!Number.isInteger(count) || count < 5 || count > 10) {
+      return res.status(400).json({ message: "Choose between 5 and 10 questions." });
+    }
+
+    try {
+      const apiKey = getApiKey();
+      if (!apiKey) return res.status(503).json({ message: "The Student Assistant is not configured yet. Add GEMINI_API_KEY to the server environment." });
+      const user = await findUser(req.userId);
+      if (!user) return res.status(404).json({ message: "Student account not found." });
+
+      const previous = await Attempt.find({ user: req.userId, topic: new RegExp("^" + topic.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "$", "i"), status: "completed" })
+        .sort({ createdAt: -1 })
+        .limit(3)
+        .lean();
+      const recentAverage = previous.length
+        ? previous.reduce((sum, item) => sum + item.score, 0) / previous.length
+        : null;
+      const difficulty = recentAverage === null ? "easy" : recentAverage >= 85 ? "hard" : recentAverage >= 60 ? "medium" : "easy";
+      const profile = user.educationProfile || {};
+      const stream = profile.stream || "Other";
+      const specialization = profile.specialization || "not specified";
+      const ai = createClient(apiKey);
+      const response = await ai.models.generateContent({
+        model: "gemini-2.5-flash",
+        contents: [{
+          role: "user",
+          parts: [{ text: `Create exactly ${count} high-quality multiple-choice questions about "${topic}".
+Learner context: stream ${stream}; specialization ${specialization}; education level ${profile.educationLevel || "not specified"}.
+Difficulty: ${difficulty}. Adapt examples and terminology to this learner's field without assuming engineering.
+Return ONLY valid JSON with this exact shape:
+{"questions":[{"prompt":"...","options":["A","B","C","D"],"correctAnswer":0,"explanation":"..."}]}
+correctAnswer is a zero-based option index. Exactly four plausible options per question. Only one correct answer. Explanations must teach the concept. Avoid ambiguous, trick, opinion, or unsupported questions.` }] }],
+        config: { responseMimeType: "application/json", temperature: 0.35, maxOutputTokens: 5000 },
+      });
+      let parsed;
+      try {
+        parsed = JSON.parse(response?.text || "");
+      } catch {
+        return res.status(502).json({ message: "The quiz generator returned an invalid format. Please try again." });
+      }
+      if (!validateQuizQuestions(parsed?.questions) || parsed.questions.length !== count) {
+        return res.status(502).json({ message: "The generated quiz did not meet quality requirements. Please try again." });
+      }
+      const attempt = await Attempt.create({
+        user: req.userId,
+        topic,
+        stream,
+        difficulty,
+        questions: parsed.questions,
+        status: "in-progress",
+      });
+      return res.status(201).json({ quiz: publicQuiz(attempt) });
+    } catch (error) {
+      if (error.status) return res.status(error.status).json({ message: error.message });
+      console.error("Student Assistant quiz generation failed:", error.message);
+      return res.status(502).json({ message: "Unable to generate a quiz right now. Please try again." });
+    }
+  });
+
+  router.post("/quizzes/:quizId/submit", authenticate, async (req, res) => {
+    try {
+      const attempt = await Attempt.findOne({ _id: req.params.quizId, user: req.userId });
+      if (!attempt) return res.status(404).json({ message: "Quiz not found." });
+      if (attempt.status !== "in-progress") return res.status(409).json({ message: "This quiz has already been submitted." });
+      const result = calculateQuizScore(attempt.questions, req.body?.answers);
+      attempt.responses = result.responses;
+      attempt.score = result.score;
+      attempt.status = "completed";
+      attempt.completedAt = new Date();
+      await attempt.save();
+      return res.json({
+        result: {
+          score: result.score,
+          correct: result.correct,
+          total: result.total,
+          difficulty: attempt.difficulty,
+          review: attempt.questions.map((question, index) => ({
+            prompt: question.prompt,
+            options: question.options,
+            selectedOption: result.responses[index].selectedOption,
+            correctAnswer: question.correctAnswer,
+            isCorrect: result.responses[index].isCorrect,
+            explanation: question.explanation,
+          })),
+        },
+      });
+    } catch (error) {
+      if (error.name === "CastError") return res.status(400).json({ message: "Invalid quiz ID." });
+      if (error.status) return res.status(error.status).json({ message: error.message });
+      console.error("Student Assistant quiz submission failed:", error.message);
+      return res.status(500).json({ message: "Unable to submit this quiz." });
+    }
+  });
+
+  router.get("/quizzes/:quizId", authenticate, async (req, res) => {
+    try {
+      const attempt = await Attempt.findOne({ _id: req.params.quizId, user: req.userId }).lean();
+      if (!attempt) return res.status(404).json({ message: "Quiz not found." });
+      const quiz = publicQuiz(attempt);
+      if (attempt.status === "completed") {
+        quiz.review = attempt.questions.map((question, index) => ({
+          prompt: question.prompt,
+          options: question.options,
+          correctAnswer: question.correctAnswer,
+          explanation: question.explanation,
+          selectedOption: attempt.responses[index]?.selectedOption,
+          isCorrect: attempt.responses[index]?.isCorrect,
+        }));
+      }
+      return res.json({ quiz });
+    } catch (error) {
+      if (error.name === "CastError") return res.status(400).json({ message: "Invalid quiz ID." });
+      console.error("Student Assistant quiz fetch failed:", error.message);
+      return res.status(500).json({ message: "Unable to load this quiz." });
+    }
+  });
+
+  return router;
+}
+
+module.exports = createStudentAssistantAssessmentRouter();
+module.exports.createStudentAssistantAssessmentRouter = createStudentAssistantAssessmentRouter;
+module.exports.validateQuizQuestions = validateQuizQuestions;
+module.exports.calculateQuizScore = calculateQuizScore;
+module.exports.publicQuiz = publicQuiz;
