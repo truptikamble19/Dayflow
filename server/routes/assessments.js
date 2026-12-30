@@ -9,6 +9,7 @@ const MAX_TOPIC_LENGTH = 120;
 
 function validateQuizQuestions(value) {
   if (!Array.isArray(value) || value.length < 5 || value.length > 10) return false;
+  if (new Set(value.map((question) => question?.prompt?.trim().toLowerCase())).size !== value.length) return false;
   return value.every((question) =>
     question &&
     typeof question.prompt === "string" &&
@@ -17,6 +18,7 @@ function validateQuizQuestions(value) {
     Array.isArray(question.options) &&
     question.options.length === 4 &&
     question.options.every((option) => typeof option === "string" && option.trim().length > 0 && option.length <= 300) &&
+    new Set(question.options.map((option) => option.trim().toLowerCase())).size === 4 &&
     Number.isInteger(question.correctAnswer) &&
     question.correctAnswer >= 0 &&
     question.correctAnswer <= 3 &&
