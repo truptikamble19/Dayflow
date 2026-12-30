@@ -305,6 +305,11 @@ function createStudentAssistantRouter({
     }
 
     try {
+      if (!getApiKey()) {
+        return res.status(503).json({
+          message: "The Student Assistant is not configured yet. Add GEMINI_API_KEY to the server environment.",
+        });
+      }
       const user = await findUser(req.userId);
       if (!user) return res.status(404).json({ message: "Student account not found." });
       const reply = await generateReply({ user, message, history, mode });
