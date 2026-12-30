@@ -73,7 +73,7 @@ function createStudentAssistantVoiceRouter({
       if (!conversation) return res.status(404).json({ message: "Conversation not found." });
       if (conversation.title === "New conversation") {
         const firstUserMessage = messages.find((item) => item.role === "user");
-        if (firstUserMessage) update.$set.title = firstUserMessage.text.replace(/\\s+/g, " ").slice(0, 72);
+        if (firstUserMessage) update.$set.title = firstUserMessage.text.replace(/\s+/g, " ").slice(0, 72);
       }
       const saved = await Conversation.findOneAndUpdate(
         {
