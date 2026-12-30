@@ -172,30 +172,38 @@ function StudentAssistantVoice({ API, mode = "general", conversationId, onTransc
 
   async function saveTranscript(notify = true) {
     if (transcriptSaveRef.current) return transcriptSaveRef.current;
-    const allCaptions = [
+    const pendingCaptions = [
       ...completedCaptionsRef.current,
       ...activeCaptionsRef.current.values(),
     ].slice(-40);
-    const messages = allCaptions
-      .filter((item) => item.text.trim())
-      .map((item) => ({ role: item.role === "assistant" ? "model" : "user", text: item.text.trim() }));
-    if (!messages.length || !callConversationIdRef.current) return;
+    if (!pendingCaptions.length || !callConversationIdRef.current) return;
     const operation = (async () => {
+      const savedMessages = [];
       try {
         const token = localStorage.getItem("dayflow_token");
-        const response = await fetch(`${API}/assistant/voice/${callConversationIdRef.current}/transcript`, {
-          method: "POST",
-          headers: { Authorization: `Bearer ${token || ""}`, "Content-Type": "application/json" },
-          body: JSON.stringify({ messages }),
-        });
-        const data = await response.json();
-        if (!response.ok) throw new Error(data.message || "Unable to save the voice transcript.");
-        if (notify) onTranscriptSaved?.(callConversationIdRef.current, data.messages || []);
+        for (let offset = 0; offset < pendingCaptions.length; offset += 20) {
+          const batch = pendingCaptions.slice(offset, offset + 20)
+            .filter((item) => item.text.trim())
+            .map((item) => ({ role: item.role === "assistant" ? "model" : "user", text: item.text.trim() }));
+          if (!batch.length) continue;
+          const response = await fetch(`${API}/assistant/voice/${callConversationIdRef.current}/transcript`, {
+            method: "POST",
+            headers: { Authorization: `Bearer ${token || ""}`, "Content-Type": "application/json" },
+            body: JSON.stringify({ messages: batch }),
+          });
+          const data = await response.json();
+          if (!response.ok) throw new Error(data.message || "Unable to save the voice transcript.");
+          savedMessages.push(...(data.messages || []));
+          completedCaptionsRef.current = pendingCaptions.slice(offset + 20);
+          activeCaptionsRef.current.clear();
+        }
+        if (notify && savedMessages.length) onTranscriptSaved?.(callConversationIdRef.current, savedMessages);
         completedCaptionsRef.current = [];
         activeCaptionsRef.current.clear();
         callConversationIdRef.current = "";
       } catch (saveError) {
-        if (notify) setError(`Call ended, but its transcript could not be saved: ${saveError.message}`);
+        if (notify && savedMessages.length) onTranscriptSaved?.(callConversationIdRef.current, savedMessages);
+        if (notify) setError(`Call ended, but part of its transcript could not be saved: ${saveError.message}`);
       }
     })();
     transcriptSaveRef.current = operation;
