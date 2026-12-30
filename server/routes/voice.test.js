@@ -137,7 +137,7 @@ test("voice session endpoint explains paid-tier access errors safely", async () 
     const data = await response.json();
     assert.equal(response.status, 503);
     assert.equal(data.code, "VOICE_PAID_TIER_REQUIRED");
-    assert.match(data.message, /paid-tier Gemini API key/);
+    assert.match(data.message, /paid-tier API key/);
   });
 });
 
