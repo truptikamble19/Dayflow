@@ -415,7 +415,7 @@ function StudentAssistant({ API }) {
 
   async function sendMessage(text = draft) {
     const cleanText = text.trim();
-    if (!cleanText || sending || !conversationId) return;
+    if (!cleanText || sending || conversationLoading || !conversationId) return;
     if (!chatRequestIdRef.current || chatRequestIdRef.current.text !== cleanText) {
       chatRequestIdRef.current = {
         text: cleanText,
