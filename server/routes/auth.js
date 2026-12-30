@@ -5,6 +5,7 @@ const User = require("../models/User");
 const authMiddleware = require("../middleware/authMiddleware");
 const { createRateLimiter } = require("../middleware/rateLimiter");
 
+const registrationRateLimiter = createRateLimiter({ limit: 10 });
 const loginRateLimiter = createRateLimiter();
 
 const router = express.Router();
@@ -30,7 +31,7 @@ const generateToken = (userId) => {
 };
 
 // REGISTER
-router.post("/register", async (req, res) => {
+router.post("/register", registrationRateLimiter, async (req, res) => {
   try {
     const body = req.body && typeof req.body === "object" && !Array.isArray(req.body)
       ? req.body
