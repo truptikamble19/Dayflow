@@ -101,7 +101,7 @@ Vite normally serves the app at `http://localhost:5173`.
 - `VITE_API_BASE_URL` must contain the full backend API base URL, including `/api`.
 - `CLIENT_ORIGIN` is a comma-separated list of allowed frontend origins. Local Vite origins are allowed by default.
 - `TRUST_PROXY_HOPS` defaults to `0` (do not trust forwarded IP headers). If the API is deployed behind a known reverse proxy, set it to the exact number of trusted proxy hops in front of Node.js (commonly `1` for a single proxy). Do not set this based on guesswork: an incorrect value can let clients spoof their IP and bypass per-IP rate limits.
-- Login, registration, and Smart Time Coach rate limits are currently in-memory per server process. Use a shared rate-limit store before running multiple API instances so limits are enforced across the whole deployment.
+- Login, registration, and Smart Time Coach rate limits are currently in-memory per server process. Use a shared rate-limit store before running multiple API instances so limits are enforced across the whole deployment. Manual Pulse refreshes are limited to three per account per five-minute window; ordinary cached feed reads are not subject to this refresh limit.
 - Web Push is optional. If VAPID values are absent, the backend starts with push disabled; push delivery requires all three backend VAPID values and the matching public key in the frontend.
 - Smart Time Coach requires `GEMINI_API_KEY`. If it is not configured, the core API still starts normally and the Smart Time Coach endpoint responds with HTTP 503. Smart Time Coach requests are limited to 10 per account per five-minute window.
 - Keep production secrets in the hosting provider's secret/environment settings, never in source code.
