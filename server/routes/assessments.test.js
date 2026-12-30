@@ -18,11 +18,11 @@ test("quiz generator validation rejects malformed or incomplete questions", () =
 });
 
 test("quiz scoring is performed server-side and returns a percentage", () => {
-  const result = calculateQuizScore(questions, [0, 1, 2, 3, 0]);
-  assert.equal(result.correct, 2);
+  const result = calculateQuizScore(questions, [0, 1, 2, 0, 3]);
+  assert.equal(result.correct, 3);
   assert.equal(result.total, 5);
-  assert.equal(result.score, 40);
-  assert.deepEqual(result.responses.map((item) => item.isCorrect), [true, true, true, true, true].map((_, index) => [true, true, true, true, true][index] && index < 4));
+  assert.equal(result.score, 60);
+  assert.deepEqual(result.responses.map((item) => item.isCorrect), [true, true, true, false, false]);
 });
 
 test("quiz scoring rejects missing, extra and invalid answers", () => {
