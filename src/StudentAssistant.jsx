@@ -94,6 +94,10 @@ function StudentAssistant({ API }) {
   }, [API]);
 
   useEffect(() => {
+    loadLearningProgress().catch(() => {});
+  }, [API]);
+
+  useEffect(() => {
     if (listRef.current) listRef.current.scrollTop = listRef.current.scrollHeight;
   }, [messages, sending]);
 
@@ -183,6 +187,9 @@ function StudentAssistant({ API }) {
     const item = data.conversation;
     setConversationId(item.id);
     setMode(item.mode);
+    setQuiz(null);
+    setQuizResult(null);
+    setQuizAnswers({});
     setMessages([]);
     setDraft("");
     setError("");
