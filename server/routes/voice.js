@@ -147,7 +147,7 @@ function createStudentAssistantVoiceRouter({
       });
     } catch (error) {
       const providerStatus = Number(error.status || error.statusCode);
-      if (providerStatus === 403 || providerStatus === 401) {
+      if (providerStatus === 403 || providerStatus === 401 || /permission denied|paid.?tier|billing required/i.test(error.message || "")) {
         return res.status(503).json({
           code: "VOICE_PAID_TIER_REQUIRED",
           message: "Your Gemini API key does not have access to real-time voice. Gemini Live requires a paid-tier API key. Text chat and quizzes remain available.",
