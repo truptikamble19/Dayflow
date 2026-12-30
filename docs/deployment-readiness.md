@@ -40,7 +40,8 @@ Configure these backend environment variables:
 | `JWT_SECRET` | Yes | Generate a unique cryptographically random secret of at least 32 bytes. Do not reuse development or test values. |
 | `CLIENT_ORIGIN` | Yes | Exact frontend origin(s), comma-separated, including `https://`; do not include paths. |
 | `TRUST_PROXY_HOPS` | If behind proxy | Set to the exact trusted proxy hop count. Keep `0` unless the hosting topology is known. |
-| `GEMINI_API_KEY` | Optional | Needed for Smart Time Coach and Student Assistant text, quiz, and interview features. Without it, the core API runs and those endpoints return HTTP 503. Browser-based Student Assistant voice uses the same AI text endpoint and does not require Gemini Live paid-tier access. |
+| `GEMINI_API_KEY` | Optional | Needed for Smart Time Coach and Student Assistant text, quiz, and interview features. Without it, the core API runs and those endpoints return HTTP 503. Browser-based Student Assistant voice uses the same AI text endpoint and does not require Gemini Live paid-tier access. Free-tier eligibility and quotas are controlled by Google and are not guaranteed for every project. |
+| `GEMINI_MODEL` | Optional | Defaults to `gemini-3.5-flash-lite`, selected as the current low-cost/free-tier-oriented model for new projects. Override only with a model available to your Google AI Studio project; paid models may incur charges. |
 | `VAPID_SUBJECT` | For push | A contact URI, usually `mailto:you@example.com`. |
 | `VAPID_PUBLIC_KEY` | For push | Public half of the VAPID key pair. |
 | `VAPID_PRIVATE_KEY` | For push | Private half of the same pair; secret. |
