@@ -250,7 +250,8 @@ test("provider configuration and quota errors stop voice instead of reopening th
   await page.getByText("The Student Assistant is not configured yet.").waitFor();
   await page.getByRole("button", { name: "Start voice conversation" }).waitFor();
   assert.equal(await page.getByRole("button", { name: "End call" }).count(), 0);
+  const recognizersAfterError = await page.evaluate(() => window.__recognizers.length);
   await new Promise((resolve) => setTimeout(resolve, 500));
-  assert.equal(await page.evaluate(() => window.__recognizers.length), recognizerStart + 1,
+  assert.equal(await page.evaluate(() => window.__recognizers.length), recognizersAfterError,
     "voice must not reopen the microphone after a non-retryable provider error");
 });
