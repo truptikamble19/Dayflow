@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowUp, BookOpen, Bot, GraduationCap, MessageCircle,
-  Plus, Sparkles, Trash2, UserRound, Volume2,
+  Plus, Sparkles, Trash2, UserRound, Volume2, Trophy, RotateCcw,
 } from "lucide-react";
 import "./StudentAssistant.css";
 
@@ -44,6 +44,12 @@ function StudentAssistant({ API }) {
   const [conversationId, setConversationId] = useState("");
   const [conversationLoading, setConversationLoading] = useState(true);
   const [mode, setMode] = useState("general");
+  const [quizTopic, setQuizTopic] = useState("");
+  const [quiz, setQuiz] = useState(null);
+  const [quizAnswers, setQuizAnswers] = useState({});
+  const [quizResult, setQuizResult] = useState(null);
+  const [quizBusy, setQuizBusy] = useState(false);
+  const [learningProgress, setLearningProgress] = useState(null);
   const listRef = useRef(null);
   const inputRef = useRef(null);
   const token = () => localStorage.getItem("dayflow_token");
@@ -90,6 +96,59 @@ function StudentAssistant({ API }) {
   useEffect(() => {
     if (listRef.current) listRef.current.scrollTop = listRef.current.scrollHeight;
   }, [messages, sending]);
+
+  async function loadLearningProgress() {
+    const response = await fetch(`${API}/assistant/assessments/progress`, { headers: headers() });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.message || "Unable to load learning progress.");
+    setLearningProgress(data.progress);
+  }
+
+  async function createQuiz(event) {
+    event.preventDefault();
+    if (!quizTopic.trim() || quizBusy) return;
+    setQuizBusy(true);
+    setError("");
+    setQuiz(null);
+    setQuizResult(null);
+    setQuizAnswers({});
+    try {
+      const response = await fetch(`${API}/assistant/assessments/quizzes`, {
+        method: "POST",
+        headers: headers(),
+        body: JSON.stringify({ topic: quizTopic.trim(), questionCount: 5 }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.message || "Unable to create your quiz.");
+      setQuiz(data.quiz);
+    } catch (quizError) {
+      setError(quizError.message);
+    } finally {
+      setQuizBusy(false);
+    }
+  }
+
+  async function submitQuiz() {
+    if (!quiz || quizBusy || Object.keys(quizAnswers).length !== quiz.questions.length) return;
+    setQuizBusy(true);
+    setError("");
+    try {
+      const answers = quiz.questions.map((_, index) => quizAnswers[index]);
+      const response = await fetch(`${API}/assistant/assessments/quizzes/${quiz.id}/submit`, {
+        method: "POST",
+        headers: headers(),
+        body: JSON.stringify({ answers }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.message || "Unable to submit your quiz.");
+      setQuizResult(data.result);
+      await loadLearningProgress();
+    } catch (submitError) {
+      setError(submitError.message);
+    } finally {
+      setQuizBusy(false);
+    }
+  }
 
   async function refreshConversationList() {
     const response = await fetch(`${API}/assistant/conversations`, { headers: headers() });
@@ -339,6 +398,51 @@ function StudentAssistant({ API }) {
             ))}
             {sending && <div className="df-assistant-thinking"><span /><span /><span /> Thinking through your question…</div>}
           </div>
+          {mode === "quiz" && (
+            <section className="df-assistant-quiz" aria-label="Adaptive quiz">
+              {!quiz && (
+                <form className="df-assistant-quiz-start" onSubmit={createQuiz}>
+                  <div><strong>Build a quiz around your subject</strong><span>Five questions · Your field and past results shape the difficulty.</span></div>
+                  <input value={quizTopic} onChange={(event) => setQuizTopic(event.target.value)} maxLength={120} placeholder="Enter a topic, e.g. Cell biology or Business law" aria-label="Quiz topic" />
+                  <button type="submit" disabled={!quizTopic.trim() || quizBusy}>{quizBusy ? "Creating…" : "Create quiz"}</button>
+                </form>
+              )}
+              {quiz && !quizResult && (
+                <div className="df-assistant-quiz-body">
+                  <div className="df-assistant-quiz-heading"><div><strong>{quiz.topic}</strong><span>{quiz.difficulty} level · {quiz.questions.length} questions</span></div><button type="button" className="df-assistant-text-button" onClick={() => { setQuiz(null); setQuizAnswers({}); }}>New topic</button></div>
+                  {quiz.questions.map((question, index) => (
+                    <fieldset className="df-assistant-quiz-question" key={index}>
+                      <legend>{index + 1}. {question.prompt}</legend>
+                      {question.options.map((option, optionIndex) => (
+                        <label key={optionIndex} className={quizAnswers[index] === optionIndex ? "selected" : ""}>
+                          <input type="radio" name={`quiz-${quiz.id}-${index}`} checked={quizAnswers[index] === optionIndex} onChange={() => setQuizAnswers((current) => ({ ...current, [index]: optionIndex }))} />
+                          <span>{option}</span>
+                        </label>
+                      ))}
+                    </fieldset>
+                  ))}
+                  <div className="df-assistant-quiz-footer"><span>{Object.keys(quizAnswers).length} of {quiz.questions.length} answered</span><button type="button" onClick={submitQuiz} disabled={quizBusy || Object.keys(quizAnswers).length !== quiz.questions.length}>{quizBusy ? "Checking…" : "Submit answers"}</button></div>
+                </div>
+              )}
+              {quizResult && (
+                <div className="df-assistant-quiz-result">
+                  <div className="df-assistant-quiz-score"><Trophy size={22} /><strong>{quizResult.score}%</strong><span>{quizResult.correct} of {quizResult.total} correct</span></div>
+                  <h3>Here's what to learn from this attempt</h3>
+                  {quizResult.review.map((item, index) => (
+                    <article key={index} className={item.isCorrect ? "correct" : "incorrect"}>
+                      <strong>{index + 1}. {item.prompt}</strong>
+                      <span>{item.isCorrect ? "Correct" : `Your answer: ${item.options[item.selectedOption]} · Correct: ${item.options[item.correctAnswer]}`}</span>
+                      <p>{item.explanation}</p>
+                    </article>
+                  ))}
+                  <button type="button" onClick={() => { setQuiz(null); setQuizResult(null); setQuizAnswers({}); }}><RotateCcw size={15} /> Try another quiz</button>
+                </div>
+              )}
+              {learningProgress && (
+                <div className="df-assistant-progress"><strong>Learning progress</strong><span>{learningProgress.completedQuizzes} completed quizzes</span><span>{learningProgress.averageScore === null ? "No scores yet" : `Average score: ${learningProgress.averageScore}%`}</span></div>
+              )}
+            </section>
+          )}
           {error && <p className="df-assistant-error" role="alert">{error}</p>}
           <form className="df-assistant-composer" onSubmit={(event) => { event.preventDefault(); sendMessage(); }}>
             <textarea ref={inputRef} value={draft} onChange={(event) => setDraft(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); sendMessage(); } }} rows={1} maxLength={2000} placeholder="Ask about your studies, skills or career…" aria-label="Message the Student Assistant" />
