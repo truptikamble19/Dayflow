@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 
 import "./PulsePage.css";
+import { filterPulseItems, getPulseFeedWarning } from "./utils/pulseFeed.js";
 
 const STREAMS = [
   "Engineering & Technology",
@@ -111,38 +112,9 @@ const loadOpportunities = async (forceRefresh = false) => {
         : []
     );
 
-    const failedCategories = data.feedStatus?.failedCategories || [];
-    const staleCategories = data.feedStatus?.staleCategories || [];
-    const emptyCategories = data.feedStatus?.emptyCategories || [];
-    const warningParts = [];
+    setFeedWarning(getPulseFeedWarning(data.feedStatus));
 
-    if (staleCategories.length) {
-      warningParts.push(
-        "Showing previously saved results because these feeds could not be refreshed: " +
-          staleCategories.join(", ") + "."
-      );
-    }
 
-    const staleSet = new Set(staleCategories);
-    const unavailableCategories = failedCategories
-      .map((item) => item.category)
-      .filter((category) => category && !staleSet.has(category));
-
-    if (unavailableCategories.length) {
-      warningParts.push(
-        "No fresh or saved results are available for: " +
-          unavailableCategories.join(", ") + "."
-      );
-    }
-
-    if (emptyCategories.length) {
-      warningParts.push(
-        "These feeds loaded successfully but returned no matching articles: " +
-          emptyCategories.join(", ") + "."
-      );
-    }
-
-    setFeedWarning(warningParts.join(" "));
 
     setLastUpdated(new Date());
   } catch (err) {
@@ -602,16 +574,7 @@ setActiveCategory("All");
     ? opportunities
     : news;
 
-const filtered = currentItems
-  .filter((item, index, array) =>
-    index === array.findIndex(
-      (other) => other.link === item.link
-    )
-  )
-  .filter((item) =>
-    activeCategory === "All" ||
-    item.category === activeCategory
-  );
+const filtered = filterPulseItems(currentItems, activeCategory);
 
       if (filtered.length === 0) {
         return (
