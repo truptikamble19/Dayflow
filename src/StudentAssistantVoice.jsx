@@ -22,6 +22,7 @@ function StudentAssistantVoice({ API, mode = "general", conversationId, onTransc
   const clientRef = useRef(null);
   const interactionIdRef = useRef("");
   const stopRequestedRef = useRef(false);
+  const startingRef = useRef(false);
   const activeCaptionsRef = useRef(new Map());
   const completedCaptionsRef = useRef([]);
   const conversationIdRef = useRef(conversationId);
@@ -128,11 +129,12 @@ function StudentAssistantVoice({ API, mode = "general", conversationId, onTransc
   }
 
   async function startCall() {
-    if (phase !== "offline" || !conversationIdRef.current) return;
+    if (phase !== "offline" || startingRef.current || !conversationIdRef.current) return;
     if (callConversationIdRef.current && (completedCaptionsRef.current.length || activeCaptionsRef.current.size)) {
       setError("A previous call still has an unsaved transcript. Retry saving it before starting another call.");
       return;
     }
+    startingRef.current = true;
     setPhase("connecting");
     setError("");
     setCaptions([]);
@@ -179,6 +181,8 @@ function StudentAssistantVoice({ API, mode = "general", conversationId, onTransc
       setError(startError.name === "NotAllowedError"
         ? "Microphone permission was denied. Allow microphone access in your browser and try again."
         : startError.message || "Unable to start the voice call.");
+    } finally {
+      startingRef.current = false;
     }
   }
 
