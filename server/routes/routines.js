@@ -9,23 +9,36 @@ const Routine = require("../models/Routine");
 const authMiddleware = require("../middleware/authMiddleware");
 const isValidDateString = require("../utils/dateValidation");
 const isValidTimeString = require("../utils/timeValidation");
+const { parsePaginationQuery, buildPagination } = require("../utils/pagination");
 
-// GET: Fetch all routines belonging to the logged-in user
+// GET routines for the logged-in user. Pagination is opt-in to preserve the
+// existing response contract for current frontend clients.
 router.get("/", authMiddleware, async (req, res) => {
   try {
-    const routines = await Routine.find({
-      user: req.userId,
-    }).sort({ createdAt: 1 });
+    const pagination = parsePaginationQuery(req.query);
+    if (pagination.error) {
+      return res.status(400).json({ success: false, message: pagination.error });
+    }
 
-    res.json({
-      success: true,
-      routines,
-    });
+    let routineQuery = Routine.find({ user: req.userId }).sort({ createdAt: 1 });
+    if (pagination.enabled) {
+      routineQuery = routineQuery.skip(pagination.skip).limit(pagination.limit);
+      const [routines, total] = await Promise.all([
+        routineQuery,
+        Routine.countDocuments({ user: req.userId }),
+      ]);
+      return res.json({
+        success: true,
+        routines,
+        pagination: buildPagination(pagination.page, pagination.limit, total),
+      });
+    }
+
+    const routines = await routineQuery;
+    return res.json({ success: true, routines });
   } catch (error) {
-    res.status(500).json({
-      success: false,
-      message: "Failed to fetch routines.",
-    });
+    console.error("Fetch routines error:", error);
+    res.status(500).json({ success: false, message: "Failed to fetch routines." });
   }
 });
 
