@@ -19,6 +19,7 @@ function StudentAssistantVoice({ API, mode = "general", conversationId, onTransc
   const [speaking, setSpeaking] = useState(false);
   const [thinking, setThinking] = useState(false);
   const recognitionRef = useRef(null);
+  const utteranceRef = useRef(null);
   const recognitionActiveRef = useRef(false);
   const phaseRef = useRef("offline");
   const mutedRef = useRef(false);
@@ -151,6 +152,7 @@ function StudentAssistantVoice({ API, mode = "general", conversationId, onTransc
   function stopCallAfterRecognitionError() {
     voiceSessionIdRef.current += 1;
     stopRecognition();
+    utteranceRef.current = null;
     if ("speechSynthesis" in window) window.speechSynthesis.cancel();
     busyRef.current = false;
     if (mountedRef.current) {
@@ -170,8 +172,10 @@ function StudentAssistantVoice({ API, mode = "general", conversationId, onTransc
       startRecognition();
       return;
     }
+    utteranceRef.current = null;
     window.speechSynthesis.cancel();
     const utterance = new SpeechSynthesisUtterance(text);
+    utteranceRef.current = utterance;
     utterance.lang = language;
     const voice = window.speechSynthesis.getVoices().find((item) =>
       item.lang?.toLowerCase() === language.toLowerCase()
@@ -180,14 +184,15 @@ function StudentAssistantVoice({ API, mode = "general", conversationId, onTransc
     );
     if (voice) utterance.voice = voice;
     utterance.onstart = () => {
-      if (sessionId !== voiceSessionIdRef.current || phaseRef.current !== "connected") return;
+      if (sessionId !== voiceSessionIdRef.current || phaseRef.current !== "connected" || utteranceRef.current !== utterance) return;
       if (mountedRef.current) {
         setSpeaking(true);
         setThinking(false);
       }
     };
     utterance.onend = () => {
-      if (sessionId !== voiceSessionIdRef.current || phaseRef.current !== "connected") return;
+      if (sessionId !== voiceSessionIdRef.current || phaseRef.current !== "connected" || utteranceRef.current !== utterance) return;
+      utteranceRef.current = null;
       busyRef.current = false;
       if (mountedRef.current) {
         setSpeaking(false);
@@ -196,7 +201,8 @@ function StudentAssistantVoice({ API, mode = "general", conversationId, onTransc
       startRecognition();
     };
     utterance.onerror = () => {
-      if (sessionId !== voiceSessionIdRef.current || phaseRef.current !== "connected") return;
+      if (sessionId !== voiceSessionIdRef.current || phaseRef.current !== "connected" || utteranceRef.current !== utterance) return;
+      utteranceRef.current = null;
       busyRef.current = false;
       if (mountedRef.current) {
         setSpeaking(false);
@@ -273,6 +279,7 @@ function StudentAssistantVoice({ API, mode = "general", conversationId, onTransc
 
   function interruptAndListen() {
     if (!speaking) return;
+    utteranceRef.current = null;
     window.speechSynthesis.cancel();
     busyRef.current = false;
     setSpeaking(false);
@@ -307,6 +314,7 @@ function StudentAssistantVoice({ API, mode = "general", conversationId, onTransc
       phaseRef.current = "offline";
       voiceSessionIdRef.current += 1;
       stopRecognition();
+      utteranceRef.current = null;
       if ("speechSynthesis" in window) window.speechSynthesis.cancel();
     };
   }, []);
