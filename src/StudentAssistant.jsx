@@ -61,6 +61,7 @@ function StudentAssistant({ API }) {
   const [interviewHistory, setInterviewHistory] = useState([]);
   const [interviewProgress, setInterviewProgress] = useState(null);
   const [interviewBusy, setInterviewBusy] = useState(false);
+  const interviewAnswerRequestIdRef = useRef("");
   const listRef = useRef(null);
   const inputRef = useRef(null);
   const token = () => localStorage.getItem("dayflow_token");
@@ -140,6 +141,7 @@ function StudentAssistant({ API }) {
       const data = await response.json();
       if (!response.ok) throw new Error(data.message || "Unable to start a mock interview.");
       setInterview(data.interview);
+      interviewAnswerRequestIdRef.current = "";
       setInterviewFeedback([]);
       setInterviewSummary(null);
       setInterviewAnswer("");
@@ -160,6 +162,7 @@ function StudentAssistant({ API }) {
       if (!response.ok) throw new Error(data.message || "Unable to resume this interview.");
       const item = data.interview;
       setInterview(item);
+      interviewAnswerRequestIdRef.current = "";
       setInterviewFeedback(item.responses || []);
       setInterviewSummary(item.summary || null);
       setInterviewAnswer("");
@@ -175,14 +178,18 @@ function StudentAssistant({ API }) {
     if (!interview?.id || !interviewAnswer.trim() || interviewBusy) return;
     setInterviewBusy(true);
     setError("");
+    if (!interviewAnswerRequestIdRef.current) {
+      interviewAnswerRequestIdRef.current = globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    }
     try {
       const response = await fetch(`${API}/assistant/interviews/${interview.id}/respond`, {
         method: "POST",
         headers: headers(),
-        body: JSON.stringify({ answer: interviewAnswer.trim() }),
+        body: JSON.stringify({ answer: interviewAnswer.trim(), requestId: interviewAnswerRequestIdRef.current }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.message || "Unable to evaluate your answer.");
+      interviewAnswerRequestIdRef.current = "";
       setInterviewFeedback((current) => [...current, data.evaluation]);
       setInterview({
         ...interview,
@@ -613,12 +620,12 @@ function StudentAssistant({ API }) {
               )}
               {interview && (
                 <div className="df-assistant-interview-body">
-                  <div className="df-assistant-interview-heading"><div><strong>{interview.role}</strong><span>{interview.stream} · {interview.answeredCount || 0} answers evaluated</span></div><div className="df-assistant-interview-heading-actions"><span className={`df-assistant-interview-state ${interview.status}`}>{interview.status === "completed" ? "Completed" : "In progress"}</span><button type="button" className="df-assistant-interview-new" onClick={() => { setInterview(null); setInterviewFeedback([]); setInterviewSummary(null); setInterviewAnswer(""); }}>New interview</button></div></div>
+                  <div className="df-assistant-interview-heading"><div><strong>{interview.role}</strong><span>{interview.stream} · {interview.answeredCount || 0} answers evaluated</span></div><div className="df-assistant-interview-heading-actions"><span className={`df-assistant-interview-state ${interview.status}`}>{interview.status === "completed" ? "Completed" : "In progress"}</span><button type="button" className="df-assistant-interview-new" onClick={() => { interviewAnswerRequestIdRef.current = ""; setInterview(null); setInterviewFeedback([]); setInterviewSummary(null); setInterviewAnswer(""); }}>New interview</button></div></div>
                   {interview.currentQuestion && (
                     <form className="df-assistant-interview-question" onSubmit={submitInterviewAnswer}>
                       <span>QUESTION {(interview.answeredCount || 0) + 1} · {interview.currentQuestion.competency}</span>
                       <h3>{interview.currentQuestion.question}</h3>
-                      <textarea value={interviewAnswer} onChange={(event) => setInterviewAnswer(event.target.value)} maxLength={3000} rows={5} placeholder="Structure your answer and include a relevant example…" aria-label="Your mock interview answer" />
+                      <textarea value={interviewAnswer} onChange={(event) => { interviewAnswerRequestIdRef.current = ""; setInterviewAnswer(event.target.value); }} maxLength={3000} rows={5} placeholder="Structure your answer and include a relevant example…" aria-label="Your mock interview answer" />
                       <button type="submit" disabled={!interviewAnswer.trim() || interviewBusy}>{interviewBusy ? "Evaluating…" : "Submit answer"}</button>
                     </form>
                   )}
