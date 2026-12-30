@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { validateQuizQuestions, calculateQuizScore, publicQuiz, summarizeQuizProgress, createStudentAssistantAssessmentRouter } = require("./assessments");
+const { validateQuizQuestions, calculateQuizScore, publicQuiz, summarizeQuizProgress, savedQuizResult, createStudentAssistantAssessmentRouter } = require("./assessments");
 const express = require("express");
 
 const questions = Array.from({ length: 5 }, (_, index) => ({
