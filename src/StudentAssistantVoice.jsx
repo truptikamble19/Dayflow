@@ -301,7 +301,7 @@ function StudentAssistantVoice({ API, mode = "general", conversationId, onTransc
         </div>
       )}
       {error && <div className="df-assistant-voice-error-wrap"><p className="df-assistant-voice-error" role="alert">{error}</p>{error.includes("transcript could not be saved") && <button type="button" className="df-assistant-voice-retry" onClick={() => saveTranscript()}>Retry saving transcript</button>}</div>}
-      <p className="df-assistant-voice-disclaimer">Uses your microphone only during the call. Live voice requires a paid-tier Gemini API key and may incur provider charges. End the call to stop microphone capture.</p>
+      <p className="df-assistant-voice-disclaimer">Your audio is processed by Gemini, and the transcript is saved to this conversation when the call ends. Live voice requires a paid-tier Gemini API key and may incur provider charges. End the call to stop microphone capture.</p>
       <audio ref={audioRef} autoPlay playsInline />
     </div>
   );
