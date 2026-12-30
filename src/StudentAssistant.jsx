@@ -46,6 +46,7 @@ function StudentAssistant({ API }) {
   const activeConversationIdRef = useRef(conversationId);
   activeConversationIdRef.current = conversationId;
   const [conversationLoading, setConversationLoading] = useState(true);
+  const conversationRequestIdRef = useRef(0);
   const [mode, setMode] = useState("general");
   const [quizTopic, setQuizTopic] = useState("");
   const [quiz, setQuiz] = useState(null);
@@ -91,8 +92,8 @@ function StudentAssistant({ API }) {
         });
         const items = listData.conversations || [];
         setConversations(items);
-        if (items.length) await openConversation(items[0].id, cancelled);
-        else await createConversation("general", cancelled);
+        if (items.length) await openConversation(items[0].id, () => cancelled);
+        else await createConversation("general", () => cancelled);
       } catch (loadError) {
         if (!cancelled) setError(loadError.message);
       } finally {
@@ -315,11 +316,12 @@ function StudentAssistant({ API }) {
     setConversations(data.conversations || []);
   }
 
-  async function openConversation(id, cancelled = false) {
+  async function openConversation(id, isCancelled = () => false) {
+    const requestId = ++conversationRequestIdRef.current;
     const response = await fetch(`${API}/assistant/conversations/${id}`, { headers: headers() });
     const data = await response.json();
     if (!response.ok) throw new Error(data.message || "Unable to open this conversation.");
-    if (cancelled) return;
+    if (isCancelled() || requestId !== conversationRequestIdRef.current) return;
     const item = data.conversation;
     setConversationId(item.id);
     setMode(item.mode || "general");
@@ -331,13 +333,14 @@ function StudentAssistant({ API }) {
     setError("");
   }
 
-  async function createConversation(nextMode = "general", cancelled = false) {
+  async function createConversation(nextMode = "general", isCancelled = () => false) {
+    const requestId = ++conversationRequestIdRef.current;
     const response = await fetch(`${API}/assistant/conversations`, {
       method: "POST", headers: headers(), body: JSON.stringify({ mode: nextMode }),
     });
     const data = await response.json();
     if (!response.ok) throw new Error(data.message || "Unable to start a conversation.");
-    if (cancelled) return;
+    if (isCancelled() || requestId !== conversationRequestIdRef.current) return;
     const item = data.conversation;
     setConversationId(item.id);
     setMode(item.mode);
