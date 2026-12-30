@@ -25,6 +25,7 @@ function StudentAssistantVoice({ API, mode = "general", conversationId, onTransc
   const activeCaptionsRef = useRef(new Map());
   const completedCaptionsRef = useRef([]);
   const conversationIdRef = useRef(conversationId);
+  const callConversationIdRef = useRef("");
 
   useEffect(() => { conversationIdRef.current = conversationId; }, [conversationId]);
 
@@ -129,6 +130,7 @@ function StudentAssistantVoice({ API, mode = "general", conversationId, onTransc
     activeCaptionsRef.current.clear();
     completedCaptionsRef.current = [];
     stopRequestedRef.current = false;
+    callConversationIdRef.current = conversationIdRef.current;
     try {
       const token = localStorage.getItem("dayflow_token");
       if (!token) throw new Error("Please sign in again to start a voice session.");
@@ -177,17 +179,17 @@ function StudentAssistantVoice({ API, mode = "general", conversationId, onTransc
     const messages = completedCaptionsRef.current
       .filter((item) => item.text.trim())
       .map((item) => ({ role: item.role === "assistant" ? "model" : "user", text: item.text.trim() }));
-    if (messages.length && conversationIdRef.current) {
+    if (messages.length && callConversationIdRef.current) {
       try {
         const token = localStorage.getItem("dayflow_token");
-        const response = await fetch(`${API}/assistant/voice/${conversationIdRef.current}/transcript`, {
+        const response = await fetch(`${API}/assistant/voice/${callConversationIdRef.current}/transcript`, {
           method: "POST",
           headers: { Authorization: `Bearer ${token || ""}`, "Content-Type": "application/json" },
           body: JSON.stringify({ messages }),
         });
         const data = await response.json();
         if (!response.ok) throw new Error(data.message || "Unable to save the voice transcript.");
-        onTranscriptSaved?.(data.messages || []);
+        onTranscriptSaved?.(callConversationIdRef.current, data.messages || []);
       } catch (saveError) {
         setError(`Call ended, but its transcript could not be saved: ${saveError.message}`);
       }
