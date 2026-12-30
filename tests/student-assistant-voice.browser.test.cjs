@@ -45,6 +45,7 @@ before(async () => {
         const result = [alternative];
         result.isFinal = true;
         this.onresult?.({ resultIndex: 0, results: [result] });
+        this.onend?.();
       }
     }
     Object.defineProperty(window, "SpeechRecognition", { configurable: true, value: MockSpeechRecognition });
