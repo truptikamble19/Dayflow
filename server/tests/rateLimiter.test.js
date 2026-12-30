@@ -12,10 +12,6 @@ const {
 
 async function withServer(rateLimiter, run) {
   const app = express();
-  app.use((req, _res, next) => {
-    req.ip = req.headers["x-test-client"] || "client-a";
-    next();
-  });
   app.post("/login", rateLimiter, (_req, res) => {
     res.json({ success: true });
   });
@@ -54,7 +50,11 @@ test("login rate limiter allows the configured number of requests and rejects th
 });
 
 test("rate limits are isolated by client address", async () => {
-  const rateLimiter = createRateLimiter({ limit: 1, windowMs: 60_000 });
+  const rateLimiter = createRateLimiter({
+    limit: 1,
+    windowMs: 60_000,
+    getClientKey: (req) => req.headers["x-test-client"] || "client-a",
+  });
 
   await withServer(rateLimiter, async (url) => {
     const firstClient = await fetch(url, {
@@ -102,6 +102,7 @@ test("client tracking is capped to prevent unbounded memory growth", async () =>
     windowMs: 60_000,
     maxTrackedClients: 2,
     now: () => currentTime,
+    getClientKey: (req) => req.headers["x-test-client"] || "client-a",
   });
 
   await withServer(rateLimiter, async (url) => {
