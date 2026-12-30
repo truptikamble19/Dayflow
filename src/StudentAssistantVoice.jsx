@@ -10,7 +10,7 @@ const LANGUAGES = [
 
 const makeId = () => `browser-voice-${globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`}`;
 
-function StudentAssistantVoice({ API, mode = "general", conversationId, onTranscriptSaved }) {
+function StudentAssistantVoice({ API, mode = "general", conversationId, onTranscriptSaved, authToken = "" }) {
   const [phase, setPhase] = useState("offline");
   const [muted, setMuted] = useState(false);
   const [language, setLanguage] = useState("en-IN");
@@ -221,7 +221,7 @@ function StudentAssistantVoice({ API, mode = "general", conversationId, onTransc
     addCaption("user", text);
     const targetConversationId = callConversationIdRef.current;
     try {
-      const token = localStorage.getItem("dayflow_token");
+      const token = authToken || localStorage.getItem("dayflow_token");
       if (!token) throw new Error("Please sign in again to continue.");
       const response = await fetch(`${API}/assistant/conversations/${targetConversationId}/messages`, {
         method: "POST",
