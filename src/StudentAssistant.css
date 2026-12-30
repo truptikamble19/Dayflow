@@ -485,3 +485,7 @@
 .df-assistant-interview-history button > span { display: grid; gap: 3px; }
 .df-assistant-interview-history button small { color: var(--text-secondary, #69776d); font-size: 10px; font-weight: 400; }
 .df-assistant-interview-history button b { color: #315b46; font-size: 11px; white-space: nowrap; }
+
+
+.df-assistant-interview-progress { display: flex; flex-wrap: wrap; gap: 7px; padding-top: 11px; border-top: 1px solid var(--border-color, #edf0ed); }
+.df-assistant-interview-progress span { padding: 5px 8px; border-radius: 7px; background: #edf2ed; color: #45614c; font-size: 10px; }
