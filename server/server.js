@@ -20,6 +20,7 @@ const corsErrorHandler = require("./middleware/corsErrorHandler");
 const apiNotFound = require("./middleware/apiNotFound");
 const { getTrustedProxyHops } = require("./utils/trustedProxyConfig");
 const { createGracefulShutdown } = require("./utils/gracefulShutdown");
+const { validateEnvironment } = require("./utils/validateEnvironment");
 const app = express();
 let httpServer = null;
 
@@ -107,6 +108,7 @@ const shutdown = createGracefulShutdown({
 
 const startServer = async () => {
   try {
+    validateEnvironment(process.env);
     await connectDB();
 
 // Run background reminders only when server-side Web Push is configured.
