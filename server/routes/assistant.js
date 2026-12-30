@@ -253,24 +253,47 @@ function createStudentAssistantRouter({
         mode: conversation.mode,
       });
 
-      conversation.messages.push(
-        { role: "user", text: message },
-        { role: "model", text: reply }
-      );
+      const lastMessageAt = new Date();
+      const update = {
+        $push: {
+          messages: {
+            $each: [
+              { role: "user", text: message },
+              { role: "model", text: reply },
+            ],
+          },
+        },
+        $set: { lastMessageAt },
+      };
       if (conversation.title === "New conversation") {
-        conversation.title = message.replace(/\s+/g, " ").slice(0, 72) || "New conversation";
+        update.$set.title = message.replace(/\s+/g, " ").slice(0, 72) || "New conversation";
       }
-      conversation.lastMessageAt = new Date();
-      await conversation.save();
+
+      // Use a conditional atomic update so simultaneous requests cannot overwrite
+      // each other's messages or push the conversation beyond its hard limit.
+      const savedConversation = await Conversation.findOneAndUpdate(
+        {
+          _id: conversation._id,
+          user: req.userId,
+          "messages.198": { $exists: false },
+        },
+        update,
+        { new: true, runValidators: true }
+      );
+      if (!savedConversation) {
+        return res.status(409).json({
+          message: "This conversation changed or reached its message limit. Reload it before continuing.",
+        });
+      }
 
       return res.json({
         reply,
         conversation: {
-          id: conversation._id,
-          title: conversation.title,
-          mode: conversation.mode,
-          messageCount: conversation.messages.length,
-          lastMessageAt: conversation.lastMessageAt,
+          id: savedConversation._id,
+          title: savedConversation.title,
+          mode: savedConversation.mode,
+          messageCount: savedConversation.messages.length,
+          lastMessageAt: savedConversation.lastMessageAt,
         },
       });
     } catch (error) {
