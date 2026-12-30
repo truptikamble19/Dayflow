@@ -1,6 +1,6 @@
 const express = require("express");
 const { GoogleGenAI } = require("@google/genai");
-const { getGeminiModel } = require("../config/ai");
+const { getGeminiModel, generateGeminiContent } = require("../config/ai");
 const User = require("../models/User");
 const Interview = require("../models/StudentAssistantInterview");
 const protect = require("../middleware/authMiddleware");
@@ -139,7 +139,7 @@ function createStudentAssistantInterviewRouter({
       if (!role) return res.status(400).json({ message: "Enter a target role or add one to your student profile before starting an interview." });
       const stream = profile.stream || "Other";
       const ai = createClient(apiKey);
-      const response = await ai.models.generateContent({
+      const response = await generateGeminiContent(ai, {
         model: getGeminiModel(),
         contents: [{
           role: "user",
@@ -237,7 +237,7 @@ Return ONLY valid JSON: {"questions":[{"question":"...","competency":"...","diff
       const apiKey = getApiKey();
       if (!apiKey) return res.status(503).json({ message: "The Student Assistant is not configured yet. Add GEMINI_API_KEY to the server environment." });
       const ai = createClient(apiKey);
-      const response = await ai.models.generateContent({
+      const response = await generateGeminiContent(ai, {
         model: getGeminiModel(),
         contents: [{
           role: "user",
