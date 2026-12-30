@@ -212,6 +212,31 @@ function StudentAssistant({ API }) {
     setLearningProgress(data.progress);
   }
 
+  async function openQuizReview(quizId) {
+    setQuizBusy(true);
+    setError("");
+    try {
+      const response = await fetch(`${API}/assistant/assessments/quizzes/${quizId}`, { headers: headers() });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.message || "Unable to load this quiz review.");
+      const item = data.quiz;
+      if (item.status !== "completed" || !item.review) throw new Error("This quiz has not been submitted yet.");
+      setQuiz(item);
+      setQuizTopic(item.topic);
+      setQuizAnswers({});
+      setQuizResult({
+        score: item.score,
+        correct: item.review.filter((question) => question.isCorrect).length,
+        total: item.review.length,
+        review: item.review,
+      });
+    } catch (reviewError) {
+      setError(reviewError.message);
+    } finally {
+      setQuizBusy(false);
+    }
+  }
+
   async function createQuiz(event) {
     event.preventDefault();
     if (!quizTopic.trim() || quizBusy) return;
@@ -568,7 +593,9 @@ function StudentAssistant({ API }) {
               )}
               {learningProgress && (
                 <div className="df-assistant-progress"><strong>Learning progress</strong><span>{learningProgress.completedQuizzes} completed quizzes</span><span>{learningProgress.averageScore === null ? "No scores yet" : `Average score: ${learningProgress.averageScore}%`}</span>
-                  {learningProgress.weakAreas?.length > 0 && <span>Focus: {learningProgress.weakAreas.map((item) => item.topic).join(", ")}</span>}</div>
+                  {learningProgress.weakAreas?.length > 0 && <span>Focus: {learningProgress.weakAreas.map((item) => item.topic).join(", ")}</span>}
+                  {learningProgress.recentAttempts?.length > 0 && <div className="df-assistant-quiz-history"><strong>Recent attempts</strong>{learningProgress.recentAttempts.slice(0, 5).map((item) => <button type="button" key={item._id} onClick={() => openQuizReview(item._id)} disabled={quizBusy}><span>{item.topic}<small>{item.difficulty} · {new Date(item.createdAt).toLocaleDateString()}</small></span><b>{item.score}%</b></button>)}</div>}
+                </div>
               )}
             </section>
           )}
