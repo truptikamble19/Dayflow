@@ -99,11 +99,11 @@ function StudentAssistantVoice({ API, mode = "general", conversationId, onTransc
     recognition.onstart = () => {
       if (recognitionRef.current === recognition && phaseRef.current === "connected") {
         recognitionActiveRef.current = true;
-        restartDelayRef.current = 500;
       }
     };
     recognition.onresult = (event) => {
       if (recognitionRef.current !== recognition || phaseRef.current !== "connected") return;
+      restartDelayRef.current = 500;
       for (let index = event.resultIndex; index < event.results.length; index += 1) {
         const result = event.results[index];
         const transcript = result[0]?.transcript?.trim();
