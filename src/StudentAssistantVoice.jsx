@@ -83,6 +83,7 @@ function StudentAssistantVoice({ API, mode = "general", conversationId, onTransc
       const phrase = phrases.join(" ").trim();
       if (phrase) {
         restartDelayRef.current = 500;
+        if (mountedRef.current) setError("");
         void sendSpokenMessage(phrase);
       }
     };
