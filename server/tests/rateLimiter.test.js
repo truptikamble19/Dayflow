@@ -112,6 +112,13 @@ test("client tracking is capped to prevent unbounded memory growth", async () =>
       });
       assert.equal(response.status, 200);
     }
+
+    // The oldest key (client-a) should have been evicted at the two-entry cap.
+    const evictedClient = await fetch(url, {
+      method: "POST",
+      headers: { "x-test-client": "client-a" },
+    });
+    assert.equal(evictedClient.status, 200);
   });
 
   assert.equal(DEFAULT_LOGIN_LIMIT, 20);
