@@ -46,7 +46,7 @@ test("returns a JSON 403 response when the CORS policy rejects an origin", async
     });
 
     assert.equal(response.status, 403);
-    assert.match(response.headers.get("content-type"), /application\\/json/);
+    assert.match(response.headers.get("content-type"), /application\/json/);
     assert.deepEqual(await response.json(), {
       success: false,
       message: "This request origin is not allowed."
