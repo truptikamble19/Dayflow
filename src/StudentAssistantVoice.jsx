@@ -173,6 +173,7 @@ function StudentAssistantVoice({ API, mode = "general", conversationId, onTransc
       void receiveLoop(session);
     } catch (startError) {
       releaseMedia();
+      if (stopRequestedRef.current) return;
       sessionRef.current = null;
       setPhase("offline");
       setError(startError.name === "NotAllowedError"
