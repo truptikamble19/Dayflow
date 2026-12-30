@@ -1,6 +1,7 @@
 
 const express = require("express");
 const { GoogleGenAI } = require("@google/genai");
+const { getGeminiModel } = require("../config/ai");
 const Task = require("../models/Task");
 const protect = require("../middleware/authMiddleware");
 const { createRateLimiter } = require("../middleware/rateLimiter");
@@ -91,7 +92,7 @@ If there is insufficient information, provide fewer suggestions.
 `;
 
     const response = await ai.models.generateContent({
-      model: "gemini-2.5-flash",
+      model: getGeminiModel(),
       contents: prompt,
       config: {
         responseMimeType: "application/json"
