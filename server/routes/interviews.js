@@ -1,5 +1,6 @@
 const express = require("express");
 const { GoogleGenAI } = require("@google/genai");
+const { getGeminiModel } = require("../config/ai");
 const User = require("../models/User");
 const Interview = require("../models/StudentAssistantInterview");
 const protect = require("../middleware/authMiddleware");
@@ -139,7 +140,7 @@ function createStudentAssistantInterviewRouter({
       const stream = profile.stream || "Other";
       const ai = createClient(apiKey);
       const response = await ai.models.generateContent({
-        model: "gemini-2.5-flash",
+        model: getGeminiModel(),
         contents: [{
           role: "user",
           parts: [{ text: `Create exactly five realistic mock interview questions for the target role or discipline: "${role}".
@@ -237,7 +238,7 @@ Return ONLY valid JSON: {"questions":[{"question":"...","competency":"...","diff
       if (!apiKey) return res.status(503).json({ message: "The Student Assistant is not configured yet. Add GEMINI_API_KEY to the server environment." });
       const ai = createClient(apiKey);
       const response = await ai.models.generateContent({
-        model: "gemini-2.5-flash",
+        model: getGeminiModel(),
         contents: [{
           role: "user",
           parts: [{ text: `Evaluate this mock interview answer fairly and constructively.
