@@ -2,6 +2,7 @@
 require("dotenv").config();
 
 const express = require("express");
+const mongoose = require("mongoose");
 const cors = require("cors");
 const webpush = require("web-push");
 
@@ -17,7 +18,9 @@ const startReminderScheduler = require("./utils/reminderScheduler");
 const jsonErrorHandler = require("./middleware/jsonErrorHandler");
 const corsErrorHandler = require("./middleware/corsErrorHandler");
 const { getTrustedProxyHops } = require("./utils/trustedProxyConfig");
+const { createGracefulShutdown } = require("./utils/gracefulShutdown");
 const app = express();
+let httpServer = null;
 
 // Only trust the explicitly configured number of reverse-proxy hops. This
 // keeps req.ip accurate for per-client rate limits without trusting arbitrary
@@ -92,6 +95,12 @@ app.use(jsonErrorHandler);
 app.use(corsErrorHandler);
 
 // Start Server
+const shutdown = createGracefulShutdown({
+  getServer: () => httpServer,
+  stopReminderScheduler: startReminderScheduler.stopReminderScheduler,
+  disconnectDatabase: () => mongoose.disconnect(),
+});
+
 const startServer = async () => {
   try {
     await connectDB();
@@ -105,8 +114,15 @@ if (vapidConfigured) {
 
 const PORT = process.env.PORT || 5000;
 
-    app.listen(PORT, () => {
+    httpServer = app.listen(PORT, () => {
       console.log(`Dayflow server running on port ${PORT}`);
+    });
+
+    process.once("SIGTERM", () => {
+      void shutdown("SIGTERM");
+    });
+    process.once("SIGINT", () => {
+      void shutdown("SIGINT");
     });
   } catch (error) {
     console.error("Server startup failed:", error);
