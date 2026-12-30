@@ -55,7 +55,7 @@ function StudentAssistantVoice({ API, mode = "general", conversationId, onTransc
 
   function handleEvent(event) {
     const eventType = event?.event_type;
-    const transcriptId = event?.transcript_id || `${event?.source || "model"}-default`;
+    const transcriptId = `${event?.source || "model"}:${event?.transcript_id || "default"}`;
     if (eventType === "output.transcript.start") {
       activeCaptionsRef.current.set(transcriptId, { role: event.source === "user" ? "user" : "assistant", text: "" });
     } else if (eventType === "output.transcript.delta") {
