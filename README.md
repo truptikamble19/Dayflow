@@ -122,6 +122,8 @@ Vite normally serves the app at `http://localhost:5173`.
 
 Use the [browser acceptance checklist](docs/browser-acceptance-checklist.md) to verify authentication, tasks, routines, calendar, analytics, Smart Time Coach, notifications, Pulse, and responsive behaviour in a real browser.
 
+For a microphone/speaker smoke test that does not require login or a Gemini API key, start Vite and open `http://localhost:5173/tests/student-assistant-voice-manual.html` in Chrome or Edge. It uses a fixed local reply and does not send speech to the Dayflow API. Use the full authenticated checklist separately to verify Gemini-backed conversations.
+
 ## Production deployment
 
 See [the production deployment runbook](docs/deployment-readiness.md) for backend/frontend hosting commands, environment variables, CORS and proxy configuration, health checks, push setup, scaling constraints, and rollback guidance. Production deployment has not yet been performed or verified.
