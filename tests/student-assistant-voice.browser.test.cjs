@@ -154,7 +154,7 @@ test("voice sends recognized speech, saves both turns, speaks the reply and resu
   assert.match(result.captions, /Hello from the Student Assistant/);
 
   await page.evaluate(() => window.__utterances[0].onend());
-  await page.waitForFunction(() => window.__recognizers.length === 2, null, { timeout: 5000 });
+  await page.waitForFunction(() => window.__recognizers.length >= 3, null, { timeout: 5000 });
   await page.getByRole("button", { name: "End call" }).click();
 });
 
