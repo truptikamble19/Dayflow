@@ -171,7 +171,6 @@ function createStudentAssistantInterviewRouter({
       const role = roleInput || profile.targetRole || profile.specialization;
       if (!role) return res.status(400).json({ message: "Enter a target role or add one to your student profile before starting an interview." });
       const stream = profile.stream || "Other";
-      failureStage = "generate Gemini evaluation";
       const ai = createClient(apiKey);
       const response = await generateGeminiContent(ai, {
         model: getGeminiModel(),
@@ -273,6 +272,7 @@ Return ONLY valid JSON: {"questions":[{"question":"...","competency":"...","diff
       if (!question) return res.status(409).json({ message: "No unanswered interview question remains." });
       const apiKey = getApiKey();
       if (!apiKey) return res.status(503).json({ message: "The Student Assistant is not configured yet. Add GEMINI_API_KEY to the server environment." });
+      failureStage = "generate Gemini evaluation";
       const ai = createClient(apiKey);
       const response = await generateGeminiContent(ai, {
         model: getGeminiModel(),
