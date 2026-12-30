@@ -152,3 +152,62 @@ test("quiz submission API scores answers and returns explanations only after sub
     assert.equal(update.updateDoc.$set.status, "completed");
   });
 });
+
+test("saved quiz result reconstructs the same review after a retry", () => {
+  const result = savedQuizResult({
+    score: 60,
+    difficulty: "medium",
+    questions,
+    responses: [
+      { questionIndex: 0, selectedOption: 0, isCorrect: true },
+      { questionIndex: 1, selectedOption: 1, isCorrect: true },
+      { questionIndex: 2, selectedOption: 3, isCorrect: false },
+      { questionIndex: 3, selectedOption: 0, isCorrect: false },
+      { questionIndex: 4, selectedOption: 1, isCorrect: false },
+    ],
+  });
+  assert.equal(result.score, 60);
+  assert.equal(result.correct, 2);
+  assert.equal(result.total, 5);
+  assert.equal(result.review[2].selectedOption, 3);
+  assert.equal(result.review[2].correctAnswer, 2);
+  assert.equal(result.review[2].isCorrect, false);
+});
+
+test("repeated quiz submission returns the saved result instead of a conflict", async () => {
+  const completedAttempt = {
+    _id: "quiz-complete",
+    user: "student-1",
+    topic: "Biology",
+    stream: "Science & Research",
+    difficulty: "easy",
+    status: "completed",
+    score: 80,
+    questions,
+    responses: questions.map((question, index) => ({
+      questionIndex: index,
+      selectedOption: question.correctAnswer,
+      isCorrect: index < 4,
+    })),
+  };
+  let updateCalled = false;
+  const router = createStudentAssistantAssessmentRouter({
+    authenticate: testAuth,
+    Attempt: {
+      findOne: async () => completedAttempt,
+      findOneAndUpdate: async () => { updateCalled = true; return null; },
+    },
+  });
+  await withAssessmentRouter(router, async (baseUrl) => {
+    const response = await fetch(`${baseUrl}/assessments/quizzes/quiz-complete/submit`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ answers: [0, 1, 2, 3, 0] }),
+    });
+    const data = await response.json();
+    assert.equal(response.status, 200);
+    assert.equal(data.result.score, 80);
+    assert.equal(data.result.correct, 4);
+    assert.equal(updateCalled, false);
+  });
+});
