@@ -7,6 +7,7 @@ const messageSchema = new mongoose.Schema(
       enum: ["user", "model"],
       required: true,
     },
+    clientMessageId: { type: String, trim: true, maxlength: 100, default: null },
     text: {
       type: String,
       required: true,
