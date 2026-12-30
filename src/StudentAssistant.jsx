@@ -320,8 +320,8 @@ function StudentAssistant({ API }) {
     const requestId = ++conversationRequestIdRef.current;
     const response = await fetch(`${API}/assistant/conversations/${id}`, { headers: headers() });
     const data = await response.json();
-    if (!response.ok) throw new Error(data.message || "Unable to open this conversation.");
     if (isCancelled() || requestId !== conversationRequestIdRef.current) return;
+    if (!response.ok) throw new Error(data.message || "Unable to open this conversation.");
     const item = data.conversation;
     setConversationId(item.id);
     setMode(item.mode || "general");
@@ -339,8 +339,8 @@ function StudentAssistant({ API }) {
       method: "POST", headers: headers(), body: JSON.stringify({ mode: nextMode }),
     });
     const data = await response.json();
-    if (!response.ok) throw new Error(data.message || "Unable to start a conversation.");
     if (isCancelled() || requestId !== conversationRequestIdRef.current) return;
+    if (!response.ok) throw new Error(data.message || "Unable to start a conversation.");
     const item = data.conversation;
     setConversationId(item.id);
     setMode(item.mode);
