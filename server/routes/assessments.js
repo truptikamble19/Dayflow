@@ -1,5 +1,6 @@
 const express = require("express");
 const { GoogleGenAI } = require("@google/genai");
+const { getGeminiModel } = require("../config/ai");
 const User = require("../models/User");
 const QuizAttempt = require("../models/StudentAssistantQuizAttempt");
 const protect = require("../middleware/authMiddleware");
@@ -189,7 +190,7 @@ function createStudentAssistantAssessmentRouter({
       const specialization = profile.specialization || "not specified";
       const ai = createClient(apiKey);
       const response = await ai.models.generateContent({
-        model: "gemini-2.5-flash",
+        model: getGeminiModel(),
         contents: [{
           role: "user",
           parts: [{ text: `Create exactly ${count} high-quality multiple-choice questions about "${topic}".
