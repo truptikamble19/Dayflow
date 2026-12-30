@@ -16,7 +16,9 @@ const limitManualRefresh = createRateLimiter({
 });
 
 const refreshRateLimit = (req, res, next) => {
-  if (req.query.refresh !== "true") return next();
+  const queryString = String(req.originalUrl || "").split("?")[1] || "";
+  const refreshRequested = new URLSearchParams(queryString).get("refresh") === "true";
+  if (!refreshRequested) return next();
   return limitManualRefresh(req, res, next);
 };
 
