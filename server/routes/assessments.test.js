@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { validateQuizQuestions, calculateQuizScore, publicQuiz } = require("./assessments");
+const { validateQuizQuestions, calculateQuizScore, publicQuiz, summarizeQuizProgress } = require("./assessments");
 
 const questions = Array.from({ length: 5 }, (_, index) => ({
   prompt: `Question ${index + 1}`,
@@ -36,4 +36,21 @@ test("public quiz payload never exposes answer keys before submission", () => {
   assert.equal(quiz.questions.length, 5);
   assert.equal("correctAnswer" in quiz.questions[0], false);
   assert.equal("explanation" in quiz.questions[0], false);
+});
+
+test("quiz progress highlights weak topics and improvement between attempts", () => {
+  const progress = summarizeQuizProgress([
+    { topic: "Algebra", score: 50 },
+    { topic: "Biology", score: 90 },
+    { topic: "Algebra", score: 70 },
+    { topic: "Algebra", score: 80 },
+  ]);
+  const algebra = progress.topics.find((item) => item.topic === "Algebra");
+  assert.equal(progress.completedQuizzes, 4);
+  assert.equal(progress.averageScore, 73);
+  assert.equal(algebra.latestScore, 50);
+  assert.equal(algebra.previousScore, 70);
+  assert.equal(algebra.improvement, -20);
+  assert.equal(algebra.averageScore, 67);
+  assert.equal(progress.weakAreas[0].topic, "Algebra");
 });
