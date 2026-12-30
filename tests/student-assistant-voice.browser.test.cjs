@@ -76,11 +76,15 @@ before(async () => {
     window.localStorage.setItem("dayflow_token", "browser-test-token");
     window.fetch = async (url, options) => {
       window.__lastVoiceRequest = { url, options };
-      return {
+      const response = {
         ok: true,
         status: 200,
         json: async () => ({ reply: "Hello from the Student Assistant." }),
       };
+      if (window.__holdVoiceRequests) {
+        return new Promise((resolve) => { window.__resolveVoiceRequest = () => resolve(response); });
+      }
+      return response;
     };
   });
 
@@ -179,6 +183,26 @@ test("stale speech events from an ended call cannot affect a restarted call", as
   await page.getByRole("button", { name: "Start voice conversation" }).click();
   await page.waitForFunction(() => window.__recognizers.length === 2, null, { timeout: 5000 });
   await page.evaluate(() => window.__utterances[2].onerror({ error: "canceled" }));
+  await page.getByText("Listening", { exact: true }).waitFor();
+  await page.getByRole("button", { name: "End call" }).click();
+});
+
+
+test("a late reply from an ended call cannot speak into a restarted call", async () => {
+  await page.evaluate(() => { window.__holdVoiceRequests = true; });
+  await page.getByRole("button", { name: "Start voice conversation" }).click();
+  await page.waitForFunction(() => window.__recognizers.length === 1, null, { timeout: 5000 });
+  await page.evaluate(() => window.__recognizers[0].emitFinal("Explain gravity."));
+  await page.waitForFunction(() => typeof window.__resolveVoiceRequest === "function", null, { timeout: 6000 });
+
+  await page.getByRole("button", { name: "End call" }).click();
+  await page.getByRole("button", { name: "Start voice conversation" }).click();
+  await page.waitForFunction(() => window.__recognizers.length === 2, null, { timeout: 5000 });
+  await page.evaluate(() => window.__resolveVoiceRequest());
+  await page.waitForFunction(() => window.__voiceSavedTurns.length === 1, null, { timeout: 5000 });
+  await page.waitForTimeout(100);
+  assert.equal(await page.evaluate(() => window.__utterances.length), 0,
+    "a reply from the previous call must not start speech in the new call");
   await page.getByText("Listening", { exact: true }).waitFor();
   await page.getByRole("button", { name: "End call" }).click();
 });
