@@ -223,7 +223,8 @@ function StudentAssistantVoice({ API, mode = "general", conversationId, onTransc
   }
 
   function toggleMute() {
-    const next = !muted;
+    const next = !mutedRef.current;
+    mutedRef.current = next;
     setMuted(next);
     sessionRef.current?.transport?.setAudioEnabled(!next);
   }
@@ -232,7 +233,11 @@ function StudentAssistantVoice({ API, mode = "general", conversationId, onTransc
     stopRequestedRef.current = true;
     const activeSession = sessionRef.current;
     sessionRef.current = null;
-    if (activeSession) void activeSession.complete().catch(() => {});
+    if (activeSession) {
+      void activeSession.complete().catch(() => {}).finally(() => saveTranscript(false));
+    } else {
+      void saveTranscript(false);
+    }
     releaseMedia();
   }, []);
 
