@@ -134,3 +134,25 @@ test("auth middleware rejects tokens older than seven days even without an exp c
     );
   });
 });
+
+test("auth middleware enforces max age even when the token expiry is later", async () => {
+  await withProtectedServer(async (url) => {
+    const token = jwt.sign(
+      {
+        id: "auth-test-user",
+        iat: Math.floor(Date.now() / 1000) - (8 * 24 * 60 * 60)
+      },
+      JWT_SECRET,
+      { expiresIn: "30d" }
+    );
+    const response = await fetch(url, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+
+    assert.equal(response.status, 401);
+    assert.equal(
+      (await response.json()).message,
+      "Invalid or expired token. Please log in again."
+    );
+  });
+});
