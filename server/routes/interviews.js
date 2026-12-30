@@ -168,6 +168,7 @@ Return ONLY valid JSON: {"questions":[{"question":"...","competency":"...","diff
       });
       return res.status(201).json({ interview: publicInterview(interview) });
     } catch (error) {
+      if (error.status) return res.status(error.status).json({ message: error.message });
       console.error("Student Assistant interview creation failed:", error.message);
       return res.status(502).json({ message: "Unable to create a mock interview right now. Please try again." });
     }
@@ -345,6 +346,7 @@ Use up to four concise strengths and improvements. followUpQuestion should be on
       });
     } catch (error) {
       if (error.name === "CastError") return res.status(400).json({ message: "Invalid interview ID." });
+      if (error.status) return res.status(error.status).json({ message: error.message });
       console.error("Student Assistant interview response failed:", error.message);
       return res.status(502).json({ message: "Unable to evaluate this answer right now. Please try again." });
     }
