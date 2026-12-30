@@ -15,7 +15,7 @@ const LEVELS = ["School", "Undergraduate", "Postgraduate", "Doctoral", "Other"];
 const MODES = [
   { id: "learn", label: "Learn a topic", icon: BookOpen, description: "Understand concepts step by step." },
   { id: "exam", label: "Exam preparation", icon: GraduationCap, description: "Plan revision and practise your syllabus." },
-  { id: "quiz", label: "Adaptive quiz", icon: Sparkles, description: "One question at a time, with feedback." },
+  { id: "quiz", label: "Adaptive quiz", icon: Sparkles, description: "Take a subject-specific quiz and learn from every answer." },
   { id: "interview", label: "Mock interview", icon: MessageCircle, description: "Practise role-specific interview questions." },
   { id: "general", label: "Ask anything", icon: Bot, description: "Get help with learning and career questions." },
 ];
