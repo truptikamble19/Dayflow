@@ -99,6 +99,7 @@ function StudentAssistantVoice({ API, mode = "general", conversationId, onTransc
     recognition.onstart = () => {
       if (recognitionRef.current === recognition && phaseRef.current === "connected") {
         recognitionActiveRef.current = true;
+        restartDelayRef.current = 500;
       }
     };
     recognition.onresult = (event) => {
@@ -251,6 +252,7 @@ function StudentAssistantVoice({ API, mode = "general", conversationId, onTransc
     stopRecognition();
     addCaption("user", text);
     const targetConversationId = callConversationIdRef.current;
+    const requestSessionId = voiceSessionIdRef.current;
     try {
       const token = authToken || localStorage.getItem("dayflow_token");
       if (!token) throw new Error("Please sign in again to continue.");
@@ -268,6 +270,7 @@ function StudentAssistantVoice({ API, mode = "general", conversationId, onTransc
         { id: makeId(), role: "assistant", text: data.reply },
       ]);
       const callIsStillActive =
+        requestSessionId === voiceSessionIdRef.current &&
         phaseRef.current === "connected" &&
         callConversationIdRef.current === targetConversationId;
       if (!callIsStillActive) return;
@@ -275,7 +278,7 @@ function StudentAssistantVoice({ API, mode = "general", conversationId, onTransc
       speakReply(data.reply);
     } catch (requestError) {
       busyRef.current = false;
-      if (phaseRef.current === "connected" && callConversationIdRef.current === targetConversationId) {
+      if (requestSessionId === voiceSessionIdRef.current && phaseRef.current === "connected" && callConversationIdRef.current === targetConversationId) {
         if (mountedRef.current) {
           setThinking(false);
           setError(requestError.message || "Unable to send your spoken message.");
