@@ -1,7 +1,7 @@
 
 const express = require("express");
 const { GoogleGenAI } = require("@google/genai");
-const { getGeminiModel } = require("../config/ai");
+const { getGeminiModel, generateGeminiContent } = require("../config/ai");
 const Task = require("../models/Task");
 const protect = require("../middleware/authMiddleware");
 const { createRateLimiter } = require("../middleware/rateLimiter");
@@ -91,7 +91,7 @@ Use these types where appropriate: priority, scheduling, focus, balance.
 If there is insufficient information, provide fewer suggestions.
 `;
 
-    const response = await ai.models.generateContent({
+    const response = await generateGeminiContent(ai, {
       model: getGeminiModel(),
       contents: prompt,
       config: {
