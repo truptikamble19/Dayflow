@@ -73,10 +73,7 @@ function StudentAssistantVoice({ API, mode = "general", conversationId, onTransc
     recognition.maxAlternatives = 1;
     recognitionRef.current = recognition;
 
-    recognition.onstart = () => {
-      recognitionActiveRef.current = true;
-      restartDelayRef.current = 500;
-    };
+    recognition.onstart = () => { recognitionActiveRef.current = true; };
     recognition.onresult = (event) => {
       const phrases = [];
       for (let index = event.resultIndex; index < event.results.length; index += 1) {
@@ -84,7 +81,10 @@ function StudentAssistantVoice({ API, mode = "general", conversationId, onTransc
         if (result.isFinal && result[0]?.transcript?.trim()) phrases.push(result[0].transcript.trim());
       }
       const phrase = phrases.join(" ").trim();
-      if (phrase) void sendSpokenMessage(phrase);
+      if (phrase) {
+        restartDelayRef.current = 500;
+        void sendSpokenMessage(phrase);
+      }
     };
     recognition.onerror = (event) => {
       if (event.error === "not-allowed" || event.error === "service-not-allowed") {
@@ -136,6 +136,7 @@ function StudentAssistantVoice({ API, mode = "general", conversationId, onTransc
     if (!("speechSynthesis" in window) || !("SpeechSynthesisUtterance" in window)) {
       busyRef.current = false;
       setSpeaking(false);
+      setThinking(false);
       startRecognition();
       return;
     }
@@ -164,7 +165,10 @@ function StudentAssistantVoice({ API, mode = "general", conversationId, onTransc
     };
     utterance.onerror = () => {
       busyRef.current = false;
-      if (mountedRef.current) setSpeaking(false);
+      if (mountedRef.current) {
+        setSpeaking(false);
+        setThinking(false);
+      }
       startRecognition();
     };
     window.speechSynthesis.speak(utterance);
