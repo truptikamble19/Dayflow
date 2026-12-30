@@ -113,7 +113,7 @@ test("voice sends recognized speech, saves both turns, speaks the reply and resu
     captions: document.querySelector(".df-assistant-voice-captions")?.innerText || "",
   }));
   assert.match(result.requestUrl, /conversation-one\/messages$/);
-  assert.deepEqual(result.requestBody, { message: "Explain photosynthesis." });
+  assert.deepEqual(result.requestBody, { message: "Explain photosynthesis.", language: "en-IN" });
   assert.deepEqual(result.saved.messages.map((item) => item.role), ["user", "assistant"]);
   assert.equal(result.saved.conversationId, "conversation-one");
   assert.equal(result.spokenReply, "Hello from the Student Assistant.");
