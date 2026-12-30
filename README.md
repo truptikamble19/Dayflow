@@ -154,7 +154,7 @@ npm run lint
 npm run build
 ```
 
-The test suite covers Pulse RSS/Atom parsing, opportunity classification, cache behaviour, Student Assistant stream/mode personalization, quiz generation/scoring, mock interview evaluation, browser voice recovery and Gemini free-tier configuration/error handling, and authenticated HTTP route behaviour with controlled test doubles. GitHub Actions also runs a separate authenticated Pulse integration test against a real MongoDB service container; only the external Google News response is stubbed in that test. To verify the real local MongoDB-backed API using your own signed-in browser session, follow [the local Pulse verification checklist](docs/pulse-local-verification.md).
+The test suite covers Pulse RSS/Atom parsing, opportunity classification, cache behaviour, Student Assistant stream/mode personalization, quiz generation/scoring, mock interview evaluation, persistent conversation APIs, browser voice recovery, and Gemini free-tier configuration/error handling. GitHub Actions also runs Playwright Chromium tests for the Student Assistant profile editor, persistent chat, quiz and interview UI workflows, plus voice recognition/speech lifecycle behaviour with mocked Web Speech APIs. The authenticated Pulse integration test uses a real MongoDB service container; only the external Google News response is stubbed in that test. To verify the real local MongoDB-backed API using your own signed-in browser session, follow [the local Pulse verification checklist](docs/pulse-local-verification.md).
 
 ## Current verification boundaries
 
