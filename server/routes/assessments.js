@@ -9,7 +9,8 @@ const MAX_TOPIC_LENGTH = 120;
 
 function validateQuizQuestions(value) {
   if (!Array.isArray(value) || value.length < 5 || value.length > 10) return false;
-  if (new Set(value.map((question) => question?.prompt?.trim().toLowerCase())).size !== value.length) return false;
+  const prompts = value.map((question) => typeof question?.prompt === "string" ? question.prompt.trim().toLowerCase() : "");
+  if (prompts.some((prompt) => !prompt) || new Set(prompts).size !== value.length) return false;
   return value.every((question) =>
     question &&
     typeof question.prompt === "string" &&
