@@ -25,6 +25,7 @@ function StudentAssistantVoice({ API, mode = "general", conversationId, onTransc
   const busyRef = useRef(false);
   const mountedRef = useRef(true);
   const callConversationIdRef = useRef("");
+  const voiceSessionIdRef = useRef(0);
   const restartTimerRef = useRef(null);
   const restartDelayRef = useRef(500);
   const captionsRef = useRef([]);
@@ -148,6 +149,7 @@ function StudentAssistantVoice({ API, mode = "general", conversationId, onTransc
   }
 
   function stopCallAfterRecognitionError() {
+    voiceSessionIdRef.current += 1;
     stopRecognition();
     if ("speechSynthesis" in window) window.speechSynthesis.cancel();
     busyRef.current = false;
@@ -160,6 +162,7 @@ function StudentAssistantVoice({ API, mode = "general", conversationId, onTransc
   }
 
   function speakReply(text) {
+    const sessionId = voiceSessionIdRef.current;
     if (!("speechSynthesis" in window) || !("SpeechSynthesisUtterance" in window)) {
       busyRef.current = false;
       setSpeaking(false);
@@ -177,12 +180,14 @@ function StudentAssistantVoice({ API, mode = "general", conversationId, onTransc
     );
     if (voice) utterance.voice = voice;
     utterance.onstart = () => {
+      if (sessionId !== voiceSessionIdRef.current || phaseRef.current !== "connected") return;
       if (mountedRef.current) {
         setSpeaking(true);
         setThinking(false);
       }
     };
     utterance.onend = () => {
+      if (sessionId !== voiceSessionIdRef.current || phaseRef.current !== "connected") return;
       busyRef.current = false;
       if (mountedRef.current) {
         setSpeaking(false);
@@ -191,6 +196,7 @@ function StudentAssistantVoice({ API, mode = "general", conversationId, onTransc
       startRecognition();
     };
     utterance.onerror = () => {
+      if (sessionId !== voiceSessionIdRef.current || phaseRef.current !== "connected") return;
       busyRef.current = false;
       if (mountedRef.current) {
         setSpeaking(false);
@@ -253,6 +259,7 @@ function StudentAssistantVoice({ API, mode = "general", conversationId, onTransc
       setError("This browser cannot speak replies aloud. Please use the latest Google Chrome or Microsoft Edge.");
       return;
     }
+    voiceSessionIdRef.current += 1;
     setError("");
     setCaptions([]);
     captionsRef.current = [];
@@ -282,6 +289,7 @@ function StudentAssistantVoice({ API, mode = "general", conversationId, onTransc
 
   function endCall() {
     if (phaseRef.current === "offline") return;
+    voiceSessionIdRef.current += 1;
     changePhase("saving");
     stopRecognition();
     if ("speechSynthesis" in window) window.speechSynthesis.cancel();
@@ -297,6 +305,7 @@ function StudentAssistantVoice({ API, mode = "general", conversationId, onTransc
     return () => {
       mountedRef.current = false;
       phaseRef.current = "offline";
+      voiceSessionIdRef.current += 1;
       stopRecognition();
       if ("speechSynthesis" in window) window.speechSynthesis.cancel();
     };
