@@ -64,3 +64,54 @@ test("missing Gemini key returns a clear unavailable response without constructi
     Task.find = originalFind;
   }
 });
+
+test("Smart Time Coach allows ten requests per user and blocks the eleventh", async () => {
+  const originalFind = Task.find;
+  let taskFindCalls = 0;
+  let clientCalls = 0;
+  Task.find = () => {
+    taskFindCalls += 1;
+    return {
+      select() { return this; },
+      sort() { return this; },
+      limit: async () => [],
+    };
+  };
+
+  const router = createAiRouter({
+    getApiKey: () => "test-api-key",
+    createClient: () => {
+      clientCalls += 1;
+      return { models: { generateContent: async () => ({ text: "{}" }) } };
+    },
+    authenticate: (req, res, next) => {
+      req.userId = "same-user";
+      next();
+    },
+  });
+
+  try {
+    await withServer(router, async (baseUrl) => {
+      for (let attempt = 1; attempt <= 10; attempt += 1) {
+        const response = await fetch(`${baseUrl}/suggestions`, { method: "POST" });
+        assert.equal(response.status, 200, `request ${attempt}`);
+        assert.equal(response.headers.get("ratelimit-limit"), "10");
+        if (attempt === 10) {
+          assert.equal(response.headers.get("ratelimit-remaining"), "0");
+        }
+      }
+
+      const blocked = await fetch(`${baseUrl}/suggestions`, { method: "POST" });
+      assert.equal(blocked.status, 429);
+      assert.ok(Number(blocked.headers.get("retry-after")) > 0);
+      assert.deepEqual(await blocked.json(), {
+        message: "Too many Smart Time Coach requests. Please try again later.",
+      });
+    });
+
+    assert.equal(taskFindCalls, 10, "blocked requests must not query tasks");
+    assert.equal(clientCalls, 10, "blocked requests must not construct Gemini clients");
+  } finally {
+    Task.find = originalFind;
+  }
+});
