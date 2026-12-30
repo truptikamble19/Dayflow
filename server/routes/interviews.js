@@ -36,6 +36,27 @@ function calculateInterviewScore(responses) {
   return Math.round(responses.reduce((sum, item) => sum + item.score, 0) / responses.length);
 }
 
+function summarizeInterviewProgress(interviews) {
+  const completed = interviews.filter((item) => item.status === "completed");
+  const dimensions = ["clarity", "structure", "domainKnowledge", "communication"];
+  const rubric = dimensions.map((dimension) => {
+    const scores = completed.flatMap((item) => (item.responses || []).map((response) => response[dimension]).filter(Number.isFinite));
+    return {
+      dimension,
+      average: scores.length ? Math.round((scores.reduce((sum, score) => sum + score, 0) / scores.length) * 10) / 10 : null,
+    };
+  }).filter((item) => item.average !== null).sort((a, b) => a.average - b.average);
+  return {
+    completedInterviews: completed.length,
+    averageScore: completed.length
+      ? Math.round(completed.reduce((sum, item) => sum + (item.overallScore || 0), 0) / completed.length)
+      : null,
+    bestScore: completed.length ? Math.max(...completed.map((item) => item.overallScore || 0)) : null,
+    rubric,
+    focusAreas: rubric.filter((item) => item.average < 3.5).slice(0, 2),
+  };
+}
+
 function publicInterview(interview) {
   const current = interview.questions?.[interview.currentQuestionIndex];
   return {
@@ -67,6 +88,20 @@ function createStudentAssistantInterviewRouter({
   Session = Interview,
 } = {}) {
   const router = express.Router();
+
+  router.get("/progress", authenticate, async (req, res) => {
+    try {
+      const interviews = await Session.find({ user: req.userId, status: "completed" })
+        .select("status overallScore responses")
+        .sort({ createdAt: -1 })
+        .limit(50)
+        .lean();
+      return res.json({ progress: summarizeInterviewProgress(interviews) });
+    } catch (error) {
+      console.error("Student Assistant interview progress failed:", error.message);
+      return res.status(500).json({ message: "Unable to load interview progress." });
+    }
+  });
 
   router.get("/", authenticate, async (req, res) => {
     try {
@@ -276,4 +311,5 @@ module.exports.createStudentAssistantInterviewRouter = createStudentAssistantInt
 module.exports.validateInterviewQuestions = validateInterviewQuestions;
 module.exports.validateEvaluation = validateEvaluation;
 module.exports.calculateInterviewScore = calculateInterviewScore;
+module.exports.summarizeInterviewProgress = summarizeInterviewProgress;
 module.exports.publicInterview = publicInterview;
