@@ -84,6 +84,12 @@ function createStudentAssistantInterviewRouter({
     getClientKey: (req) => req.userId || "unknown",
     message: "You're creating interviews too quickly. Please wait a moment.",
   }),
+  evaluationRateLimit = createRateLimiter({
+    limit: 15,
+    windowMs: 10 * 60 * 1000,
+    getClientKey: (req) => req.userId || "unknown",
+    message: "You're submitting interview answers too quickly. Please wait a moment.",
+  }),
   findUser = (userId) => User.findById(userId).select("name educationProfile"),
   Session = Interview,
 } = {}) {
@@ -197,7 +203,7 @@ Return ONLY valid JSON: {"questions":[{"question":"...","competency":"...","diff
     }
   });
 
-  router.post("/:interviewId/respond", authenticate, async (req, res) => {
+  router.post("/:interviewId/respond", authenticate, evaluationRateLimit, async (req, res) => {
     const answer = typeof req.body?.answer === "string" ? req.body.answer.trim() : "";
     if (!answer || answer.length > 3000) return res.status(400).json({ message: "Your answer must contain between 1 and 3000 characters." });
     try {
