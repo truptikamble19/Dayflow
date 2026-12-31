@@ -60,6 +60,9 @@ test("Student Assistant profile, persistent chat, quiz and mock interview workfl
   let quizCreated = false;
   let interviewCreated = false;
   let interviewAnswered = false;
+  let interviewResponseAttempts = 0;
+  const interviewRequestIds = [];
+  const interviewAnswers = [];
   let delayedConversationId = "";
 
   await page.route("**/test-api/**", async (route) => {
@@ -181,24 +184,35 @@ test("Student Assistant profile, persistent chat, quiz and mock interview workfl
       };
       status = 201;
     } else if (method === "POST" && pathName === "/assistant/interviews/interview-1/respond") {
-      interviewAnswered = true;
-      payload = {
-        evaluation: {
-          score: 84,
-          clarity: 4,
-          structure: 4,
-          domainKnowledge: 4,
-          communication: 5,
-          strengths: ["Clear research approach."],
-          improvements: ["Add a measurable example."],
-          feedback: "A clear and well-structured answer.",
-        },
-        nextQuestion: null,
-        completed: true,
-        overallScore: 84,
-        answeredCount: 1,
-        questionCount: 5,
-      };
+      interviewRequestIds.push(body.requestId);
+      interviewAnswers.push(body.answer);
+      interviewResponseAttempts += 1;
+      // Simulate a response being committed by the server but the response
+      // reaching the browser as a temporary failure. An edited answer must
+      // receive a fresh idempotency key rather than replaying the old result.
+      if (interviewResponseAttempts === 1) {
+        interviewAnswered = true;
+        status = 503;
+        payload = { message: "Gemini is temporarily unavailable. Please try again shortly." };
+      } else {
+        payload = {
+          evaluation: {
+            score: 84,
+            clarity: 4,
+            structure: 4,
+            domainKnowledge: 4,
+            communication: 5,
+            strengths: ["Clear research approach."],
+            improvements: ["Add a measurable example."],
+            feedback: "A clear and well-structured answer.",
+          },
+          nextQuestion: null,
+          completed: true,
+          overallScore: 84,
+          answeredCount: 1,
+          questionCount: 5,
+        };
+      }
     } else {
       status = 404;
       payload = { message: `Unexpected test request: ${method} ${pathName}` };
@@ -250,9 +264,16 @@ test("Student Assistant profile, persistent chat, quiz and mock interview workfl
   await page.getByLabel("Target role or discipline").fill("Research assistant");
   await page.getByRole("button", { name: "Start mock interview" }).click();
   await page.getByText("How would you investigate a research question?").waitFor();
-  await page.getByLabel("Your mock interview answer").fill("I would define the question, review existing evidence, choose a method and document the results.");
+  const interviewAnswerField = page.getByLabel("Your mock interview answer");
+  await interviewAnswerField.fill("I would define the question, review existing evidence, choose a method and document the results.");
+  await page.getByRole("button", { name: "Submit answer" }).click();
+  await page.getByText("Gemini is temporarily unavailable. Please try again shortly.").waitFor();
+  await interviewAnswerField.fill("I would define the question, review evidence, choose a method, document results and explain limitations.");
   await page.getByRole("button", { name: "Submit answer" }).click();
   await page.getByText("Interview complete · 84/100").waitFor();
+  assert.equal(interviewRequestIds.length, 2);
+  assert.notEqual(interviewRequestIds[0], interviewRequestIds[1]);
+  assert.notEqual(interviewAnswers[0], interviewAnswers[1]);
   await page.getByText("A clear and well-structured answer.").waitFor();
   assert.equal(interviewAnswered, true);
 
