@@ -707,7 +707,7 @@ function StudentAssistant({ API }) {
                       ))}
                     </fieldset>
                   ))}
-                  <div className="df-assistant-quiz-footer"><span>{Object.keys(quizAnswers).length} of {quiz.questions.length} answered</span><button type="button" onClick={submitQuiz} disabled={quizBusy || Object.keys(quizAnswers).length !== quiz.questions.length}>{quizBusy ? "Checking…" : "Submit answers"}</button></div>
+                  <div className="df-assistant-quiz-footer"><span>{Object.keys(quizAnswers).length} of {quiz.questions.length} answered · Answers save automatically</span><button type="button" onClick={submitQuiz} disabled={quizBusy || Object.keys(quizAnswers).length !== quiz.questions.length}>{quizBusy ? "Checking…" : "Submit answers"}</button></div>
                 </div>
               )}
               {quizResult && (
