@@ -10,7 +10,7 @@ const LANGUAGES = [
 
 const makeId = () => `browser-voice-${globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`}`;
 
-function StudentAssistantVoice({ API, mode = "general", conversationId, onTranscriptSaved, authToken = "" }) {
+function StudentAssistantVoice({ API, conversationId, onTranscriptSaved, authToken = "" }) {
   const [phase, setPhase] = useState("offline");
   const [muted, setMuted] = useState(false);
   const [language, setLanguage] = useState("en-IN");
