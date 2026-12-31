@@ -309,9 +309,8 @@ test("Student Assistant profile, persistent chat, quiz and mock interview workfl
   await page.locator(".df-assistant-quiz-question").nth(0).locator('input[type="radio"]').nth(0).check();
   await page.locator(".df-assistant-quiz-question").nth(1).locator('input[type="radio"]').nth(1).check();
   await page.waitForFunction(() => window.__quizSavedAnswers?.length === 2);
-  await page.getByRole("button", { name: /Mock interview/ }).click();
-  await page.getByLabel("Target role or discipline").waitFor();
-  await page.getByRole("button", { name: /Adaptive quiz/ }).click();
+  await page.reload();
+  await page.getByRole("heading", { name: "Student Assistant" }).waitFor();
   await page.getByRole("button", { name: /Continue/ }).click();
   await page.getByText("Biology question 1?").waitFor();
   assert.equal(await page.locator(".df-assistant-quiz-question").nth(0).locator('input[type="radio"]').nth(0).isChecked(), true);
