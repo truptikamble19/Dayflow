@@ -187,9 +187,9 @@ test("Student Assistant profile, persistent chat, quiz and mock interview workfl
       interviewRequestIds.push(body.requestId);
       interviewAnswers.push(body.answer);
       interviewResponseAttempts += 1;
-      // Simulate a response being committed by the server but the response
-      // reaching the browser as a temporary failure. An edited answer must
-      // receive a fresh idempotency key rather than replaying the old result.
+      // Simulate a transient provider failure before the answer is saved.
+      // After the learner edits the answer, the new submission must use a
+      // fresh idempotency key rather than reusing the failed attempt's key.
       if (interviewResponseAttempts === 1) {
         interviewAnswered = true;
         status = 503;
