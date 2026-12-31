@@ -642,7 +642,7 @@ function StudentAssistant({ API }) {
               )}
               {quiz && !quizResult && (
                 <div className="df-assistant-quiz-body">
-                  <div className="df-assistant-quiz-heading"><div><strong>{quiz.topic}</strong><span>{quiz.difficulty} level · {quiz.questions.length} questions</span></div><button type="button" className="df-assistant-text-button" onClick={() => { setQuiz(null); setQuizAnswers({}); }}>New topic</button></div>
+                  <div className="df-assistant-quiz-heading"><div><strong>{quiz.topic}</strong><span>{quiz.difficulty} level · {quiz.questions.length} questions</span></div><button type="button" className="df-assistant-text-button" onClick={() => { setQuiz(null); setQuizAnswers({}); }} disabled={quizBusy}>New topic</button></div>
                   {quiz.questions.map((question, index) => (
                     <fieldset className="df-assistant-quiz-question" key={index}>
                       <legend>{index + 1}. {question.prompt}</legend>
@@ -668,7 +668,7 @@ function StudentAssistant({ API }) {
                       <p>{item.explanation}</p>
                     </article>
                   ))}
-                  <button type="button" onClick={() => { setQuiz(null); setQuizResult(null); setQuizAnswers({}); }}><RotateCcw size={15} /> Try another quiz</button>
+                  <button type="button" onClick={() => { setQuiz(null); setQuizResult(null); setQuizAnswers({}); }} disabled={quizBusy}><RotateCcw size={15} /> Try another quiz</button>
                 </div>
               )}
               {learningProgress && (
@@ -690,7 +690,7 @@ function StudentAssistant({ API }) {
               )}
               {interview && (
                 <div className="df-assistant-interview-body">
-                  <div className="df-assistant-interview-heading"><div><strong>{interview.role}</strong><span>{interview.stream} · {interview.answeredCount || 0} answers evaluated</span></div><div className="df-assistant-interview-heading-actions"><span className={`df-assistant-interview-state ${interview.status}`}>{interview.status === "completed" ? "Completed" : "In progress"}</span><button type="button" className="df-assistant-interview-new" onClick={() => { interviewAnswerRequestIdRef.current = ""; setInterview(null); setInterviewFeedback([]); setInterviewSummary(null); setInterviewAnswer(""); }}>New interview</button></div></div>
+                  <div className="df-assistant-interview-heading"><div><strong>{interview.role}</strong><span>{interview.stream} · {interview.answeredCount || 0} answers evaluated</span></div><div className="df-assistant-interview-heading-actions"><span className={`df-assistant-interview-state ${interview.status}`}>{interview.status === "completed" ? "Completed" : "In progress"}</span><button type="button" className="df-assistant-interview-new" onClick={() => { interviewAnswerRequestIdRef.current = ""; setInterview(null); setInterviewFeedback([]); setInterviewSummary(null); setInterviewAnswer(""); }} disabled={interviewBusy}>New interview</button></div></div>
                   {interview.currentQuestion && (
                     <form className="df-assistant-interview-question" onSubmit={submitInterviewAnswer}>
                       <span>QUESTION {(interview.answeredCount || 0) + 1} · {interview.currentQuestion.competency}</span>
