@@ -24,12 +24,14 @@ Keep the key only in the backend environment. Never put it in a `VITE_*` variabl
 
 The default model is `gemini-3.5-flash-lite`. Set `GEMINI_MODEL` only to a model that your own AI Studio project can use.
 
-Restart the backend after changing environment variables:
+Restart the backend after changing environment variables. Before opening Dayflow, run the one-request provider diagnostic in a separate PowerShell terminal:
 
 ```powershell
 cd C:\Projects\Calendar\server
-npm run dev
+npm run check:ai
 ```
+
+The diagnostic uses the same configured model and retry policy as Dayflow, prints no API key, and makes a small Gemini request. A successful check confirms the backend can reach the configured model at that moment; it does not guarantee that later requests will avoid provider capacity or quota limits. Keep the backend running in its own terminal with `npm run dev`.
 
 ## 3. Verify each workflow
 
