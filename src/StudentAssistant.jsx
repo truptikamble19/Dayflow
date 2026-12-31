@@ -60,6 +60,7 @@ function StudentAssistant({ API }) {
   const [quizAnswers, setQuizAnswers] = useState({});
   const [quizResult, setQuizResult] = useState(null);
   const [quizBusy, setQuizBusy] = useState(false);
+  const quizDraftSaveRef = useRef(Promise.resolve());
   const [learningProgress, setLearningProgress] = useState(null);
   const [interviewRole, setInterviewRole] = useState("");
   const [interview, setInterview] = useState(null);
@@ -276,6 +277,55 @@ function StudentAssistant({ API }) {
     }
   }
 
+  async function resumeQuiz(quizId) {
+    setQuizBusy(true);
+    setError("");
+    try {
+      const response = await fetch(`${API}/assistant/assessments/quizzes/${quizId}`, { headers: headers() });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.message || "Unable to resume this quiz.");
+      const item = data.quiz;
+      if (item.status !== "in-progress") {
+        await openQuizReview(quizId);
+        return;
+      }
+      setQuiz(item);
+      setQuizTopic(item.topic);
+      setQuizResult(null);
+      setQuizAnswers(Object.fromEntries((item.savedAnswers || []).map((answer) => [answer.questionIndex, answer.selectedOption])));
+      quizDraftSaveRef.current = Promise.resolve();
+    } catch (resumeError) {
+      setError(resumeError.message);
+    } finally {
+      setQuizBusy(false);
+    }
+  }
+
+  function updateQuizAnswer(questionIndex, selectedOption) {
+    if (!quiz || quizBusy) return;
+    const nextAnswers = { ...quizAnswers, [questionIndex]: selectedOption };
+    setQuizAnswers(nextAnswers);
+    setError("");
+    const answers = quiz.questions.map((_, index) =>
+      Number.isInteger(nextAnswers[index]) ? nextAnswers[index] : null
+    );
+    const quizId = quiz.id;
+    // Serialize draft writes so a slower earlier request cannot overwrite a
+    // newer answer selection when the learner answers quickly.
+    quizDraftSaveRef.current = quizDraftSaveRef.current.catch(() => {}).then(async () => {
+      const response = await fetch(`${API}/assistant/assessments/quizzes/${quizId}/answers`, {
+        method: "PUT",
+        headers: headers(),
+        body: JSON.stringify({ answers }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.message || "Unable to save your quiz progress.");
+    });
+    quizDraftSaveRef.current.catch((saveError) => {
+      setError(saveError.message || "Your answer could not be saved. Please try again.");
+    });
+  }
+
   async function createQuiz(event) {
     event.preventDefault();
     if (!quizTopic.trim() || quizBusy) return;
@@ -305,6 +355,7 @@ function StudentAssistant({ API }) {
     setQuizBusy(true);
     setError("");
     try {
+      await quizDraftSaveRef.current;
       const answers = quiz.questions.map((_, index) => quizAnswers[index]);
       const response = await fetch(`${API}/assistant/assessments/quizzes/${quiz.id}/submit`, {
         method: "POST",
@@ -648,7 +699,7 @@ function StudentAssistant({ API }) {
                       <legend>{index + 1}. {question.prompt}</legend>
                       {question.options.map((option, optionIndex) => (
                         <label key={optionIndex} className={quizAnswers[index] === optionIndex ? "selected" : ""}>
-                          <input type="radio" name={`quiz-${quiz.id}-${index}`} checked={quizAnswers[index] === optionIndex} onChange={() => setQuizAnswers((current) => ({ ...current, [index]: optionIndex }))} />
+                          <input type="radio" name={`quiz-${quiz.id}-${index}`} checked={quizAnswers[index] === optionIndex} onChange={() => updateQuizAnswer(index, optionIndex)} />
                           <span>{option}</span>
                         </label>
                       ))}
@@ -674,6 +725,7 @@ function StudentAssistant({ API }) {
               {learningProgress && (
                 <div className="df-assistant-progress"><strong>Learning progress</strong><span>{learningProgress.completedQuizzes} completed quizzes</span><span>{learningProgress.averageScore === null ? "No scores yet" : `Average score: ${learningProgress.averageScore}%`}</span>
                   {learningProgress.weakAreas?.length > 0 && <span>Focus: {learningProgress.weakAreas.map((item) => item.topic).join(", ")}</span>}
+                  {learningProgress.inProgressAttempts?.length > 0 && <div className="df-assistant-quiz-history"><strong>Continue a quiz</strong>{learningProgress.inProgressAttempts.map((item) => <button type="button" key={item._id} onClick={() => resumeQuiz(item._id)} disabled={quizBusy}><span>{item.topic}<small>{item.difficulty} · Started {new Date(item.createdAt).toLocaleDateString()}</small></span><b>Continue</b></button>)}</div>}
                   {learningProgress.recentAttempts?.length > 0 && <div className="df-assistant-quiz-history"><strong>Recent attempts</strong>{learningProgress.recentAttempts.slice(0, 5).map((item) => <button type="button" key={item._id} onClick={() => openQuizReview(item._id)} disabled={quizBusy}><span>{item.topic}<small>{item.difficulty} · {new Date(item.createdAt).toLocaleDateString()}</small></span><b>{item.score}%</b></button>)}</div>}
                 </div>
               )}
