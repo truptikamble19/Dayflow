@@ -74,6 +74,8 @@ The diagnostic page is deliberately isolated from account data and the Dayflow A
 - [ ] Verify quiz answer keys and explanations are not visible before submission.
 - [ ] Submit all answers; verify server-scored results and explanations appear.
 - [ ] Create a second quiz on the same topic and verify its difficulty adapts to recent quiz scores.
+- [ ] Select some quiz answers, switch to another Student Assistant activity, return to the quiz, and verify the in-progress attempt can be resumed with its answers restored.
+- [ ] Reload the browser during an in-progress quiz, reopen Student Assistant, and verify the saved attempt and selected answers can be resumed.
 - [ ] Open a recent quiz attempt and verify its saved review is accurate.
 - [ ] Start a mock interview for a target role; answer each question and verify follow-up questions appear when appropriate.
 - [ ] Complete an interview and verify rubric feedback, overall score, saved history, and focus areas persist after reload.
