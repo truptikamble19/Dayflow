@@ -345,6 +345,7 @@ test("chat retries with the same client message ID return the saved reply withou
     lastMessageAt: new Date("2026-12-30T10:00:00Z"),
   };
   let generationCount = 0;
+  let atomicUpdateFilter;
   const router = createStudentAssistantRouter({
     getApiKey: () => "server-test-key",
     authenticate: assistantTestAuth,
@@ -360,7 +361,8 @@ test("chat retries with the same client message ID return the saved reply withou
     }),
     Conversation: {
       findOne: async () => conversation,
-      findOneAndUpdate: async (_filter, update) => {
+      findOneAndUpdate: async (filter, update) => {
+        atomicUpdateFilter = filter;
         conversation.messages.push(...update.$push.messages.$each);
         conversation.title = update.$set.title;
         conversation.lastMessageAt = update.$set.lastMessageAt;
@@ -391,6 +393,9 @@ test("chat retries with the same client message ID return the saved reply withou
     assert.equal(generationCount, 1);
     assert.equal(conversation.messages.length, 2);
     assert.equal(conversation.messages[0].clientMessageId, "request-12345678");
+    assert.deepEqual(atomicUpdateFilter.messages, {
+      $not: { $elemMatch: { clientMessageId: "request-12345678" } },
+    });
   });
 });
 
