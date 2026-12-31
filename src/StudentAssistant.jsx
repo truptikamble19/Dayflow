@@ -187,14 +187,20 @@ function StudentAssistant({ API }) {
     if (!interview?.id || !interviewAnswer.trim() || interviewBusy) return;
     setInterviewBusy(true);
     setError("");
-    if (!interviewAnswerRequestIdRef.current) {
-      interviewAnswerRequestIdRef.current = globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    const answerText = interviewAnswer.trim();
+    // Keep retries idempotent for the same answer, but never reuse a request ID
+    // after the learner edits the answer following a failed/uncertain response.
+    if (!interviewAnswerRequestIdRef.current || interviewAnswerRequestIdRef.current.answer !== answerText) {
+      interviewAnswerRequestIdRef.current = {
+        answer: answerText,
+        id: globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+      };
     }
     try {
       const response = await fetch(`${API}/assistant/interviews/${interview.id}/respond`, {
         method: "POST",
         headers: headers(),
-        body: JSON.stringify({ answer: interviewAnswer.trim(), requestId: interviewAnswerRequestIdRef.current }),
+        body: JSON.stringify({ answer: answerText, requestId: interviewAnswerRequestIdRef.current.id }),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.message || "Unable to evaluate your answer.");
