@@ -23,7 +23,7 @@ const CONTROL_CHARACTERS = new RegExp("[\\u0000-\\u001F\\u007F]", "g");
 
 function sanitizeProfileValue(value, maxLength = 240) {
   if (typeof value !== "string") return "";
-  return value.replace(/[\u0000-\u001F\u007F]/g, " ").replace(/\s+/g, " ").trim().slice(0, maxLength);
+  return value.replace(CONTROL_CHARACTERS, " ").replace(/\s+/g, " ").trim().slice(0, maxLength);
 }
 
 function buildStudentAssistantInstruction(user, mode = "general", voiceLanguage = "") {
