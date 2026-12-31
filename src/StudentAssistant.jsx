@@ -282,6 +282,7 @@ function StudentAssistant({ API }) {
     setQuizBusy(true);
     setError("");
     try {
+      await quizDraftSaveRef.current.catch(() => {});
       const response = await fetch(`${API}/assistant/assessments/quizzes/${quizId}`, { headers: headers() });
       const data = await response.json();
       if (!response.ok) throw new Error(data.message || "Unable to resume this quiz.");
