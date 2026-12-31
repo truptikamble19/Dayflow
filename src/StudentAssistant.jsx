@@ -203,7 +203,11 @@ function StudentAssistant({ API }) {
         body: JSON.stringify({ answer: answerText, requestId: interviewAnswerRequestIdRef.current.id }),
       });
       const data = await response.json();
-      if (!response.ok) throw new Error(data.message || "Unable to evaluate your answer.");
+      if (!response.ok) {
+        const requestError = new Error(data.message || "Unable to evaluate your answer.");
+        requestError.status = response.status;
+        throw requestError;
+      }
       interviewAnswerRequestIdRef.current = "";
       setInterviewFeedback((current) => [...current, data.evaluation]);
       setInterview({
@@ -223,7 +227,19 @@ function StudentAssistant({ API }) {
       }
       await loadInterviewHistory();
     } catch (answerError) {
-      setError(answerError.message);
+      if (answerError.status === 409 && interview?.id) {
+        // Another request or tab may have advanced this interview while the
+        // current answer was being evaluated. Reconcile with the saved server
+        // state so the learner can continue without a manual page reload.
+        try {
+          await resumeInterview(interview.id);
+          setError("Your interview had already advanced. The latest saved progress has been restored.");
+        } catch (resumeError) {
+          setError(resumeError.message || answerError.message);
+        }
+      } else {
+        setError(answerError.message);
+      }
     } finally {
       setInterviewBusy(false);
     }
