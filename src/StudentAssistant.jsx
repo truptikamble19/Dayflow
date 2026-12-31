@@ -343,6 +343,7 @@ function StudentAssistant({ API }) {
       const data = await response.json();
       if (!response.ok) throw new Error(data.message || "Unable to create your quiz.");
       setQuiz(data.quiz);
+      await loadLearningProgress();
     } catch (quizError) {
       setError(quizError.message);
     } finally {
