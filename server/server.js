@@ -12,6 +12,8 @@ const taskRoutes = require("./routes/tasks");
 const routineRoutes = require("./routes/routines");
 const aiRoutes = require("./routes/ai");
 const studentAssistantRoutes = require("./routes/assistant");
+const studentAssistantAssessmentRoutes = require("./routes/assessments");
+const studentAssistantInterviewRoutes = require("./routes/interviews");
 const pulseRoutes = require("./routes/pulse");
 const pushRoutes = require("./routes/push");
 const healthRoutes = require("./routes/health");
@@ -91,6 +93,8 @@ app.use("/api/tasks", taskRoutes);
 app.use("/api/routines", routineRoutes);
 app.use("/api/ai", aiRoutes);
 app.use("/api/assistant", studentAssistantRoutes);
+app.use("/api/assistant/assessments", studentAssistantAssessmentRoutes);
+app.use("/api/assistant/interviews", studentAssistantInterviewRoutes);
 app.use("/api/pulse", pulseRoutes);
 app.use("/api/push", pushRoutes);
 

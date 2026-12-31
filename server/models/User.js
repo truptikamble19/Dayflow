@@ -38,6 +38,37 @@ const educationProfileSchema = new mongoose.Schema(
       default: "",
     },
 
+    skills: {
+      type: [{ type: String, trim: true, maxlength: 80 }],
+      default: [],
+      validate: {
+        validator: (items) => items.length <= 20 && new Set(items.map((item) => item.toLowerCase())).size === items.length,
+        message: "Skills must contain up to 20 unique values.",
+      },
+    },
+
+    learningGoals: {
+      type: [{ type: String, trim: true, maxlength: 120 }],
+      default: [],
+      validate: {
+        validator: (items) => items.length <= 10 && new Set(items.map((item) => item.toLowerCase())).size === items.length,
+        message: "Learning goals must contain up to 10 unique values.",
+      },
+    },
+
+    targetRole: {
+      type: String,
+      trim: true,
+      maxlength: 120,
+      default: "",
+    },
+
+    preferredLearningStyle: {
+      type: String,
+      enum: ["step-by-step", "examples-first", "practice-first", "balanced"],
+      default: "balanced",
+    },
+
     preferredCategories: {
       type: [String],
       default: ["Industry News", "Student Opportunities"],

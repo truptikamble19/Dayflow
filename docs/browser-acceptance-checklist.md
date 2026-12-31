@@ -48,6 +48,55 @@ Use this checklist after starting the local MongoDB-backed API and Vite frontend
 - [ ] Verify suggestions are advisory only: no task is created, rescheduled, reprioritized, or edited without an explicit user action.
 - [ ] If Gemini is not configured, verify the feature reports that it is unavailable while the rest of Dayflow remains usable.
 
+## Student Assistant
+
+### Real microphone and speaker smoke test (no login or Gemini key required)
+
+1. Start the Vite frontend with `npm run dev` from the repository root.
+2. Open `http://localhost:5173/tests/student-assistant-voice-manual.html` in the latest Chrome or Edge (use the exact port printed by Vite if it differs).
+3. Allow microphone access when prompted and confirm the correct microphone and speaker/headphones are selected in the operating system.
+4. Press **Start voice conversation**, speak a short sentence, and verify your recognized words appear in the captions and transcript.
+5. Verify the browser speaks the fixed sample reply. This confirms real microphone capture and speech output, but uses a local mock response; it does not call Gemini, sign in, or save anything to your Dayflow account.
+6. Test mute, unmute, interruption, and End call. Confirm the microphone stops after ending the call.
+7. Close the harness tab when finished. Then use the full authenticated checklist below to test the real Gemini-backed Student Assistant conversation.
+
+The diagnostic page is deliberately isolated from account data and the Dayflow API. Do not use it as evidence that Gemini or authenticated conversation persistence has passed.
+
+- [ ] Open Student Assistant and verify the saved education profile loads.
+- [ ] Verify all configured streams can be selected, including non-engineering streams.
+- [ ] Update specialization, skills, learning goals, and target role; save and reload.
+- [ ] Create a conversation in learning mode, send a message, refresh, and verify the conversation and messages persist.
+- [ ] Simulate a lost chat response and retry the same message; verify the saved reply is replayed and no duplicate turn is added.
+- [ ] Switch between conversations while history is loading; verify the composer stays disabled until the selected conversation is ready.
+- [ ] Delete the active conversation; verify the composer stays locked until a replacement conversation is selected or created.
+- [ ] Open a saved conversation, delete a different test conversation, and verify account ownership.
+- [ ] Create a quiz for a subject relevant to the selected stream; verify five questions and four options per question.
+- [ ] Verify quiz answer keys and explanations are not visible before submission.
+- [ ] Submit all answers; verify server-scored results and explanations appear.
+- [ ] Create a second quiz on the same topic and verify its difficulty adapts to recent quiz scores.
+- [ ] Select some quiz answers, switch to another Student Assistant activity, return to the quiz, and verify the in-progress attempt can be resumed with its answers restored.
+- [ ] Reload the browser during an in-progress quiz, reopen Student Assistant, and verify the saved attempt and selected answers can be resumed.
+- [ ] Open a recent quiz attempt and verify its saved review is accurate.
+- [ ] Start a mock interview for a target role; answer each question and verify follow-up questions appear when appropriate.
+- [ ] Complete an interview and verify rubric feedback, overall score, saved history, and focus areas persist after reload.
+- [ ] Verify a user cannot load another account's conversations, quizzes, or interviews.
+- [ ] In a supported browser (Chrome or Edge) on HTTPS or localhost, start a browser voice conversation and grant microphone permission.
+- [ ] Verify the status changes between Listening, Thinking, Speaking, and Muted at the appropriate times.
+- [ ] Speak a complete question; verify the recognized text is sent to the selected conversation and the assistant's reply is spoken aloud and displayed as captions.
+- [ ] Verify the spoken user message and assistant reply persist after reloading the conversation.
+- [ ] Test English (India), Hindi, and Marathi where the browser provides recognition and speech voices for those languages; confirm unsupported language/recognition states show a clear message.
+- [ ] Mute and unmute the microphone, interrupt a spoken reply, and end the conversation; verify recognition and speech synthesis stop.
+- [ ] Switch conversations during a call and verify the previous call stops rather than saving messages into the new conversation.
+- [ ] End a call while the assistant is responding; verify any server-saved turn appears in the original conversation after reopening it, and no speech resumes.
+- [ ] Quickly end and restart a call; verify delayed events from the previous recognizer do not restart listening or block the new call.
+- [ ] End a call while a reply is being spoken, immediately start a new call, and verify delayed speech events from the previous call do not alter the new call's status or restart its microphone.
+- [ ] Simulate a browser exception when starting recognition; verify the call returns to Ready with a recovery message rather than remaining stuck on Listening.
+- [ ] Deny microphone permission and verify the call stops with a clear recovery message; allow permission and start a new call.
+- [ ] Disconnect the microphone or simulate a temporary speech-service network failure; verify a clear message appears and retry behaviour does not create rapid repeated requests.
+- [ ] Simulate Gemini configuration, access, or quota errors during voice; verify the call stops listening and explains the issue rather than repeatedly submitting speech.
+- [ ] In a browser without SpeechRecognition support, verify the voice control explains the limitation and text chat remains usable.
+- [ ] Verify the login screen, tasks, routines, and existing account data remain unchanged.
+
 ## Notifications
 
 - [ ] Open Settings and enable browser notifications after granting browser permission.
@@ -95,4 +144,6 @@ Do not attach screenshots that expose personal data, tokens, passwords, or priva
 
 ## Current automation boundary
 
-GitHub Actions currently runs backend unit and MongoDB integration tests, JavaScript syntax checks, frontend utility tests, Oxlint, and the Vite production build. This checklist covers browser workflows that are not yet automated by a Playwright/Cypress suite. A successful CI run does not replace this manual browser acceptance pass.
+GitHub Actions runs backend unit and MongoDB integration tests, JavaScript syntax checks, frontend utility tests, Oxlint, the Vite production build, and Playwright Chromium tests for the Student Assistant. The browser suite exercises the profile editor, persistent chat, quiz creation/submission, mock interview completion, and voice recognition/speech lifecycle (including natural pauses, captions, saved turns, listening restart, mute/unmute, interruption, teardown, and conversation switching). Web Speech APIs and AI HTTP responses are mocked in CI; these tests validate application behaviour, not external providers.
+
+Mocked browser tests do not validate a live Gemini API key/quota or provider-generated response quality. The physical microphone and speaker smoke test must be completed on a supported device; authenticated Gemini-backed chat, quiz and interview workflows must be checked with a working server-side API key. A successful CI run does not replace those external-service acceptance checks.

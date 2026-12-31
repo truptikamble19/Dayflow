@@ -26,6 +26,15 @@ jobs:
       - name: Install frontend dependencies
         run: npm ci
 
+      - name: Install temporary browser-test runner
+        run: npm install --no-save --package-lock=false playwright
+
+      - name: Install Chromium for browser tests
+        run: npx playwright install --with-deps chromium
+
+      - name: Run Student Assistant voice browser tests
+        run: node --test --test-concurrency=1 tests/student-assistant-*.browser.test.cjs
+
       - name: Run Oxlint
         run: npm run lint
 
