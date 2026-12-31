@@ -276,6 +276,48 @@ test("mock interview completion returns a saved overall score after the final an
   });
 });
 
+test("mock interview rejects reuse of an answer request ID with edited text", async () => {
+  const interview = {
+    _id: "interview-1",
+    user: "student-1",
+    role: "Teacher",
+    stream: "Education",
+    status: "in-progress",
+    currentQuestionIndex: 1,
+    questions: [{ question: "Question 1" }, { question: "Follow-up question" }],
+    responses: [{
+      requestId: "answer-req-001",
+      question: "Question 1",
+      answer: "I adapted the lesson.",
+      score: 80,
+      clarity: 4,
+      structure: 4,
+      domainKnowledge: 3,
+      communication: 4,
+      strengths: ["Relevant example."],
+      improvements: ["Explain the result."],
+      feedback: "Clear answer.",
+    }],
+  };
+  let aiCalled = false;
+  const router = createStudentAssistantInterviewRouter({
+    authenticate: testAuth,
+    createClient: () => { aiCalled = true; throw new Error("should not evaluate a conflicting request"); },
+    Session: { findOne: async () => interview },
+  });
+  await withInterviewRouter(router, async (baseUrl) => {
+    const response = await fetch(`${baseUrl}/interviews/interview-1/respond`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ answer: "I adapted the lesson and measured the results.", requestId: "answer-req-001" }),
+    });
+    const data = await response.json();
+    assert.equal(response.status, 409);
+    assert.match(data.message, /already used for a different answer/i);
+    assert.equal(aiCalled, false);
+  });
+});
+
 test("mock interview answer retries return the stored evaluation without advancing twice", async () => {
   const previous = {
     requestId: "answer-req-001",
