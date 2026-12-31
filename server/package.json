@@ -6,7 +6,8 @@
   "scripts": {
     "test": "node --test",
     "dev": "nodemon server.js",
-    "start": "node server.js"
+    "start": "node server.js",
+    "check:ai": "node scripts/check-gemini.js"
   },
   "keywords": [],
   "author": "",
