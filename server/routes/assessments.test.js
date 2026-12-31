@@ -153,6 +153,75 @@ test("quiz submission API scores answers and returns explanations only after sub
   });
 });
 
+test("quiz draft API saves partial answers without exposing answer keys", async () => {
+  const attempt = {
+    _id: "quiz-draft",
+    user: "student-1",
+    topic: "Biology",
+    stream: "Science & Research",
+    difficulty: "easy",
+    status: "in-progress",
+    questions: generatedQuestions,
+    responses: [],
+  };
+  let savedUpdate;
+  const router = createStudentAssistantAssessmentRouter({
+    authenticate: testAuth,
+    Attempt: {
+      findOne: async (filter) => {
+        assert.deepEqual(filter, { _id: "quiz-draft", user: "student-1" });
+        return attempt;
+      },
+      findOneAndUpdate: async (filter, updateDoc) => {
+        savedUpdate = { filter, updateDoc };
+        return { ...attempt, responses: updateDoc.$set.responses };
+      },
+    },
+  });
+  await withAssessmentRouter(router, async (baseUrl) => {
+    const response = await fetch(`${baseUrl}/assessments/quizzes/quiz-draft/answers`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ answers: [2, null, 1, null, null] }),
+    });
+    const data = await response.json();
+    assert.equal(response.status, 200);
+    assert.deepEqual(data.savedAnswers, [
+      { questionIndex: 0, selectedOption: 2 },
+      { questionIndex: 2, selectedOption: 1 },
+    ]);
+    assert.equal(savedUpdate.filter.status, "in-progress");
+    assert.deepEqual(savedUpdate.updateDoc.$set.responses.map((item) => item.questionIndex), [0, 2]);
+    assert.equal(savedUpdate.updateDoc.$set.responses[0].isCorrect, false);
+  });
+});
+
+test("quiz draft API rejects malformed answer slots and completed attempts", async () => {
+  const attempt = { _id: "quiz-draft", questions: generatedQuestions, status: "in-progress" };
+  const router = createStudentAssistantAssessmentRouter({
+    authenticate: testAuth,
+    Attempt: {
+      findOne: async () => attempt,
+      findOneAndUpdate: async () => ({ ...attempt }),
+    },
+  });
+  await withAssessmentRouter(router, async (baseUrl) => {
+    const invalid = await fetch(`${baseUrl}/assessments/quizzes/quiz-draft/answers`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ answers: [0, 1] }),
+    });
+    assert.equal(invalid.status, 400);
+    attempt.status = "completed";
+    const completed = await fetch(`${baseUrl}/assessments/quizzes/quiz-draft/answers`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ answers: [0, null, null, null, null] }),
+    });
+    assert.equal(completed.status, 409);
+  });
+});
+
 test("saved quiz result reconstructs the same review after a retry", () => {
   const result = savedQuizResult({
     score: 60,
