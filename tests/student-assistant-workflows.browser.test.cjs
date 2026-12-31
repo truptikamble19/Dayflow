@@ -302,7 +302,7 @@ test("Student Assistant profile, persistent chat, quiz and mock interview workfl
 
   // Opening another saved conversation in the same mode must not display the
   // completed interview from the previously selected conversation.
-  await page.getByRole("button", { name: "Saved interview workspace" }).click();
+  await page.locator(".df-assistant-conversation-open").filter({ hasText: "Saved interview workspace" }).click();
   await page.getByLabel("Target role or discipline").waitFor();
   assert.equal(await page.getByText("Interview complete · 84/100").count(), 0);
 
