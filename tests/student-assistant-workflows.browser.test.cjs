@@ -58,6 +58,8 @@ test("Student Assistant profile, persistent chat, quiz and mock interview workfl
   let sentMessage = "";
   let submittedAnswers = null;
   let quizCreated = false;
+  let quizCompleted = false;
+  let quizSavedAnswers = [];
   let interviewCreated = false;
   let interviewAnswered = false;
   let interviewResponseAttempts = 0;
@@ -132,7 +134,15 @@ test("Student Assistant profile, persistent chat, quiz and mock interview workfl
       }
       payload = { reply: "A cell is the basic unit of life." };
     } else if (method === "GET" && pathName === "/assistant/assessments/progress") {
-      payload = { progress: { completedQuizzes: quizCreated ? 1 : 0, averageScore: quizCreated ? 80 : null, weakAreas: [], recentAttempts: [] } };
+      payload = {
+        progress: {
+          completedQuizzes: quizCompleted ? 1 : 0,
+          averageScore: quizCompleted ? 80 : null,
+          weakAreas: [],
+          recentAttempts: [],
+          inProgressAttempts: quizCreated && !quizCompleted ? [{ _id: "quiz-1", topic: "Cell biology", difficulty: "easy", createdAt: new Date().toISOString() }] : [],
+        },
+      };
     } else if (method === "POST" && pathName === "/assistant/assessments/quizzes") {
       quizCreated = true;
       payload = {
@@ -148,8 +158,28 @@ test("Student Assistant profile, persistent chat, quiz and mock interview workfl
         },
       };
       status = 201;
+    } else if (method === "PUT" && pathName === "/assistant/assessments/quizzes/quiz-1/answers") {
+      quizSavedAnswers = body.answers
+        .map((selectedOption, questionIndex) => selectedOption === null ? null : ({ questionIndex, selectedOption }))
+        .filter(Boolean);
+      payload = { success: true, savedAnswers: quizSavedAnswers };
+    } else if (method === "GET" && pathName === "/assistant/assessments/quizzes/quiz-1") {
+      payload = {
+        quiz: {
+          id: "quiz-1",
+          topic: "Cell biology",
+          difficulty: "easy",
+          status: quizCompleted ? "completed" : "in-progress",
+          questions: Array.from({ length: 5 }, (_, index) => ({
+            prompt: `Biology question ${index + 1}?`,
+            options: ["Option A", "Option B", "Option C", "Option D"],
+          })),
+          savedAnswers: quizSavedAnswers,
+        },
+      };
     } else if (method === "POST" && pathName === "/assistant/assessments/quizzes/quiz-1/submit") {
       submittedAnswers = body.answers;
+      quizCompleted = true;
       payload = {
         result: {
           score: 80,
@@ -275,12 +305,21 @@ test("Student Assistant profile, persistent chat, quiz and mock interview workfl
   await page.getByRole("button", { name: "Create quiz" }).click();
   await page.getByText("Biology question 1?").waitFor();
   assert.equal(await page.locator(".df-assistant-quiz-question").count(), 5);
-  for (let index = 0; index < 5; index += 1) {
+  await page.locator(".df-assistant-quiz-question").nth(0).locator('input[type="radio"]').nth(0).check();
+  await page.locator(".df-assistant-quiz-question").nth(1).locator('input[type="radio"]').nth(1).check();
+  await page.getByRole("button", { name: /Mock interview/ }).click();
+  await page.getByLabel("Target role or discipline").waitFor();
+  await page.getByRole("button", { name: /Adaptive quiz/ }).click();
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await page.getByText("Biology question 1?").waitFor();
+  assert.equal(await page.locator(".df-assistant-quiz-question").nth(0).locator('input[type="radio"]').nth(0).isChecked(), true);
+  assert.equal(await page.locator(".df-assistant-quiz-question").nth(1).locator('input[type="radio"]').nth(1).isChecked(), true);
+  for (let index = 2; index < 5; index += 1) {
     await page.locator(".df-assistant-quiz-question").nth(index).locator('input[type="radio"]').first().check();
   }
   await page.getByRole("button", { name: "Submit answers" }).click();
   await page.getByText("80%", { exact: true }).waitFor();
-  assert.deepEqual(submittedAnswers, [0, 0, 0, 0, 0]);
+  assert.deepEqual(submittedAnswers, [0, 1, 0, 0, 0]);
 
   await page.getByRole("button", { name: /Mock interview/ }).click();
   await page.getByLabel("Target role or discipline").fill("Research assistant");
