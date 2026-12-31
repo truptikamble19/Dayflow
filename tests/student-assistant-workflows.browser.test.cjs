@@ -162,6 +162,7 @@ test("Student Assistant profile, persistent chat, quiz and mock interview workfl
       quizSavedAnswers = body.answers
         .map((selectedOption, questionIndex) => selectedOption === null ? null : ({ questionIndex, selectedOption }))
         .filter(Boolean);
+      await page.evaluate((answers) => { window.__quizSavedAnswers = answers; }, quizSavedAnswers);
       payload = { success: true, savedAnswers: quizSavedAnswers };
     } else if (method === "GET" && pathName === "/assistant/assessments/quizzes/quiz-1") {
       payload = {
