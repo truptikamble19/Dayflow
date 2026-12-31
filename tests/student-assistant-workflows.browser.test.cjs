@@ -89,6 +89,14 @@ test("Student Assistant profile, persistent chat, quiz and mock interview workfl
         messages: [],
       };
       conversations.unshift(item);
+      if (body.mode === "interview" && !conversations.some((entry) => entry.id === "saved-interview-workspace")) {
+        conversations.push({
+          id: "saved-interview-workspace",
+          title: "Saved interview workspace",
+          mode: "interview",
+          messages: [],
+        });
+      }
       payload = { conversation: item };
       status = 201;
     } else if (method === "GET" && /^\/assistant\/conversations\/[^/]+$/.test(pathName)) {
@@ -291,6 +299,12 @@ test("Student Assistant profile, persistent chat, quiz and mock interview workfl
   assert.notEqual(interviewAnswers[0], interviewAnswers[1]);
   await page.getByText("A clear and well-structured answer.").waitFor();
   assert.equal(interviewAnswered, true);
+
+  // Opening another saved conversation in the same mode must not display the
+  // completed interview from the previously selected conversation.
+  await page.getByRole("button", { name: "Saved interview workspace" }).click();
+  await page.getByLabel("Target role or discipline").waitFor();
+  assert.equal(await page.getByText("Interview complete · 84/100").count(), 0);
 
   // Moving between activities must clear stale in-memory results without a
   // browser reload; completed interviews remain available in saved history.
