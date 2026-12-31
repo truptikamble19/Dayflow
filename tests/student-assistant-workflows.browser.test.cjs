@@ -167,6 +167,32 @@ test("Student Assistant profile, persistent chat, quiz and mock interview workfl
         questionCount: 5,
         overallScore: interviewAnswered ? 84 : null,
       }] : [] };
+    } else if (method === "GET" && pathName === "/assistant/interviews/interview-1") {
+      payload = {
+        interview: {
+          id: "interview-1",
+          role: "Research assistant",
+          stream: "Science & Research",
+          status: interviewAnswered ? "completed" : "in-progress",
+          questionCount: 5,
+          answeredCount: interviewAnswered ? 1 : 0,
+          currentQuestion: null,
+          overallScore: interviewAnswered ? 84 : null,
+          responses: interviewAnswered ? [{
+            question: "How would you investigate a research question?",
+            answer: "I would define the question, review evidence, choose a method, document results and explain limitations.",
+            score: 84,
+            clarity: 4,
+            structure: 4,
+            domainKnowledge: 4,
+            communication: 5,
+            strengths: ["Clear research approach."],
+            improvements: ["Add a measurable example."],
+            feedback: "A clear and well-structured answer.",
+          }] : [],
+          summary: interviewAnswered ? { overallScore: 84, answeredCount: 1 } : null,
+        },
+      };
     } else if (method === "GET" && pathName === "/assistant/interviews/progress") {
       payload = { progress: { completedInterviews: interviewAnswered ? 1 : 0, averageScore: interviewAnswered ? 84 : null, focusAreas: [] } };
     } else if (method === "POST" && pathName === "/assistant/interviews") {
@@ -191,27 +217,15 @@ test("Student Assistant profile, persistent chat, quiz and mock interview workfl
       // After the learner edits the answer, the new submission must use a
       // fresh idempotency key rather than reusing the failed attempt's key.
       if (interviewResponseAttempts === 1) {
-        interviewAnswered = true;
         status = 503;
         payload = { message: "Gemini is temporarily unavailable. Please try again shortly." };
       } else {
-        payload = {
-          evaluation: {
-            score: 84,
-            clarity: 4,
-            structure: 4,
-            domainKnowledge: 4,
-            communication: 5,
-            strengths: ["Clear research approach."],
-            improvements: ["Add a measurable example."],
-            feedback: "A clear and well-structured answer.",
-          },
-          nextQuestion: null,
-          completed: true,
-          overallScore: 84,
-          answeredCount: 1,
-          questionCount: 5,
-        };
+        // The server has advanced in another request before this response
+        // arrives. The UI should reload the saved interview instead of asking
+        // the learner to refresh the whole page.
+        interviewAnswered = true;
+        status = 409;
+        payload = { message: "This interview changed while your answer was being evaluated. Reload it before continuing." };
       }
     } else {
       status = 404;
@@ -271,6 +285,7 @@ test("Student Assistant profile, persistent chat, quiz and mock interview workfl
   await interviewAnswerField.fill("I would define the question, review evidence, choose a method, document results and explain limitations.");
   await page.getByRole("button", { name: "Submit answer" }).click();
   await page.getByText("Interview complete · 84/100").waitFor();
+  await page.getByText("Your interview had already advanced. The latest saved progress has been restored.").waitFor();
   assert.equal(interviewRequestIds.length, 2);
   assert.notEqual(interviewRequestIds[0], interviewRequestIds[1]);
   assert.notEqual(interviewAnswers[0], interviewAnswers[1]);
