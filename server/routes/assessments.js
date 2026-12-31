@@ -127,6 +127,7 @@ function publicQuiz(attempt) {
     difficulty: attempt.difficulty,
     status: attempt.status,
     questions: attempt.questions.map(({ prompt, options }) => ({ prompt, options })),
+    savedAnswers: (attempt.responses || []).map(({ questionIndex, selectedOption }) => ({ questionIndex, selectedOption })),
     score: attempt.score,
     createdAt: attempt.createdAt,
   };
@@ -149,12 +150,27 @@ function createStudentAssistantAssessmentRouter({
 
   router.get("/progress", authenticate, async (req, res) => {
     try {
-      const attempts = await Attempt.find({ user: req.userId, status: "completed" })
-        .select("topic stream difficulty score createdAt")
+      const attempts = await Attempt.find({ user: req.userId, status: { $in: ["completed", "in-progress"] } })
+        .select("topic stream difficulty score status createdAt")
         .sort({ createdAt: -1 })
         .limit(50)
         .lean();
-      return res.json({ progress: summarizeQuizProgress(attempts) });
+      const completed = attempts.filter((item) => item.status === "completed");
+      const inProgressAttempts = attempts
+        .filter((item) => item.status === "in-progress")
+        .slice(0, 10)
+        .map((item) => ({
+          _id: item._id,
+          topic: item.topic,
+          difficulty: item.difficulty,
+          createdAt: item.createdAt,
+        }));
+      return res.json({
+        progress: {
+          ...summarizeQuizProgress(completed),
+          inProgressAttempts,
+        },
+      });
     } catch (error) {
       console.error("Student Assistant progress fetch failed:", error.message);
       return res.status(500).json({ message: "Unable to load your learning progress." });
@@ -224,6 +240,47 @@ correctAnswer is a zero-based option index. Exactly four plausible options per q
       if (error.status) return res.status(error.status).json({ message: error.message });
       console.error("Student Assistant quiz generation failed:", error.message);
       return res.status(502).json({ message: "Unable to generate a quiz right now. Please try again." });
+    }
+  });
+
+  router.put("/quizzes/:quizId/answers", authenticate, async (req, res) => {
+    try {
+      const attempt = await Attempt.findOne({ _id: req.params.quizId, user: req.userId });
+      if (!attempt) return res.status(404).json({ message: "Quiz not found." });
+      if (attempt.status !== "in-progress") {
+        return res.status(409).json({ message: "This quiz is already completed." });
+      }
+      const answers = req.body?.answers;
+      if (!Array.isArray(answers) || answers.length !== attempt.questions.length) {
+        return res.status(400).json({ message: "Submit one answer slot for every quiz question." });
+      }
+      const responses = [];
+      for (let questionIndex = 0; questionIndex < answers.length; questionIndex += 1) {
+        const selectedOption = answers[questionIndex];
+        if (selectedOption === null || selectedOption === undefined) continue;
+        if (!Number.isInteger(selectedOption) || selectedOption < 0 || selectedOption > 3) {
+          return res.status(400).json({ message: "Each saved answer must be an option from 1 to 4." });
+        }
+        responses.push({
+          questionIndex,
+          selectedOption,
+          isCorrect: selectedOption === attempt.questions[questionIndex].correctAnswer,
+        });
+      }
+      const saved = await Attempt.findOneAndUpdate(
+        { _id: attempt._id, user: req.userId, status: "in-progress" },
+        { $set: { responses } },
+        { new: true, runValidators: true }
+      );
+      if (!saved) return res.status(409).json({ message: "This quiz was completed in another session. Reload your learning progress." });
+      return res.json({
+        success: true,
+        savedAnswers: responses.map(({ questionIndex, selectedOption }) => ({ questionIndex, selectedOption })),
+      });
+    } catch (error) {
+      if (error.name === "CastError") return res.status(400).json({ message: "Invalid quiz ID." });
+      console.error("Student Assistant quiz draft save failed:", error.message);
+      return res.status(500).json({ message: "Unable to save your quiz progress." });
     }
   });
 
