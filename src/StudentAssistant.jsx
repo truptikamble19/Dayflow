@@ -355,6 +355,16 @@ function StudentAssistant({ API }) {
     const item = data.conversation;
     setConversationId(item.id);
     setMode(item.mode || "general");
+    // A saved chat is a separate workspace. Do not carry an in-memory quiz or
+    // interview from the previously selected conversation into this one.
+    setQuiz(null);
+    setQuizResult(null);
+    setQuizAnswers({});
+    setInterview(null);
+    setInterviewFeedback([]);
+    setInterviewSummary(null);
+    setInterviewAnswer("");
+    interviewAnswerRequestIdRef.current = "";
     setMessages((item.messages || []).map((message) => ({
       id: message.id || createMessageId(),
       role: message.role,
