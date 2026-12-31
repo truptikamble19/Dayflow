@@ -255,6 +255,9 @@ Return ONLY valid JSON: {"questions":[{"question":"...","competency":"...","diff
       if (requestId) {
         const previousResponse = interview.responses.find((item) => item.requestId === requestId);
         if (previousResponse) {
+          if (previousResponse.answer !== answer) {
+            return res.status(409).json({ message: "This request ID was already used for a different answer. Please submit the edited answer again." });
+          }
           const nextQuestion = interview.status === "in-progress" ? interview.questions[interview.currentQuestionIndex] : null;
           return res.json({
             evaluation: previousResponse,
@@ -362,6 +365,9 @@ Use up to four concise strengths and improvements. followUpQuestion should be on
           const latest = await Session.findOne({ _id: interview._id, user: req.userId }).lean();
           const previousResponse = latest?.responses?.find((item) => item.requestId === requestId);
           if (previousResponse) {
+            if (previousResponse.answer !== answer) {
+              return res.status(409).json({ message: "This request ID was already used for a different answer. Please submit the edited answer again." });
+            }
             const retryQuestion = latest.status === "in-progress" ? latest.questions[latest.currentQuestionIndex] : null;
             return res.json({
               evaluation: previousResponse,
