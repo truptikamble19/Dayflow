@@ -84,6 +84,7 @@ Never commit real `.env` files or credentials. The example files contain placeho
 2. Check the project's available models and quotas in the AI Studio rate-limit dashboard before testing.
 3. Put the key only in `server/.env` as `GEMINI_API_KEY=...`. Keep `GEMINI_MODEL=gemini-3.5-flash-lite` unless your project requires another available model.
 4. Restart the backend after changing `server/.env`.
+5. From the `server` directory, run `npm run check:ai` to make a small Gemini request and confirm that the configured model is reachable. The diagnostic never prints the API key.
 
 Do not add billing or enable a paid tier just to follow these steps. Google controls free-tier eligibility and quotas, and not every project is guaranteed access. If Dayflow reports that the project is not eligible or the quota is exhausted, check AI Studio; do not enable billing unless you deliberately choose paid API usage. Without a working Gemini API key, AI chat, quizzes, interviews, and Smart Time Coach are unavailable, while the rest of Dayflow continues to work.
 
