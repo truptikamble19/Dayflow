@@ -399,6 +399,64 @@ test("chat retries with the same client message ID return the saved reply withou
   });
 });
 
+test("simultaneous retries with the same client message ID cannot append duplicate chat turns", async () => {
+  const conversation = {
+    _id: "conversation-concurrent",
+    user: "student-1",
+    title: "New conversation",
+    mode: "learn",
+    messages: [],
+    lastMessageAt: new Date("2026-12-30T10:00:00Z"),
+  };
+  let generationCount = 0;
+  let releaseGeneration;
+  const bothGenerated = new Promise((resolve) => { releaseGeneration = resolve; });
+  const router = createStudentAssistantRouter({
+    getApiKey: () => "server-test-key",
+    authenticate: assistantTestAuth,
+    rateLimit: assistantNoRateLimit,
+    findUser: async () => ({ name: "Learner", educationProfile: { stream: "Science & Research" } }),
+    createClient: () => ({
+      models: {
+        generateContent: async () => {
+          generationCount += 1;
+          if (generationCount === 2) releaseGeneration();
+          await bothGenerated;
+          return { text: "A cell is the basic unit of life." };
+        },
+      },
+    }),
+    Conversation: {
+      findOne: async () => conversation,
+      findOneAndUpdate: async (filter, update) => {
+        const requestId = filter.messages?.$not?.$elemMatch?.clientMessageId;
+        if (requestId && conversation.messages.some((item) => item.clientMessageId === requestId)) return null;
+        conversation.messages.push(...update.$push.messages.$each);
+        conversation.title = update.$set.title;
+        conversation.lastMessageAt = update.$set.lastMessageAt;
+        return conversation;
+      },
+    },
+  });
+
+  await withAssistantRouter(router, async (baseUrl) => {
+    const send = () => fetch(`${baseUrl}/assistant/conversations/conversation-concurrent/messages`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        message: "Explain cells.",
+        clientMessageId: "request-concurrent-123",
+      }),
+    });
+    const responses = await Promise.all([send(), send()]);
+    const statuses = responses.map((response) => response.status).sort();
+    assert.deepEqual(statuses, [200, 409]);
+    assert.equal(generationCount, 2);
+    assert.equal(conversation.messages.length, 2);
+    assert.equal(conversation.messages[0].clientMessageId, "request-concurrent-123");
+  });
+});
+
 test("chat rejects reuse of a client message ID with different text", async () => {
   const conversation = {
     _id: "conversation-idempotent",
