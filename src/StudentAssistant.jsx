@@ -51,7 +51,6 @@ function StudentAssistant({ API }) {
   const [conversations, setConversations] = useState([]);
   const [conversationId, setConversationId] = useState("");
   const activeConversationIdRef = useRef(conversationId);
-  activeConversationIdRef.current = conversationId;
   const [conversationLoading, setConversationLoading] = useState(true);
   const conversationRequestIdRef = useRef(0);
   const chatRequestIdRef = useRef(null);
@@ -353,6 +352,7 @@ function StudentAssistant({ API }) {
     if (isCancelled() || requestId !== conversationRequestIdRef.current) return;
     if (!response.ok) throw new Error(data.message || "Unable to open this conversation.");
     const item = data.conversation;
+    activeConversationIdRef.current = item.id;
     setConversationId(item.id);
     setMode(item.mode || "general");
     // A saved chat is a separate workspace. Do not carry an in-memory quiz or
@@ -382,6 +382,7 @@ function StudentAssistant({ API }) {
     if (isCancelled() || requestId !== conversationRequestIdRef.current) return;
     if (!response.ok) throw new Error(data.message || "Unable to start a conversation.");
     const item = data.conversation;
+    activeConversationIdRef.current = item.id;
     setConversationId(item.id);
     setMode(item.mode);
     // A new mode/conversation is a fresh activity workspace. The previous
@@ -604,7 +605,6 @@ function StudentAssistant({ API }) {
           </div>
           <StudentAssistantVoice
             API={API}
-            mode={mode}
             conversationId={conversationId}
             onTranscriptSaved={handleVoiceTranscriptSaved}
           />
