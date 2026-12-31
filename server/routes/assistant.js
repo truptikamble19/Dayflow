@@ -367,6 +367,9 @@ function createStudentAssistantRouter({
           _id: conversation._id,
           user: req.userId,
           "messages.198": { $exists: false },
+          ...(clientMessageId ? {
+            messages: { $not: { $elemMatch: { clientMessageId } } },
+          } : {}),
         },
         update,
         { new: true, runValidators: true }
